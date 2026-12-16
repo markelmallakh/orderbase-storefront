@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order confirmed — Torta Pâtisserie</title>
+  <meta name="description" content="Torta is a Cairo pâtisserie: layered cakes, dessert jars, fresh-baked biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.">
+  <meta name="theme-color" content="#E0195A">
+  <link rel="icon" href="../shared/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Cairo:wght@400;500;600;700&family=Caveat:wght@500;600&display=swap">
+  <script src="../shared/torta-data.js"></script>
+  <script src="../shared/torta-control.js" data-design="premium" data-page="other"></script>
+  <script src="assets/theme.js"></script>
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/torta-premium.css">
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/torta-glue.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/store-media.js"></script>
+  <script defer src="assets/torta-premium.js"></script>
+</head>
+<body data-page="thankyou">
+<div id="site-header"></div>
+<main>
+<div class="container">
+  <div class="ty">
+    <div class="ty__icon"><span data-i="check" class="i-40"></span></div>
+    <h1>Thank you — your order is placed!</h1>
+    <p class="muted" style="margin-top:10px">We’ve sent a confirmation to <b data-ty-email></b>. Our kitchen is on it<span data-feat="accounts">, and you can track it anytime from <a class="link" href="my-account-orders.html">your account</a></span>.</p>
+    <div class="receipt-wrap">
+      <div class="printer" aria-hidden="true"><span class="printer__slot"></span><span class="printer__led"></span></div>
+      <div class="receipt-feed" data-receipt>
+        <div class="panel receipt" style="text-align:left">
+          <div class="receipt__head"><span>Order <span data-ty-id></span></span><span data-receipt-time></span></div>
+          <div class="ty__grid receipt__info" data-ty-grid></div>
+          <div class="panel__head"><h3>Order summary</h3><span class="pill pill--brand" data-feat="points">+<span data-ty-points></span> points earned</span></div>
+          <div data-ty-lines></div>
+          <div class="totals" data-ty-totals></div>
+          <div class="receipt__foot" aria-hidden="true"><span>Thank you for choosing <b data-receipt-brand></b></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="row wrap" style="justify-content:center;margin-top:24px"><a class="btn btn--primary btn--lg" href="shop.html">Continue shopping</a></div>
+  </div>
+</div>
+<section class="section section--surface"><div class="container"><div class="section-head"><h2>Recommended for you</h2></div><div class="grid g-4" data-shelf="s-best" data-limit="4"></div></div></section>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>

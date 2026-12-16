@@ -1,0 +1,3362 @@
+/* =====================================================================
+   OrderBase Storefront Template — app.js
+   One file powers every page:
+     1. CONFIG + DATA       swap these for your store / your API
+     2. STORE (state)       cart, favourites, wallet, points, addresses
+     3. UI HELPERS          icons, placeholders, money, toasts, overlays
+     4. SHELL               header, footer, drawers, search, theme panel
+     5. PAGES               init functions keyed by <body data-page="…">
+   Torta Pâtisserie · OrderBase Basic design. Data comes from ../shared/torta-data.js
+   through assets/store.js; ../shared/torta-control.js (window.TortaCtl) switches features.
+   Page gates, blog articles, store copy and live updates live in assets/torta-glue.js.
+   ===================================================================== */
+(function () {
+  "use strict";
+
+  /* ================================================================
+     1. CONFIG + DATA
+     ================================================================ */
+  var CONFIG = {
+    brand: "Torta",
+    tagline: "Pâtisserie · Cairo",
+    logo: "../shared/logo.svg",          // image logo; set null to use the text logo
+    logoDark: "../shared/logo-light.svg", // light-coloured version for dark mode
+    currency: "EGP",
+    countryCode: "+20",
+    deliveryFee: 60,
+    freeShippingAt: 1500,
+    walletStart: 250,          // demo wallet balance on first visit
+    pointsStart: 1240,
+    pointsPerCurrency: 10,     // 10 points = 1 currency unit when converting
+    announcement: 'Free delivery on orders over 1,500 EGP — use code <b>TORTA10</b> for 10% off your first order',
+    phone: "+20 100 555 8686",
+    email: "hello@torta.demo"
+  };
+
+  // Promo codes: {CODE: {type: "percent"|"amount", value}}. Keep in sync with CONFIG.announcement.
+  var PROMO_CODES = {
+    TORTA10: { type: "percent", value: 10 },
+    SWEET50: { type: "amount", value: 50 },
+    BIRTHDAY20: { type: "percent", value: 20 }
+  };
+  // Wallet top-up vouchers (redeemed on the wallet page)
+  var WALLET_VOUCHERS = { GIFT100: 100, GIFT250: 250, GIFT500: 500 };
+
+  var CATEGORIES = [
+    { slug: "new", name: "New Arrivals", icon: "sparkle", subs: ["This week", "Back in stock", "Limited drops", "Coming soon"] },
+    { slug: "best", name: "Best Sellers", icon: "star", subs: ["Top rated", "Most gifted", "Staff picks", "Under EGP 500"] },
+    { slug: "gifts", name: "Gift Boxes", icon: "gift", menu: true, subs: ["Gift boxes", "Hampers", "Corporate gifts", "Personalised", "Gift cards", "Add-ons & cards"] },
+    { slug: "essentials", name: "Essentials", icon: "box", subs: ["Everyday", "Bundles & packs", "Refills", "Travel size"] },
+    { slug: "seasonal", name: "Seasonal", icon: "leaf", menu: true, subs: ["Winter edit", "Ramadan & Eid", "Holidays", "Valentine’s", "Mother’s Day"] },
+    { slug: "accessories", name: "Accessories", icon: "tag", subs: ["Bags", "Packaging", "Candles", "Cards & notes"] }
+  ];
+
+  var SIZES = ["Small", "Medium", "Large"];
+  var COLORS = [
+    { name: "Natural", hex: "#E9DFD0" },
+    { name: "Charcoal", hex: "#3A3B40" },
+    { name: "Sage", hex: "#A9B9A0" },
+    { name: "Clay", hex: "#C98B6B" }
+  ];
+
+  function P(id, name, cat, price, old, rating, reviews, badge, extra) {
+    var p = { id: id, name: name, cat: cat, price: price, old: old || 0, rating: rating, reviews: reviews, badge: badge || "" };
+    if (extra) for (var k in extra) p[k] = extra[k];
+    return p;
+  }
+  // A product with sizes or colors is VARIABLE: its card shows a chevron that
+  // opens the product page. Anything else is SIMPLE: its card shows "+",
+  // which adds straight to the cart and expands into a qty counter.
+  var PRODUCTS = [
+    P("p01", "Signature Product Name", "best", 850, 0, 4.9, 214, "Best seller", { sizes: SIZES, colors: COLORS }),
+    P("p02", "Classic Item — Large", "essentials", 420, 520, 4.7, 98, "Sale"),
+    P("p03", "Premium Gift Box", "gifts", 1250, 0, 5.0, 61, "New", { sizes: ["6 pcs", "12 pcs", "24 pcs"] }),
+    P("p04", "Everyday Essential", "essentials", 180, 0, 4.6, 340, ""),
+    P("p05", "Seasonal Limited Edition", "seasonal", 690, 0, 4.8, 47, "Limited", { sizes: SIZES }),
+    P("p06", "Accessory Product Title", "accessories", 240, 300, 4.5, 75, "Sale"),
+    P("p07", "New Collection Piece", "new", 560, 0, 4.7, 22, "New", { sizes: SIZES, colors: COLORS }),
+    P("p08", "Bundle of Three", "gifts", 980, 1150, 4.9, 130, "Sale", { sizes: ["Set A", "Set B"] }),
+    P("p09", "Mini Product Sample", "essentials", 95, 0, 4.4, 410, ""),
+    P("p10", "Deluxe Item Name", "best", 1490, 0, 4.9, 88, "Best seller", { sizes: SIZES }),
+    P("p11", "Holiday Special", "seasonal", 470, 0, 4.6, 39, ""),
+    P("p12", "Travel Accessory", "accessories", 320, 0, 4.3, 56, ""),
+    P("p13", "Fresh Arrival Product", "new", 380, 0, 4.8, 12, "New"),
+    P("p14", "Customer Favourite", "best", 640, 760, 4.9, 502, "Sale", { sizes: SIZES }),
+    P("p15", "Corporate Gift Set", "gifts", 2200, 0, 5.0, 18, "", { sizes: ["10 boxes", "25 boxes", "50 boxes"] }),
+    P("p16", "Starter Kit", "essentials", 299, 0, 4.5, 143, "")
+  ];
+
+  // Branch tree for the store picker: {City: {Area: [branches]}}
+  var STORE_TREE = {
+    Cairo: {
+      "New Cairo": [
+        { name: "Branch Name — Fifth Settlement", addr: "90th Street, Building 12", hours: "9 AM – 11 PM" },
+        { name: "Branch Name — Mall Kiosk", addr: "Mall name, Ground floor", hours: "10 AM – 12 AM" }
+      ],
+      Maadi: [{ name: "Branch Name — Maadi", addr: "Road 9, Building 30", hours: "9 AM – 11 PM" }],
+      Zamalek: [],
+      Heliopolis: [{ name: "Branch Name — Korba", addr: "Baghdad Street, Building 5", hours: "9 AM – 10 PM" }]
+    },
+    Giza: {
+      "Sheikh Zayed": [{ name: "Branch Name — Zayed", addr: "Central Axis, Mall name", hours: "10 AM – 12 AM" }],
+      "6th of October": [{ name: "Branch Name — October", addr: "Main Street, Building 2", hours: "9 AM – 11 PM" }]
+    },
+    Alexandria: {
+      Smouha: [{ name: "Branch Name — Smouha", addr: "Victor Emmanuel Sq.", hours: "9 AM – 11 PM" }],
+      Gleem: []
+    }
+  };
+  // City → Area → District for delivery addresses
+  var GEO = {
+    Cairo: { "New Cairo": ["Fifth Settlement", "First Settlement", "Rehab"], Maadi: ["Degla", "Sarayat", "Old Maadi"], Zamalek: ["North Zamalek", "South Zamalek"], Heliopolis: ["Korba", "Almaza"] },
+    Giza: { "Sheikh Zayed": ["District 1", "District 2", "Beverly Hills"], "6th of October": ["District 1", "Hosary"] },
+    Alexandria: { Smouha: ["Smouha"], Gleem: ["Gleem", "San Stefano"] }
+  };
+  // Approximate centre of each district, used by "Use my current location" to snap the
+  // device position to the nearest area we deliver to. Replace with your own zones.
+  var GEO_POINTS = [
+    ["Cairo", "New Cairo", "Fifth Settlement", 30.008, 31.428], ["Cairo", "New Cairo", "First Settlement", 30.059, 31.450], ["Cairo", "New Cairo", "Rehab", 30.058, 31.491],
+    ["Cairo", "Maadi", "Degla", 29.960, 31.262], ["Cairo", "Maadi", "Sarayat", 29.963, 31.249], ["Cairo", "Maadi", "Old Maadi", 29.957, 31.256],
+    ["Cairo", "Zamalek", "North Zamalek", 30.069, 31.220], ["Cairo", "Zamalek", "South Zamalek", 30.057, 31.223],
+    ["Cairo", "Heliopolis", "Korba", 30.090, 31.322], ["Cairo", "Heliopolis", "Almaza", 30.084, 31.343],
+    ["Giza", "Sheikh Zayed", "District 1", 30.044, 30.982], ["Giza", "Sheikh Zayed", "District 2", 30.050, 30.975], ["Giza", "Sheikh Zayed", "Beverly Hills", 30.064, 30.986],
+    ["Giza", "6th of October", "District 1", 29.957, 30.928], ["Giza", "6th of October", "Hosary", 29.974, 30.946],
+    ["Alexandria", "Smouha", "Smouha", 31.214, 29.944], ["Alexandria", "Gleem", "Gleem", 31.240, 29.963], ["Alexandria", "Gleem", "San Stefano", 31.245, 29.967]
+  ];
+  var SERVICE_RADIUS_KM = 30;
+  var SLOTS = ["10:00 AM – 12:00 PM", "12:00 PM – 2:00 PM", "2:00 PM – 4:00 PM", "4:00 PM – 6:00 PM", "6:00 PM – 8:00 PM", "8:00 PM – 10:00 PM"];
+
+  var ORDER_STATUSES = ["Placed", "Preparing", "On the way", "Delivered"];
+  var ORDERS = [
+    { id: "100245", date: "Nov 24, 2026", status: "On the way", step: 2, items: [["p01", 1, "Medium"], ["p04", 2, ""]], payment: "Cash on delivery", ship: "Deliver to address" },
+    { id: "100231", date: "Nov 12, 2026", status: "Delivered", step: 3, items: [["p03", 1, "12 pcs"]], payment: "Credit card •••• 4242", ship: "Deliver to address" },
+    { id: "100198", date: "Oct 30, 2026", status: "Delivered", step: 3, items: [["p10", 1, "Large"], ["p09", 3, ""], ["p12", 1, ""]], payment: "Wallet + card", ship: "Pickup from store" },
+    { id: "100170", date: "Oct 02, 2026", status: "Cancelled", step: -1, items: [["p06", 1, ""]], payment: "Cash on delivery", ship: "Deliver to address" },
+    { id: "100142", date: "Sep 18, 2026", status: "Delivered", step: 3, items: [["p14", 2, "Small"]], payment: "Credit card •••• 4242", ship: "Deliver to address" }
+  ];
+  // Vouchers are wallet credit: applying one adds its amount to the wallet (demo codes to add: TORTA150, SWEET100)
+  var ADDABLE_VOUCHERS = {
+    TORTA150: { title: "Wallet credit", value: 150, until: "Mar 31, 2027" },
+    SWEET100: { title: "Wallet credit", value: 100, until: "Feb 28, 2027" }
+  };
+  var VOUCHERS = [
+    { code: "WELCOME100", title: "Welcome gift", value: 100, until: "Dec 31, 2026", used: false },
+    { code: "BDAY250", title: "Birthday treat", value: 250, until: "Jan 15, 2027", used: false },
+    { code: "SILVER75", title: "Silver member reward", value: 75, until: "Feb 01, 2027", used: false },
+    { code: "SUMMER50", title: "Summer credit", value: 50, until: "Aug 31, 2026", used: true }
+  ];
+  function voucherList() {
+    var applied = load("applied-vouchers", []);
+    return load("added-vouchers", []).map(function (c) { var v = ADDABLE_VOUCHERS[c]; return v ? { code: c, title: v.title, value: v.value, until: v.until, used: false, fresh: true } : null; }).filter(Boolean).concat(VOUCHERS.map(function (v) { return Object.assign({}, v); }))
+      .map(function (v) { if (applied.indexOf(v.code) > -1) v.used = true; return v; });
+  }
+  function activeVouchers() { return voucherList().filter(function (v) { return !v.used; }).length; }
+  var TIERS = [
+    { name: "Bronze", from: 0, perk: "1 point per 1 EGP" },
+    { name: "Silver", from: 1000, perk: "1.25× points" },
+    { name: "Gold", from: 2500, perk: "1.5× points + free delivery" },
+    { name: "Platinum", from: 5000, perk: "2× points + gifts" }
+  ];
+  var USER = { first: "Nour", last: "Hassan", email: "nour.hassan@example.com", phone: "1000000000", birthday: "1995-01-01" };
+
+  /* ---- Store data: assets/store.js (OrderBase Generator) ---- */
+  // Demo content (orders, demo cart, favourites, thank-you page) only ever uses products with real photos,
+  // spread across categories; product lists still show the whole catalogue
+  var SHOWCASE = [];
+  (function () {
+    var S = window.OB_STORE;
+    if (!S) return;
+    if (S.config) for (var k in S.config) CONFIG[k] = S.config[k];
+    if (S.categories && S.categories.length) CATEGORIES = S.categories;
+    if (S.branches) STORE_TREE = S.branches;
+    if (S.promoCodes) PROMO_CODES = S.promoCodes;
+    if (S.products && S.products.length) {
+      PRODUCTS = S.products;
+      var withImg = PRODUCTS.filter(function (p) { return p.img; }), by = {}, cats = [];
+      (withImg.length ? withImg : PRODUCTS).forEach(function (p) { if (!by[p.cat]) { by[p.cat] = []; cats.push(p.cat); } by[p.cat].push(p); });
+      for (var r = 0; SHOWCASE.length < (withImg.length || PRODUCTS.length); r++) cats.forEach(function (c) { if (by[c][r]) SHOWCASE.push(by[c][r]); });
+      // Demo orders point at the template's products: re-point them at this store's photo products
+      var n = 0;
+      ORDERS.forEach(function (o) {
+        o.items.forEach(function (it) {
+          var p = SHOWCASE[(6 + n++) % SHOWCASE.length];
+          it[0] = p.id;
+          it[2] = p.sizes ? p.sizes[0] : "";
+        });
+      });
+    }
+  })();
+
+  /* ================================================================
+     2. STORE — tiny localStorage-backed state with safe fallbacks
+     ================================================================ */
+  var mem = {};
+  function load(key, fallback) {
+    try {
+      var raw = localStorage.getItem("ob-torta-" + key);
+      if (raw != null) return JSON.parse(raw);
+    } catch (e) {
+      if (key in mem) return mem[key];
+    }
+    return typeof fallback === "function" ? fallback() : fallback;
+  }
+  function persist(key, val) {
+    mem[key] = val;
+    try { localStorage.setItem("ob-torta-" + key, JSON.stringify(val)); } catch (e) {}
+  }
+  var Store = {
+    cart: function () { return load("cart", function () { return SHOWCASE.slice(0, 2).map(function (p) { return { id: p.id, qty: 1, v: [p.sizes && p.sizes[0], p.colors && p.colors[0].name].filter(Boolean).join(" · ") }; }); }); },
+    setCart: function (c) { persist("cart", c); emit("cart"); },
+    favs: function () { return load("favs", SHOWCASE.slice(2, 6).map(function (p) { return p.id; })); },
+    viewed: function () { return load("viewed", []); },
+    setFavs: function (f) { persist("favs", f); emit("favs"); },
+    wallet: function () { return load("wallet", CONFIG.walletStart); },
+    setWallet: function (w) { persist("wallet", Math.max(0, Math.round(w * 100) / 100)); emit("wallet"); },
+    walletTx: function () {
+      return load("wallet-tx", [
+        { t: "Refund — Order #100170", a: 240, d: "Oct 03, 2026" },
+        { t: "Paid — Order #100198", a: -300, d: "Oct 30, 2026" },
+        { t: "Voucher GIFT250 redeemed", a: 250, d: "Sep 10, 2026" },
+        { t: "Points converted", a: 60, d: "Aug 22, 2026" }
+      ]);
+    },
+    addTx: function (t, a) { var l = Store.walletTx(); l.unshift({ t: t, a: a, d: today() }); persist("wallet-tx", l); },
+    points: function () { return load("points", CONFIG.pointsStart); },
+    setPoints: function (p) { persist("points", Math.max(0, Math.round(p))); emit("points"); },
+    addresses: function () {
+      return load("addresses", [
+        { id: "a1", label: "Home", name: "Nour Hassan", phone: "1000000000", city: "Cairo", area: "New Cairo", district: "Fifth Settlement", street: "90th Street North, near Point 90 Mall", building: "12", floor: "3", apt: "8", type: "apartment", def: true },
+        { id: "a2", label: "Work", name: "Nour Hassan", phone: "1000000000", city: "Giza", area: "Sheikh Zayed", district: "District 2", street: "Business park, Tower B", building: "B", floor: "5", apt: "502", type: "office", def: false }
+      ]);
+    },
+    setAddresses: function (a) { persist("addresses", a); emit("addresses"); },
+    lastOrder: function () { return load("last-order", null); },
+    setLastOrder: function (o) { persist("last-order", o); },
+    pendingOrder: function () { return load("pending-order", null); },
+    setPendingOrder: function (o) { persist("pending-order", o); }
+  };
+  var listeners = {};
+  function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
+  function emit(evt) { (listeners[evt] || []).forEach(function (fn) { fn(); }); }
+
+  /* ================================================================
+     3. UI HELPERS
+     ================================================================ */
+  // OrderBase line kit: 24px grid, 1.5px rounded stroke, one tinted shape per icon (class "t")
+  // drawn underneath. The tint is currentColor at low opacity, so every icon follows the theme.
+  var ICONS = {
+    search: '<circle class="t" cx="10.5" cy="10.5" r="6.5"/><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/>',
+    user: '<circle class="t" cx="12" cy="8.5" r="3.75"/><circle cx="12" cy="8.5" r="3.75"/><path d="M4.75 20.25c.9-3.7 3.7-5.75 7.25-5.75s6.35 2.05 7.25 5.75"/>',
+    heart: '<path class="t" d="M12 19.75s-7.25-4.4-8.75-8.9C2.3 7.9 4.3 5 7.3 5c1.95 0 3.4 1.05 4.7 2.75C13.3 6.05 14.75 5 16.7 5c3 0 5 2.9 4.05 5.85-1.5 4.5-8.75 8.9-8.75 8.9z"/><path d="M12 19.75s-7.25-4.4-8.75-8.9C2.3 7.9 4.3 5 7.3 5c1.95 0 3.4 1.05 4.7 2.75C13.3 6.05 14.75 5 16.7 5c3 0 5 2.9 4.05 5.85-1.5 4.5-8.75 8.9-8.75 8.9z"/>',
+    menu: '<path d="M4 8.5h16M4 15.5h10"/>',
+    close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
+    right: '<path d="m10 6.5 5.5 5.5-5.5 5.5"/>',
+    left: '<path d="M14 6.5 8.5 12l5.5 5.5"/>',
+    down: '<path d="m6.5 10 5.5 5.5 5.5-5.5"/>',
+    plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+    minus: '<path d="M5.5 12h13"/>',
+    homeSolid: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M11.05 3.3a1.5 1.5 0 0 1 1.9 0l7.6 6.2a.9.9 0 0 1-1.13 1.4l-.42-.34v8.69a1.75 1.75 0 0 1-1.75 1.75H14.5v-5.25a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1V21H6.75A1.75 1.75 0 0 1 5 19.25v-8.69l-.42.34a.9.9 0 0 1-1.13-1.4z"/>',
+    briefcase: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9.5 3.5h5a2 2 0 0 1 2 2V7h2.75A2.25 2.25 0 0 1 21.5 9.25v2.6a1.2 1.2 0 0 1-.82 1.14l-6.68 2.2V14.5a.75.75 0 0 0-.75-.75h-2.5a.75.75 0 0 0-.75.75v.69l-6.68-2.2a1.2 1.2 0 0 1-.82-1.14v-2.6A2.25 2.25 0 0 1 4.75 7H7.5V5.5a2 2 0 0 1 2-2zm0 1.75a.25.25 0 0 0-.25.25V7h5.5V5.5a.25.25 0 0 0-.25-.25zM2.5 14.95l7.5 2.45v.35c0 .41.34.75.75.75h2.5c.41 0 .75-.34.75-.75v-.35l7.5-2.45v3.8a2.25 2.25 0 0 1-2.25 2.25H4.75A2.25 2.25 0 0 1 2.5 18.75z"/>',
+    trash: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9.25 3.25h5.5c.69 0 1.25.56 1.25 1.25v1h3.4a.85.85 0 0 1 0 1.7H4.6a.85.85 0 0 1 0-1.7H8v-1c0-.69.56-1.25 1.25-1.25zM5.85 8.9h12.3l-.8 10.4a2.3 2.3 0 0 1-2.3 2.1H8.95a2.3 2.3 0 0 1-2.3-2.1zM9.7 11.4a.7.7 0 0 0-.7.7v5.2a.7.7 0 0 0 1.4 0v-5.2a.7.7 0 0 0-.7-.7zm4.6 0a.7.7 0 0 0-.7.7v5.2a.7.7 0 0 0 1.4 0v-5.2a.7.7 0 0 0-.7-.7z"/>',
+    truck: '<path class="t" d="M3 6.75h10.75v9.5H3z"/><path d="M3 6.75h10.75v9.5H3zM13.75 9.5h3.6l3.4 3.4v3.35h-7"/><circle cx="7" cy="17.75" r="1.75"/><circle cx="17" cy="17.75" r="1.75"/>',
+    store: '<path class="t" d="M4.75 10.5v9h14.5v-9"/><path d="M4 9.5 5.6 4.5h12.8L20 9.5a2.65 2.65 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0A2.65 2.65 0 0 1 4 9.5zM4.75 11.5v8h14.5v-8M10 19.5v-4.75h4v4.75"/>',
+    clock: '<circle class="t" cx="12" cy="12" r="8.25"/><circle cx="12" cy="12" r="8.25"/><path d="M12 7.75V12l2.75 1.75"/>',
+    bolt: '<path class="t" d="M13.25 3.5 5.5 13.5h6l-1 7 8-10h-6z"/><path d="M13.25 3.5 5.5 13.5h6l-1 7 8-10h-6z"/>',
+    calendar: '<path class="t" d="M4 9.5h16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3.5v3M15.5 3.5v3M8 13.5h2M14 13.5h2M8 16.75h2"/>',
+    card: '<path class="t" d="M3 10h18V7.5a2.5 2.5 0 0 0-2.5-2.5h-13A2.5 2.5 0 0 0 3 7.5z"/><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M6.5 15h3.5"/>',
+    cash: '<circle class="t" cx="12" cy="12" r="2.75"/><rect x="2.75" y="6" width="18.5" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.75"/><path d="M6 10v4M18 10v4"/>',
+    wallet: '<g stroke="#1B2F6E" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"><path fill="#FCEBD9" d="M5.3 8.7 4.95 7.35c-.2-.85.25-1.6 1.05-1.9l8.7-3.15c.85-.3 1.7.15 1.9 1l.55 2.2"/><path fill="#F7913A" d="M6.4 8.7c.4-.65 1.05-1.05 1.8-1.25l8.7-2.35c.95-.25 1.85.45 1.85 1.45v2.15"/><rect fill="#75C3C5" x="3" y="8.7" width="16.6" height="11.8" rx="2.6"/><path fill="#FCEBD9" d="M14.5 12.35h6.25c.8 0 1.45.65 1.45 1.45v2.2c0 .8-.65 1.45-1.45 1.45H14.5a2.55 2.55 0 0 1 0-5.1z"/></g><circle fill="#E0094F" stroke="none" cx="15.15" cy="14.9" r="1.1"/>',
+    gift: '<rect class="t" x="3.75" y="8" width="16.5" height="4" rx="1.25"/><rect x="3.75" y="8" width="16.5" height="4" rx="1.25"/><path d="M5.25 12v6.75a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V12M12 8v12.25M12 8c-1.4-2.9-4.75-3.4-4.75-1.4S10.1 8 12 8zm0 0c1.4-2.9 4.75-3.4 4.75-1.4S13.9 8 12 8z"/>',
+    tag: '<path class="t" d="M3.5 4.75v6.6c0 .5.2 1 .55 1.35l8 8a1.5 1.5 0 0 0 2.1 0l6.1-6.1a1.5 1.5 0 0 0 0-2.1l-8-8a1.9 1.9 0 0 0-1.35-.55H4.75c-.7 0-1.25.55-1.25 1.25z"/><path d="M3.5 4.75v6.6c0 .5.2 1 .55 1.35l8 8a1.5 1.5 0 0 0 2.1 0l6.1-6.1a1.5 1.5 0 0 0 0-2.1l-8-8a1.9 1.9 0 0 0-1.35-.55H4.75c-.7 0-1.25.55-1.25 1.25z"/><circle cx="8" cy="8" r="1.25"/>',
+    check: '<path d="m5.5 12.5 4.25 4.25L18.5 8"/>',
+    checkc: '<circle class="t" cx="12" cy="12" r="8.75"/><circle cx="12" cy="12" r="8.75"/><path d="m8.25 12.25 2.6 2.6 4.9-5.35"/>',
+    star: '<path d="m12 3.75 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.55 7 19.2l.95-5.6L3.9 9.65l5.6-.8z" fill="currentColor" stroke="none"/>',
+    staro: '<path class="t" d="m12 3.75 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.55 7 19.2l.95-5.6L3.9 9.65l5.6-.8z"/><path d="m12 3.75 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.55 7 19.2l.95-5.6L3.9 9.65l5.6-.8z"/>',
+    pin: '<path class="t" d="M12 20.75s-6.75-5.85-6.75-11A6.75 6.75 0 0 1 12 3a6.75 6.75 0 0 1 6.75 6.75c0 5.15-6.75 11-6.75 11z"/><path d="M12 20.75s-6.75-5.85-6.75-11A6.75 6.75 0 0 1 12 3a6.75 6.75 0 0 1 6.75 6.75c0 5.15-6.75 11-6.75 11z"/><circle cx="12" cy="9.75" r="2.5"/>',
+    phone: '<path class="t" d="M5.25 3.75h3.2l1.75 4.4-2.2 1.45a10.8 10.8 0 0 0 6.4 6.4l1.45-2.2 4.4 1.75v3.2a1.5 1.5 0 0 1-1.6 1.5C10.6 19.75 4.25 13.4 3.75 5.35a1.5 1.5 0 0 1 1.5-1.6z"/><path d="M5.25 3.75h3.2l1.75 4.4-2.2 1.45a10.8 10.8 0 0 0 6.4 6.4l1.45-2.2 4.4 1.75v3.2a1.5 1.5 0 0 1-1.6 1.5C10.6 19.75 4.25 13.4 3.75 5.35a1.5 1.5 0 0 1 1.5-1.6z"/>',
+    mail: '<rect class="t" x="3.25" y="5.25" width="17.5" height="13.5" rx="2.5"/><rect x="3.25" y="5.25" width="17.5" height="13.5" rx="2.5"/><path d="m4 7 8 6.25L20 7"/>',
+    box: '<path class="t" d="m3.75 7.75 8.25 4.5v8.5l-8.25-4.5z"/><path d="m12 3.25 8.25 4.5v8.5L12 20.75l-8.25-4.5v-8.5z"/><path d="m3.75 7.75 8.25 4.5 8.25-4.5M12 12.25v8.5M7.9 5.5l8.25 4.5"/>',
+    logout: '<path d="M14 4.25h3.75a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H14M10.25 16 6.25 12l4-4M6.5 12h9.75"/>',
+    home: '<path class="t" d="M4.75 10.25 12 4.5l7.25 5.75v9.25H4.75z"/><path d="M3.75 11 12 4.5l8.25 6.5M5.25 9.75v9.75h13.5V9.75M10 19.5v-5.25h4v5.25"/>',
+    grid: '<rect class="t" x="4" y="4" width="7" height="7" rx="2"/><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+    edit: '<path class="t" d="M4.5 19.5h3.75L18.9 8.85l-3.75-3.75L4.5 15.75z"/><path d="M4.5 19.5h3.75L18.9 8.85a1.5 1.5 0 0 0 0-2.1L17.25 5.1a1.5 1.5 0 0 0-2.1 0L4.5 15.75zM13.5 6.75l3.75 3.75"/>',
+    coins: '<ellipse class="t" cx="9" cy="7" rx="5.5" ry="2.5"/><path d="M3.5 7v9.5C3.5 17.9 6 19 9 19s5.5-1.1 5.5-2.5V7M3.5 10.2c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5M3.5 13.4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5"/><ellipse cx="9" cy="7" rx="5.5" ry="2.5"/><circle class="t" cx="16.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/>',
+    ticket: '<path class="t" d="M3.5 8.25a2 2 0 0 0 2-2h13a2 2 0 0 0 2 2v1.5a2.25 2.25 0 0 0 0 4.5v1.5a2 2 0 0 0-2 2h-13a2 2 0 0 0-2-2v-1.5a2.25 2.25 0 0 0 0-4.5z"/><path d="M3.5 8.25a2 2 0 0 0 2-2h13a2 2 0 0 0 2 2v1.5a2.25 2.25 0 0 0 0 4.5v1.5a2 2 0 0 0-2 2h-13a2 2 0 0 0-2-2v-1.5a2.25 2.25 0 0 0 0-4.5z"/><path d="M14.25 6.75v10.5" stroke-dasharray="1.5 2.25"/>',
+    palette: '<path class="t" d="M12 3.75a8.25 8.25 0 1 0 0 16.5c1.15 0 1.75-.85 1.75-1.75 0-1.15-1-1.55-1-2.65 0-1 .8-1.6 1.75-1.6h2.1a3.6 3.6 0 0 0 3.6-3.6c0-3.65-3.65-6.9-8.2-6.9z"/><path d="M12 3.75a8.25 8.25 0 1 0 0 16.5c1.15 0 1.75-.85 1.75-1.75 0-1.15-1-1.55-1-2.65 0-1 .8-1.6 1.75-1.6h2.1a3.6 3.6 0 0 0 3.6-3.6c0-3.65-3.65-6.9-8.2-6.9z"/><circle cx="7.75" cy="11" r="1.1"/><circle cx="10.25" cy="7.5" r="1.1"/><circle cx="14.5" cy="7.5" r="1.1"/>',
+    sun: '<circle class="t" cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="4"/><path d="M12 3v1.75M12 19.25V21M3 12h1.75M19.25 12H21M5.65 5.65l1.25 1.25M17.1 17.1l1.25 1.25M5.65 18.35l1.25-1.25M17.1 6.9l1.25-1.25"/>',
+    moon: '<path class="t" d="M19.75 14.25A7.75 7.75 0 0 1 9.75 4.25a8 8 0 1 0 10 10z"/><path d="M19.75 14.25A7.75 7.75 0 0 1 9.75 4.25a8 8 0 1 0 10 10z"/>',
+    arrow: '<path d="M4.75 12h14.5M13.75 6.5 19.25 12l-5.5 5.5"/>',
+    filter: '<path d="M4 7h16M7 12h10M10 17h4"/>',
+    sort: '<path d="M7.5 5v14M7.5 19l-3.25-3.25M7.5 19l3.25-3.25M16.5 19V5M16.5 5l-3.25 3.25M16.5 5l3.25 3.25"/>',
+    eye: '<circle class="t" cx="12" cy="12" r="3"/><path d="M2.75 12S6.25 5.75 12 5.75 21.25 12 21.25 12 17.75 18.25 12 18.25 2.75 12 2.75 12z"/><circle cx="12" cy="12" r="3"/>',
+    image: '<path class="t" d="m3.5 17 5-5 4.25 4.25 2.5-2.5 5.25 5.25H5.5a2 2 0 0 1-2-2z"/><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="15.25" cy="9" r="1.5"/><path d="m3.5 17 5-5 4.25 4.25M12.75 16.25l2.5-2.5 5.25 5.25"/>',
+    basket: '<g transform="translate(.5 1.2) scale(.058)"><path fill="currentColor" stroke="none" d="M368.813 227.556C364.537 261.171 356.735 296.823 343.769 342.188C338.38 357.995 322.932 369.405 306.373 370.004H90.4033C73.6901 369.405 58.2603 357.978 52.8545 342.188C39.9044 296.836 32.1034 261.187 27.8096 227.556C29.0583 227.693 30.2903 227.795 31.5391 227.812C86.8803 228.753 142.594 229.215 198.329 229.215C254.047 229.215 309.777 228.736 365.101 227.812C366.332 227.795 367.582 227.693 368.813 227.556ZM338.364 293.896C335.987 293.331 333.608 294.803 333.044 297.181L325.141 330.606C323.96 335.601 321.292 340.46 317.392 344.634C315.732 346.413 315.835 349.201 317.614 350.878C318.47 351.665 319.547 352.059 320.625 352.059C321.805 352.059 323.003 351.597 323.858 350.656C328.802 345.353 332.207 339.126 333.746 332.643L341.666 299.216C342.23 296.855 340.759 294.46 338.364 293.896ZM104.636 245.979C103.661 245.98 102.686 246.065 101.729 246.219C92.1147 247.741 85.0149 256.619 85.9043 266.011C88.1793 289.996 91.9774 314.081 97.2461 337.586C99.0937 345.78 106.757 351.733 115.499 351.733C116.474 351.733 117.449 351.648 118.407 351.494C128.004 349.972 135.103 341.093 134.23 331.702C131.955 307.717 128.158 283.631 122.89 260.127C121.059 251.933 113.377 245.979 104.636 245.979ZM198.328 245.124C188.595 245.124 180.195 252.788 179.596 262.196C178.073 286.23 178.073 310.626 179.596 334.661C180.194 344.087 188.594 351.733 198.328 351.733C208.044 351.733 216.443 344.069 217.042 334.661C218.564 310.61 218.564 286.231 217.042 262.196C216.46 252.788 208.061 245.124 198.328 245.124ZM292.022 245.979C283.281 245.979 275.617 251.915 273.77 260.126C268.501 283.63 264.686 307.718 262.428 331.702C261.556 341.076 268.655 349.955 278.252 351.478C279.21 351.631 280.185 351.717 281.16 351.717C289.902 351.717 297.583 345.763 299.413 337.569C304.665 314.083 308.479 289.994 310.754 266.011C311.643 256.619 304.544 247.741 294.931 246.219C293.973 246.065 292.998 245.979 292.022 245.979ZM138.795 139.32C178.349 139.081 218.361 139.081 257.86 139.32C265.062 150.747 272.47 162.089 280.15 173.396C284.821 180.136 292.758 184.157 301.414 184.174C306.05 184.174 310.583 182.976 314.5 180.718C326.03 174.063 330.906 159.078 325.329 147.274C324.149 144.811 322.934 142.364 321.736 139.918C336.174 140.089 350.665 140.295 364.966 140.552C378.822 140.809 393.055 150.798 394.834 161.541C397.263 176.184 397.262 183.336 394.833 197.979C393.054 208.722 378.821 218.73 364.965 218.986C254.387 220.851 142.25 220.851 31.6904 218.986C17.8341 218.713 3.60173 208.722 1.82227 197.979C-0.606888 183.336 -0.606874 176.185 1.82227 161.542C3.60114 150.799 17.8338 140.791 31.6904 140.552C46.0256 140.312 60.5321 140.107 74.9189 139.919C73.7215 142.382 72.507 144.845 71.3096 147.309C65.75 159.061 70.6084 174.063 82.1553 180.718C86.0726 182.976 90.5892 184.174 95.2422 184.174C103.881 184.174 111.853 180.137 116.54 173.362C124.204 162.072 131.61 150.73 138.795 139.32ZM22.6943 194.335C20.7274 192.915 17.9561 193.36 16.5361 195.327C15.0992 197.294 15.5611 200.065 17.5283 201.485C24.85 206.788 33.9332 209.936 42.418 210.073C65.3042 210.45 88.4861 210.758 111.375 210.997H111.427C113.856 210.997 115.821 209.047 115.821 206.635C115.855 204.189 113.905 202.187 111.459 202.17C88.6077 201.93 65.427 201.64 42.5723 201.246C35.8492 201.127 28.5963 198.612 22.6943 194.335ZM220.158 0.0195312C225.906 0.0195312 231.141 2.61984 234.151 6.96484C265.696 53.4074 292.914 100.573 317.376 151.088C320.951 158.666 317.616 168.742 310.089 173.087C307.506 174.575 304.511 175.362 301.415 175.362C295.667 175.362 290.433 172.745 287.422 168.417C255.895 121.939 228.66 74.7917 204.215 24.2939C200.622 16.716 203.958 6.64003 211.485 2.29492C214.069 0.806714 217.062 0.0195859 220.158 0.0195312ZM176.499 0C179.596 0 182.589 0.787199 185.172 2.27539C192.699 6.62054 196.018 16.696 192.46 24.2402C167.997 74.773 140.763 121.934 109.253 168.363C106.242 172.743 100.991 175.343 95.2432 175.343C92.1466 175.343 89.1524 174.556 86.5693 173.067C79.0424 168.722 75.7065 158.647 79.2646 151.12C103.745 100.57 130.979 53.4089 162.489 6.97949C165.5 2.60018 170.751 1.33384e-05 176.499 0Z"/></g>',
+    share: '<circle class="t" cx="17.5" cy="5.75" r="2.5"/><circle class="t" cx="6.5" cy="12" r="2.5"/><circle class="t" cx="17.5" cy="18.25" r="2.5"/><circle cx="17.5" cy="5.75" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.25" r="2.5"/><path d="m8.7 10.8 6.6-3.85M8.7 13.2l6.6 3.85"/>',
+    alert: '<path class="t" d="M12 3.75 21 19.5H3z"/><path d="M10.7 4.5a1.5 1.5 0 0 1 2.6 0l7.9 13.75a1.5 1.5 0 0 1-1.3 2.25H4.1a1.5 1.5 0 0 1-1.3-2.25zM12 9.5v4.25M12 16.75v.01"/>',
+    sparkle: '<path class="t" d="M11 3.5c.55 4.45 2.05 5.95 6.5 6.5-4.45.55-5.95 2.05-6.5 6.5-.55-4.45-2.05-5.95-6.5-6.5 4.45-.55 5.95-2.05 6.5-6.5z"/><path d="M11 3.5c.55 4.45 2.05 5.95 6.5 6.5-4.45.55-5.95 2.05-6.5 6.5-.55-4.45-2.05-5.95-6.5-6.5 4.45-.55 5.95-2.05 6.5-6.5zM18.5 15c.25 1.75.85 2.35 2.5 2.5-1.65.25-2.25.85-2.5 2.5-.25-1.65-.85-2.25-2.5-2.5 1.65-.15 2.25-.75 2.5-2.5z"/>',
+    leaf: '<path class="t" d="M5.25 18.75C5.25 11 10 5.25 19.75 5.25c0 9.75-5.75 14.5-13.5 14.5z"/><path d="M5.25 18.75C5.25 11 10 5.25 19.75 5.25c0 9.75-5.75 14.5-13.5 14.5zM5.25 18.75l7.5-7.5"/>',
+    shield: '<path class="t" d="M12 3.25 4.75 6v5.5c0 4.4 3.1 8 7.25 9.25 4.15-1.25 7.25-4.85 7.25-9.25V6z"/><path d="M12 3.25 4.75 6v5.5c0 4.4 3.1 8 7.25 9.25 4.15-1.25 7.25-4.85 7.25-9.25V6z"/><path d="m9.25 12 2 2 3.75-3.85"/>',
+    refresh: '<path d="M4.75 12a7.25 7.25 0 0 1 12.6-4.9L19.5 9.5M19.5 4.75V9.5h-4.75M19.25 12a7.25 7.25 0 0 1-12.6 4.9L4.5 14.5M4.5 19.25V14.5h4.75"/>',
+    chat: '<path class="t" d="M4.25 6.25a2 2 0 0 1 2-2h11.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.5l-5.25 4z"/><path d="M4.25 6.25a2 2 0 0 1 2-2h11.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.5l-5.25 4zM8.5 9.25h7M8.5 12.25h4.5"/>',
+    copy: '<rect class="t" x="8.25" y="8.25" width="11.5" height="11.5" rx="2.25"/><rect x="8.25" y="8.25" width="11.5" height="11.5" rx="2.25"/><path d="M15.75 8.25V6.5a2.25 2.25 0 0 0-2.25-2.25h-7A2.25 2.25 0 0 0 4.25 6.5v7a2.25 2.25 0 0 0 2.25 2.25h1.75"/>',
+    note: '<path class="t" d="M14.75 3.75v4.5h4.5"/><path d="M5.25 5.75a2 2 0 0 1 2-2h7.5l4.5 4.5v10a2 2 0 0 1-2 2H7.25a2 2 0 0 1-2-2z"/><path d="M14.75 3.75v4.5h4.5M8.75 12.5h6.5M8.75 16h4.5"/>',
+    lock: '<rect class="t" x="5" y="10.25" width="14" height="10" rx="2.5"/><rect x="5" y="10.25" width="14" height="10" rx="2.5"/><path d="M8 10.25V7.75a4 4 0 0 1 8 0v2.5M12 14.25v2"/>',
+    insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor"/>',
+    fb: '<path d="M14.5 8.5H16V5h-2.5C11 5 10 6.6 10 9v2H8v3.5h2V21h3.5v-6.5H16l.5-3.5h-3V9.2c0-.5.3-.7 1-.7z"/>',
+    tiktok: '<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5M14 4c.5 2.7 2.3 4.3 5 4.5"/>',
+    google: '<path d="M20.5 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h4.8a4.2 4.2 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.6-3.9 2.6-6.6z"/><path d="M12 21c2.4 0 4.5-.8 5.9-2.2L15 16.6c-.8.6-1.8.9-3 .9-2.3 0-4.3-1.6-5-3.7H4v2.3A9 9 0 0 0 12 21z"/><path d="M7 13.8a5.4 5.4 0 0 1 0-3.6V7.9H4a9 9 0 0 0 0 8.2z"/><path d="M12 6.5c1.3 0 2.5.5 3.4 1.3L18 5.3A9 9 0 0 0 4 7.9l3 2.3c.7-2.1 2.7-3.7 5-3.7z"/>',
+    apple: '<path d="M16.4 12.6c0-2.2 1.8-3.2 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.8 1.1 1.6 2.3 2.8 2.2 1.1 0 1.6-.7 2.9-.7s1.7.7 2.9.7 2-1.1 2.7-2.2c.9-1.2 1.2-2.4 1.2-2.5-.1 0-2.5-.9-2.5-3.6zM14.2 6c.6-.8 1-1.8.9-2.8-.9 0-2 .6-2.6 1.4-.6.6-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.3z"/>'
+  };
+  // Brand "pop" icons: chunky, rounded, sticker-like, with a filled accent (.a) and a tinted body (.t).
+  // Used for shopping and account icons when the theme switch "brandicons" is on.
+  var POP_ICONS = {
+    ticket: '<path class="t" d="M4.25 6.5h15.5c.7 0 1.25.55 1.25 1.25v2a2.25 2.25 0 0 0 0 4.5v2c0 .7-.55 1.25-1.25 1.25H4.25C3.55 17.5 3 16.95 3 16.25v-2a2.25 2.25 0 0 0 0-4.5v-2c0-.7.55-1.25 1.25-1.25z"/><path d="M4.25 6.5h15.5c.7 0 1.25.55 1.25 1.25v2a2.25 2.25 0 0 0 0 4.5v2c0 .7-.55 1.25-1.25 1.25H4.25C3.55 17.5 3 16.95 3 16.25v-2a2.25 2.25 0 0 0 0-4.5v-2c0-.7.55-1.25 1.25-1.25z"/><path d="M15.25 7.25v9.5" stroke-dasharray="1.4 2"/><path class="a" d="m9.25 8.9.95 1.95 2.15.3-1.55 1.5.37 2.13-1.92-1-1.92 1 .37-2.13-1.55-1.5 2.15-.3z"/>',
+    tag: '<path class="t" d="M3.5 5v6.2c0 .55.2 1.05.6 1.45l7.55 7.55a1.6 1.6 0 0 0 2.3 0l6.1-6.1a1.6 1.6 0 0 0 0-2.3L12.5 4.25a2 2 0 0 0-1.4-.6H4.85c-.75 0-1.35.6-1.35 1.35z"/><path d="M3.5 5v6.2c0 .55.2 1.05.6 1.45l7.55 7.55a1.6 1.6 0 0 0 2.3 0l6.1-6.1a1.6 1.6 0 0 0 0-2.3L12.5 4.25a2 2 0 0 0-1.4-.6H4.85c-.75 0-1.35.6-1.35 1.35z"/><circle cx="7.6" cy="7.6" r="1.25"/><path d="m10.6 15.6 4.6-4.6"/><circle class="a" cx="11.2" cy="11.6" r="1.05"/><circle class="a" cx="14.6" cy="15" r="1.05"/>',
+    box: '<path class="t" d="M4.25 10.25h15.5v8.25a2 2 0 0 1-2 2H6.25a2 2 0 0 1-2-2z"/><path d="M4.25 10.25h15.5v8.25a2 2 0 0 1-2 2H6.25a2 2 0 0 1-2-2zM3 7.75c0-.55.45-1 1-1h16c.55 0 1 .45 1 1v2.5H3zM12 6.75v13.75"/><path class="a" d="M12 6.75C10.9 4.4 7.6 3.9 7.6 5.6c0 1.2 2.2 1.15 4.4 1.15zm0 0c1.1-2.35 4.4-2.85 4.4-1.15 0 1.2-2.2 1.15-4.4 1.15z"/>'
+  };
+  // Basket (cart) icon, a solid shape in currentColor
+  function basketIcon(cls) {
+    return '<span class="i i--basket ' + (cls || "") + '" aria-hidden="true"><svg viewBox="0 0 397 371" fill="currentColor"><path d="M368.813 227.556C364.537 261.171 356.735 296.823 343.769 342.188C338.38 357.995 322.932 369.405 306.373 370.004H90.4033C73.6901 369.405 58.2603 357.978 52.8545 342.188C39.9044 296.836 32.1034 261.187 27.8096 227.556C29.0583 227.693 30.2903 227.795 31.5391 227.812C86.8803 228.753 142.594 229.215 198.329 229.215C254.047 229.215 309.777 228.736 365.101 227.812C366.332 227.795 367.582 227.693 368.813 227.556ZM338.364 293.896C335.987 293.331 333.608 294.803 333.044 297.181L325.141 330.606C323.96 335.601 321.292 340.46 317.392 344.634C315.732 346.413 315.835 349.201 317.614 350.878C318.47 351.665 319.547 352.059 320.625 352.059C321.805 352.059 323.003 351.597 323.858 350.656C328.802 345.353 332.207 339.126 333.746 332.643L341.666 299.216C342.23 296.855 340.759 294.46 338.364 293.896ZM104.636 245.979C103.661 245.98 102.686 246.065 101.729 246.219C92.1147 247.741 85.0149 256.619 85.9043 266.011C88.1793 289.996 91.9774 314.081 97.2461 337.586C99.0937 345.78 106.757 351.733 115.499 351.733C116.474 351.733 117.449 351.648 118.407 351.494C128.004 349.972 135.103 341.093 134.23 331.702C131.955 307.717 128.158 283.631 122.89 260.127C121.059 251.933 113.377 245.979 104.636 245.979ZM198.328 245.124C188.595 245.124 180.195 252.788 179.596 262.196C178.073 286.23 178.073 310.626 179.596 334.661C180.194 344.087 188.594 351.733 198.328 351.733C208.044 351.733 216.443 344.069 217.042 334.661C218.564 310.61 218.564 286.231 217.042 262.196C216.46 252.788 208.061 245.124 198.328 245.124ZM292.022 245.979C283.281 245.979 275.617 251.915 273.77 260.126C268.501 283.63 264.686 307.718 262.428 331.702C261.556 341.076 268.655 349.955 278.252 351.478C279.21 351.631 280.185 351.717 281.16 351.717C289.902 351.717 297.583 345.763 299.413 337.569C304.665 314.083 308.479 289.994 310.754 266.011C311.643 256.619 304.544 247.741 294.931 246.219C293.973 246.065 292.998 245.979 292.022 245.979ZM138.795 139.32C178.349 139.081 218.361 139.081 257.86 139.32C265.062 150.747 272.47 162.089 280.15 173.396C284.821 180.136 292.758 184.157 301.414 184.174C306.05 184.174 310.583 182.976 314.5 180.718C326.03 174.063 330.906 159.078 325.329 147.274C324.149 144.811 322.934 142.364 321.736 139.918C336.174 140.089 350.665 140.295 364.966 140.552C378.822 140.809 393.055 150.798 394.834 161.541C397.263 176.184 397.262 183.336 394.833 197.979C393.054 208.722 378.821 218.73 364.965 218.986C254.387 220.851 142.25 220.851 31.6904 218.986C17.8341 218.713 3.60173 208.722 1.82227 197.979C-0.606888 183.336 -0.606874 176.185 1.82227 161.542C3.60114 150.799 17.8338 140.791 31.6904 140.552C46.0256 140.312 60.5321 140.107 74.9189 139.919C73.7215 142.382 72.507 144.845 71.3096 147.309C65.75 159.061 70.6084 174.063 82.1553 180.718C86.0726 182.976 90.5892 184.174 95.2422 184.174C103.881 184.174 111.853 180.137 116.54 173.362C124.204 162.072 131.61 150.73 138.795 139.32ZM22.6943 194.335C20.7274 192.915 17.9561 193.36 16.5361 195.327C15.0992 197.294 15.5611 200.065 17.5283 201.485C24.85 206.788 33.9332 209.936 42.418 210.073C65.3042 210.45 88.4861 210.758 111.375 210.997H111.427C113.856 210.997 115.821 209.047 115.821 206.635C115.855 204.189 113.905 202.187 111.459 202.17C88.6077 201.93 65.427 201.64 42.5723 201.246C35.8492 201.127 28.5963 198.612 22.6943 194.335ZM220.158 0.0195312C225.906 0.0195312 231.141 2.61984 234.151 6.96484C265.696 53.4074 292.914 100.573 317.376 151.088C320.951 158.666 317.616 168.742 310.089 173.087C307.506 174.575 304.511 175.362 301.415 175.362C295.667 175.362 290.433 172.745 287.422 168.417C255.895 121.939 228.66 74.7917 204.215 24.2939C200.622 16.716 203.958 6.64003 211.485 2.29492C214.069 0.806714 217.062 0.0195859 220.158 0.0195312ZM176.499 0C179.596 0 182.589 0.787199 185.172 2.27539C192.699 6.62054 196.018 16.696 192.46 24.2402C167.997 74.773 140.763 121.934 109.253 168.363C106.242 172.743 100.991 175.343 95.2432 175.343C92.1466 175.343 89.1524 174.556 86.5693 173.067C79.0424 168.722 75.7065 158.647 79.2646 151.12C103.745 100.57 130.979 53.4089 162.489 6.97949C165.5 2.60018 170.751 1.33384e-05 176.499 0Z"/></svg></span>';
+  }
+  // Brand illustration kit (used only when the theme switch "brandicons" is on): navy outline, #7BC4BE cyan, cream, orange and raspberry
+  var KIT_ICONS = {
+      "box": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#7BC4BE\" d=\"M4 10h16v8.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z\"/><path fill=\"#FCEBD9\" d=\"M3 7.5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1V10H3z\"/><path fill=\"#E0094F\" d=\"M12 6.5c-1.2-2.6-4.6-3.1-4.6-1.2 0 1.3 2.4 1.2 4.6 1.2zm0 0c1.2-2.6 4.6-3.1 4.6-1.2 0 1.3-2.4 1.2-4.6 1.2z\"/><circle fill=\"#FCEBD9\" cx=\"12\" cy=\"15.2\" r=\"2.6\"/></g><g stroke=\"none\"><circle fill=\"#E0094F\" cx=\"12\" cy=\"15.2\" r=\"1.15\"/></g>",
+      "pin": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#FCEBD9\" d=\"M2.5 20 8 17.5l8 2.5 5.5-2.5V12L16 14.5 8 12l-5.5 2.5z\"/><path fill=\"#E0094F\" d=\"M12 16.5s-5-4.3-5-8.3a5 5 0 0 1 10 0c0 4-5 8.3-5 8.3z\"/><circle fill=\"#FCEBD9\" cx=\"12\" cy=\"8.2\" r=\"2\"/></g>",
+      "fav": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#E0094F\" d=\"M12 20s-7.5-4.6-9-9.2C2 7.8 4.1 5 7.2 5c2 0 3.5 1.1 4.8 2.8C13.3 6.1 14.8 5 16.8 5c3.1 0 5.2 2.8 4.2 5.8-1.5 4.6-9 9.2-9 9.2z\"/></g><g stroke=\"none\"><ellipse fill=\"#FCEBD9\" cx=\"7.4\" cy=\"9\" rx=\"1.4\" ry=\".8\" transform=\"rotate(-38 7.4 9)\"/></g>",
+      "profile": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#7BC4BE\" d=\"M4.5 20.5c.6-4 3.6-6.3 7.5-6.3s6.9 2.3 7.5 6.3z\"/><circle fill=\"#FCEBD9\" cx=\"12\" cy=\"8\" r=\"4.1\"/></g>",
+      "grid": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><rect fill=\"#7BC4BE\" x=\"3.5\" y=\"3.5\" width=\"7.5\" height=\"7.5\" rx=\"2\"/><rect fill=\"#F7913A\" x=\"13\" y=\"3.5\" width=\"7.5\" height=\"7.5\" rx=\"2\"/><rect fill=\"#FCEBD9\" x=\"3.5\" y=\"13\" width=\"7.5\" height=\"7.5\" rx=\"2\"/><rect fill=\"#E0094F\" x=\"13\" y=\"13\" width=\"7.5\" height=\"7.5\" rx=\"2\"/></g>",
+      "logout": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#7BC4BE\" d=\"M4.5 3.5h9a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-9z\"/><circle fill=\"#FCEBD9\" cx=\"11.6\" cy=\"12.2\" r=\".9\"/></g><g stroke=\"none\"><path fill=\"#E0094F\" stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" d=\"M13.8 10.3h3.6V7.7l4.3 4.4-4.3 4.4v-2.6h-3.6z\"/></g>",
+      "truck": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><rect fill=\"#FCEBD9\" x=\"2.5\" y=\"6\" width=\"11.5\" height=\"10\" rx=\"1.5\"/><path fill=\"#7BC4BE\" d=\"M14 9h3.6l3.4 3.5V16h-7z\"/><path fill=\"#FCEBD9\" d=\"M15.3 10.3h2l1.8 1.9h-3.8z\"/><circle fill=\"#1B2F6E\" cx=\"7\" cy=\"17.4\" r=\"2.1\"/><circle fill=\"#1B2F6E\" cx=\"17\" cy=\"17.4\" r=\"2.1\"/></g><g stroke=\"none\"><circle fill=\"#FCEBD9\" cx=\"7\" cy=\"17.4\" r=\".8\"/><circle fill=\"#FCEBD9\" cx=\"17\" cy=\"17.4\" r=\".8\"/><circle fill=\"#E0094F\" cx=\"8.2\" cy=\"11\" r=\"1.8\"/></g>",
+      "instant": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><rect fill=\"#E0094F\" x=\"4\" y=\"10.3\" width=\"5.4\" height=\"1.65\" rx=\".82\"/><rect fill=\"#E0094F\" x=\"1.9\" y=\"12.9\" width=\"5.4\" height=\"1.65\" rx=\".82\"/><rect fill=\"#E0094F\" x=\"4\" y=\"15.5\" width=\"5.4\" height=\"1.65\" rx=\".82\"/><circle fill=\"#7BC4BE\" cx=\"14.6\" cy=\"12\" r=\"7.6\"/><circle fill=\"#FCEBD9\" cx=\"14.6\" cy=\"12\" r=\"5.25\"/><path fill=\"none\" stroke-width=\"1\" d=\"M14.60 8.20L14.60 7.30M17.43 9.17L17.85 8.75M18.40 12.00L19.30 12.00M17.43 14.83L17.85 15.25M14.60 15.80L14.60 16.70M11.77 14.83L11.35 15.25M10.80 12.00L9.90 12.00M11.77 9.17L11.35 8.75\"/><path fill=\"none\" stroke-width=\"1.25\" d=\"M14.6 12L17.00 9.60\"/><circle fill=\"#E0094F\" cx=\"14.6\" cy=\"12\" r=\"1.05\"/></g>",
+      "calendar": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><rect fill=\"#7BC4BE\" x=\"2.5\" y=\"5\" width=\"15.5\" height=\"14\" rx=\"2.2\"/><rect fill=\"#E0094F\" x=\"5.6\" y=\"3\" width=\"1.8\" height=\"4\" rx=\".9\"/><rect fill=\"#E0094F\" x=\"13.1\" y=\"3\" width=\"1.8\" height=\"4\" rx=\".9\"/><circle fill=\"#F7913A\" cx=\"17.6\" cy=\"17\" r=\"4.7\"/><circle fill=\"#FCEBD9\" cx=\"17.6\" cy=\"17\" r=\"3.1\"/><path fill=\"none\" d=\"M17.6 15.2V17l1.3.9\"/></g><g stroke=\"none\"><g fill=\"#FCEBD9\"><rect x=\"5\" y=\"9.4\" width=\"2.4\" height=\"2\" rx=\".5\"/><rect x=\"9\" y=\"9.4\" width=\"2.4\" height=\"2\" rx=\".5\"/><rect x=\"13\" y=\"9.4\" width=\"2.4\" height=\"2\" rx=\".5\"/><rect x=\"5\" y=\"13.2\" width=\"2.4\" height=\"2\" rx=\".5\"/><rect x=\"9\" y=\"13.2\" width=\"2.4\" height=\"2\" rx=\".5\"/></g></g>",
+      "store": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#7BC4BE\" d=\"M4.5 11h15v8.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z\"/><rect fill=\"#FCEBD9\" x=\"6.5\" y=\"13.3\" width=\"5\" height=\"3.6\" rx=\".8\"/><rect fill=\"#F7913A\" x=\"13.4\" y=\"13.3\" width=\"3.9\" height=\"7.2\"/><path fill=\"#E0094F\" d=\"M3.5 7 5 3.5h14L20.5 7v1.4a2 2 0 0 1-4 0 2 2 0 0 1-4.5 0 2 2 0 0 1-4.5 0 2 2 0 0 1-4 0z\"/><path fill=\"none\" d=\"M7.6 3.5 7 8.5M12 3.5v5M16.4 3.5l.6 5\"/></g>",
+      "refresh": "<path fill=\"none\" stroke=\"#1B2F6E\" stroke-width=\"4.4\" stroke-linecap=\"round\" d=\"M5.62 10.29A6.6 6.6 0 0 1 17.41 8.21M18.38 13.71A6.6 6.6 0 0 1 6.59 15.79\"/><path fill=\"none\" stroke=\"#7BC4BE\" stroke-width=\"2.2\" stroke-linecap=\"round\" d=\"M5.62 10.29A6.6 6.6 0 0 1 17.41 8.21\"/><path fill=\"none\" stroke=\"#E0094F\" stroke-width=\"2.2\" stroke-linecap=\"round\" d=\"M18.38 13.71A6.6 6.6 0 0 1 6.59 15.79\"/><path fill=\"#7BC4BE\" stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" d=\"M19.95 6.44L19.64 11.41L14.87 9.99z\"/><path fill=\"#E0094F\" stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" d=\"M4.05 17.56L4.36 12.59L9.13 14.01z\"/>",
+      "gift": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><rect fill=\"#7BC4BE\" x=\"4.5\" y=\"11\" width=\"15\" height=\"9.5\" rx=\"1.5\"/><rect fill=\"#FCEBD9\" x=\"3.5\" y=\"7.5\" width=\"17\" height=\"3.5\" rx=\"1\"/><path fill=\"#E0094F\" d=\"M10.8 7.5h2.4v13h-2.4z\"/><path fill=\"#E0094F\" d=\"M12 7.5C10.8 5 7.3 4.5 7.3 6.3c0 1.3 2.5 1.2 4.7 1.2zm0 0c1.2-2.5 4.7-3 4.7-1.2 0 1.3-2.5 1.2-4.7 1.2z\"/></g>",
+      "tag": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#7BC4BE\" d=\"M3.5 5v6.2c0 .55.2 1.05.6 1.45l7.55 7.55a1.6 1.6 0 0 0 2.3 0l6.1-6.1a1.6 1.6 0 0 0 0-2.3L12.5 4.25a2 2 0 0 0-1.4-.6H4.85c-.75 0-1.35.6-1.35 1.35z\"/><circle fill=\"#FCEBD9\" cx=\"7.6\" cy=\"7.6\" r=\"1.4\"/></g><g stroke=\"none\"><g fill=\"#E0094F\"><circle cx=\"11\" cy=\"11.6\" r=\"1.1\"/><circle cx=\"14.6\" cy=\"15.2\" r=\"1.1\"/></g><path fill=\"none\" stroke=\"#E0094F\" stroke-width=\"1.4\" stroke-linecap=\"round\" d=\"m10.5 15.9 4.6-4.6\"/></g>",
+      "route": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"none\" stroke-dasharray=\"1.6 1.8\" d=\"M5.5 19.5c3 0 2.5-4.5 6-4.5s4.5 3 7.5 3\"/><circle fill=\"#F7913A\" cx=\"19\" cy=\"18\" r=\"1.7\"/><path fill=\"#E0094F\" d=\"M7.5 13s-3.9-3.2-3.9-6.1a3.9 3.9 0 0 1 7.8 0c0 2.9-3.9 6.1-3.9 6.1z\"/><circle fill=\"#FCEBD9\" cx=\"7.5\" cy=\"6.9\" r=\"1.5\"/></g>",
+      "cash": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><rect fill=\"#7BC4BE\" x=\"2.5\" y=\"6\" width=\"19\" height=\"12\" rx=\"1.8\"/><path fill=\"#F7913A\" d=\"M2.5 9.6A3.6 3.6 0 0 0 6.1 6H4.3a1.8 1.8 0 0 0-1.8 1.8zM21.5 9.6A3.6 3.6 0 0 1 17.9 6h1.8a1.8 1.8 0 0 1 1.8 1.8zM2.5 14.4A3.6 3.6 0 0 1 6.1 18H4.3a1.8 1.8 0 0 1-1.8-1.8zM21.5 14.4A3.6 3.6 0 0 0 17.9 18h1.8a1.8 1.8 0 0 0 1.8-1.8z\"/><circle fill=\"#FCEBD9\" cx=\"12\" cy=\"12\" r=\"3.7\"/></g><g stroke=\"none\"><path fill=\"none\" stroke=\"#E0094F\" stroke-width=\"1.3\" stroke-linecap=\"round\" d=\"M13.2 10.6c-.3-.5-.8-.7-1.3-.7-.7 0-1.3.4-1.3 1s.6.8 1.3 1 1.4.4 1.4 1.1-.6 1.1-1.4 1.1c-.6 0-1.1-.3-1.4-.8M11.95 9.1v.8M11.95 14.2v.8\"/></g>",
+      "card": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><rect fill=\"#7BC4BE\" x=\"2.5\" y=\"5.5\" width=\"19\" height=\"13\" rx=\"2\"/><rect fill=\"#F7913A\" x=\"5\" y=\"8.4\" width=\"4\" height=\"3.2\" rx=\".7\"/><path fill=\"none\" d=\"M5 15.4h2.5M9 15.4h2.5M16.8 9a2 2 0 0 1 0 2.6M18.4 8a3.5 3.5 0 0 1 0 4.6\"/></g><g stroke=\"none\"><circle fill=\"#E0094F\" cx=\"17.6\" cy=\"15.3\" r=\"1.4\"/></g>",
+      "chat": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#7BC4BE\" d=\"M19 9.5h1a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5h-.5v2.6L16.4 18H12a1.5 1.5 0 0 1-1.5-1.5V15\"/><path fill=\"#FCEBD9\" d=\"M4.5 3.8h12a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5H9.2L5.8 17.7v-2.9H4.5A2.5 2.5 0 0 1 2 12.3v-6a2.5 2.5 0 0 1 2.5-2.5z\"/></g><g stroke=\"none\"><g fill=\"#E0094F\"><circle cx=\"7\" cy=\"9.3\" r=\"1.05\"/><circle cx=\"10.5\" cy=\"9.3\" r=\"1.05\"/><circle cx=\"14\" cy=\"9.3\" r=\"1.05\"/></g></g>",
+      "bell": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#FCEBD9\" d=\"M5.5 16.5c1.2-1 1.5-2.4 1.5-4.5V10a5 5 0 0 1 10 0v2c0 2.1.3 3.5 1.5 4.5z\"/><path fill=\"#F7913A\" d=\"M4.5 16.5h15v1.4a.7.7 0 0 1-.7.7H5.2a.7.7 0 0 1-.7-.7z\"/><path fill=\"#FCEBD9\" d=\"M10 18.6a2 2 0 0 0 4 0\"/><circle fill=\"#E0094F\" cx=\"16.9\" cy=\"5.6\" r=\"2.3\"/></g>",
+      "clock": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><circle fill=\"#7BC4BE\" cx=\"12\" cy=\"12\" r=\"9\"/><circle fill=\"#FCEBD9\" cx=\"12\" cy=\"12\" r=\"6.5\"/><path fill=\"none\" d=\"M12 8.2V12l2.6 1.6\"/></g><g stroke=\"none\"><circle fill=\"#E0094F\" cx=\"12\" cy=\"12\" r=\"1\"/></g>",
+      "phone": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#7BC4BE\" d=\"M6.6 3.5h2.6l1.6 4.2-2 1.5a10.5 10.5 0 0 0 6 6l1.5-2 4.2 1.6v2.6a2 2 0 0 1-2.1 2A16 16 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z\"/></g><g stroke=\"none\"><path fill=\"none\" stroke=\"#E0094F\" stroke-width=\"1.5\" stroke-linecap=\"round\" d=\"M14.5 3.6a6 6 0 0 1 5.9 5.9M14.5 6.7a2.9 2.9 0 0 1 2.8 2.8\"/></g>",
+      "ticket": "<g stroke=\"#1B2F6E\" stroke-width=\"1.15\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path fill=\"#FCEBD9\" transform=\"rotate(-12 12 9)\" d=\"M5 4.5h14a1 1 0 0 1 1 1v1.8a1.7 1.7 0 0 0 0 3.4v1.8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1.8a1.7 1.7 0 0 0 0-3.4V5.5a1 1 0 0 1 1-1z\"/><path fill=\"#7BC4BE\" d=\"M4.5 9h15a1 1 0 0 1 1 1v2.2a2 2 0 0 0 0 4v2.3a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.3a2 2 0 0 0 0-4V10a1 1 0 0 1 1-1z\"/><path fill=\"none\" stroke=\"#FCEBD9\" stroke-width=\"1.3\" stroke-dasharray=\"1.2 1.5\" d=\"M15.5 10.6v7.3\"/></g><g stroke=\"none\"><path fill=\"#E0094F\" d=\"m9.4 11 .9 1.85 2.05.3-1.48 1.44.35 2.03-1.82-.96-1.82.96.35-2.03-1.48-1.44 2.05-.3z\"/></g>"
+  };
+  // Line versions for names the kit adds, so every icon has the same single-colour style
+  if (!ICONS.fav) ICONS.fav = ICONS.heart;
+  if (!ICONS.profile) ICONS.profile = ICONS.user;
+  if (!ICONS.instant) ICONS.instant = ICONS.bolt;
+  if (!ICONS.route) ICONS.route = '<path d="M5.5 19.5c3 0 2.5-4.5 6-4.5s4.5 3 7-1"/><circle class="t" cx="18.5" cy="7" r="2.75"/><circle cx="18.5" cy="7" r="2.75"/><circle cx="5.5" cy="19.5" r="1.5"/>';
+  if (!ICONS.bell) ICONS.bell = '<path class="t" d="M6 16.5c1-1 1.25-2.4 1.25-4.5V10a4.75 4.75 0 0 1 9.5 0v2c0 2.1.25 3.5 1.25 4.5z"/><path d="M6 16.5c1-1 1.25-2.4 1.25-4.5V10a4.75 4.75 0 0 1 9.5 0v2c0 2.1.25 3.5 1.25 4.5zM10 19.25a2.1 2.1 0 0 0 4 0"/>';
+  // The coloured illustration kit only applies when the theme switch "brandicons" is on
+  if (document.documentElement.getAttribute("data-ly-brandicons") === "on") Object.keys(KIT_ICONS).forEach(function (k) { ICONS[k] = KIT_ICONS[k]; delete POP_ICONS[k]; });
+  function icon(name, cls) {
+    var pop = POP_ICONS[name] && document.documentElement.getAttribute("data-ly-brandicons") === "on";
+    return '<span class="i ' + (pop ? "i--pop " : "") + (cls || "") + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (pop ? "1.7" : "1.5") + '" stroke-linecap="round" stroke-linejoin="round">' + ((pop ? POP_ICONS[name] : ICONS[name]) || ICONS.image) + "</svg></span>";
+  }
+  function hydrateIcons(root) {
+    (root || document).querySelectorAll("[data-i]").forEach(function (el) {
+      if (el.dataset.iDone) return;
+      el.dataset.iDone = "1";
+      el.outerHTML = icon(el.dataset.i, el.className);
+    });
+  }
+  // Theme-tinted image placeholder. ar = CSS aspect-ratio, e.g. "4 / 5"
+  function ph(label, opts) {
+    opts = opts || {};
+    var style = opts.ar ? ' style="--ar:' + opts.ar + '"' : "";
+    return '<div class="ph ' + (opts.cls || "") + '"' + style + ">" + (label === false ? "" : '<span class="ph__label">' + icon(opts.icon || "image") + (label ? "<span>" + label + "</span>" : "") + "</span>") + "</div>";
+  }
+  function hydratePlaceholders(root) {
+    (root || document).querySelectorAll("[data-ph]").forEach(function (el) {
+      var label = el.getAttribute("data-ph");
+      var html = ph(label === "-" ? false : label, { ar: el.dataset.ar, icon: el.dataset.icon, cls: el.className });
+      // A real photo: <div data-ph="…" data-src="photo.jpg" data-alt="…"> → lazy <img> that fades in
+      if (el.dataset.src) html = html.replace(/<\/div>$/, '<img src="' + el.dataset.src + '" alt="' + esc(el.dataset.alt || "") + '" loading="lazy" decoding="async" onload="this.classList.add(\'is-loaded\')"></div>');
+      el.outerHTML = html;
+    });
+  }
+  // Lazy reveal ─ placeholders shimmer until they scroll into view, then settle ("develop");
+  // sections and page heads rise in once. Nothing is hidden without JS or under reduced motion.
+  var REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var lazyIO = ("IntersectionObserver" in window) ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      lazyIO.unobserve(e.target);
+      var el = e.target;
+      if (el.classList.contains("ph")) setTimeout(function () { el.classList.add("is-in"); }, 120 + Math.random() * 260);
+      else el.classList.add("rv-in");
+    });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }) : null;
+  function watchLazy(root) {
+    if (!lazyIO || REDUCED) { $$(".ph", root).forEach(function (p) { p.classList.add("is-in"); }); return; }
+    $$(".ph:not(.is-in):not([data-lz])", root).forEach(function (p) { p.dataset.lz = "1"; lazyIO.observe(p); });
+  }
+  function initReveal() {
+    if (!lazyIO || REDUCED) return;
+    document.documentElement.classList.add("reveal-on");
+    $$("main > section:not(.hero-v), main > .about-v > section, main > .about-v > .section, main .page-head, main > .container:not(.acct)").forEach(function (sec) {
+      if (sec.classList.contains("rv")) return;
+      sec.classList.add("rv");
+      var kids = sec.querySelectorAll(":scope > .container > *, :scope > *:not(.container)");
+      Array.prototype.slice.call(kids, 0, 8).forEach(function (k, i) { k.style.setProperty("--rv-i", i); });
+      lazyIO.observe(sec);
+    });
+    // safety net: anything still waiting after 4 s is shown
+    setTimeout(function () { $$(".rv:not(.rv-in)").forEach(function (s) { if (s.getBoundingClientRect().top < innerHeight) s.classList.add("rv-in"); }); }, 4000);
+  }
+  // re-scan for placeholders that scripts render later (product grids, menus, drawers)
+  if ("MutationObserver" in window) {
+    var lzTimer;
+    new MutationObserver(function () { clearTimeout(lzTimer); lzTimer = setTimeout(function () { watchLazy(document); }, 60); }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  function money(n) {
+    var v = Math.round(n * 100) / 100;
+    return CONFIG.currency + " " + v.toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function byId(id) { for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i]; return null; }
+  function catName(slug) { for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].slug === slug) return CATEGORIES[i].name; return slug; }
+  function today() { return new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }); }
+  function param(k) { return new URLSearchParams(location.search).get(k); }
+  function initials() { return (USER.first[0] + USER.last[0]).toUpperCase(); }
+
+  function toast(msg, type) {
+    var wrap = $(".toast-wrap");
+    if (!wrap) return;
+    var t = document.createElement("div");
+    t.className = "toast toast--" + (type || "success");
+    t.setAttribute("role", "status");
+    t.innerHTML = icon(type === "error" ? "close" : "checkc") + "<span>" + msg + "</span>";
+    wrap.appendChild(t);
+    setTimeout(function () { t.classList.add("is-leaving"); setTimeout(function () { t.remove(); }, 260); }, 2600);
+  }
+  function confetti(x, y) {
+    var colors = ["var(--brand)", "var(--accent)", "var(--success)", "#FFD166"];
+    for (var i = 0; i < 26; i++) {
+      var c = document.createElement("span");
+      c.className = "confetti";
+      c.style.left = x + "px";
+      c.style.top = y + "px";
+      c.style.background = colors[i % colors.length];
+      c.style.setProperty("--dx", (Math.random() * 240 - 120) + "px");
+      c.style.setProperty("--dy", (Math.random() * -160 - 30) + "px");
+      c.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+      document.body.appendChild(c);
+      setTimeout(c.remove.bind(c), 1200);
+    }
+  }
+
+  // ---------- Overlay plumbing (one backdrop, one open overlay) ----------
+  var openEl = null;
+  function openOverlay(key) {
+    var el = $('[data-overlay="' + key + '"]') || $('[data-modal="' + key + '"]');
+    if (!el) return;
+    if (openEl && openEl !== el) openEl.classList.remove("is-open");
+    openEl = el;
+    if (key === "menu") {
+      // the sheet hangs from the bottom edge of the header, wherever the header is right now
+      var hd = $(".header"); if (hd) el.style.setProperty("--msheet-top", Math.max(0, Math.round(hd.getBoundingClientRect().bottom)) + "px");
+      el.scrollTop = 0;
+    }
+    document.body.classList.toggle("menu-open", key === "menu");
+    $$("[data-menu-toggle]").forEach(function (t) { t.setAttribute("aria-expanded", key === "menu" ? "true" : "false"); t.setAttribute("aria-label", key === "menu" ? "Close menu" : "Open menu"); });
+    el.classList.add("is-open");
+    $(".backdrop").classList.add("is-open");
+    document.body.classList.add("no-scroll");
+    var f = el.querySelector("[autofocus], input:not([type=hidden])");
+    if (f && key === "search") setTimeout(function () { f.focus(); }, 60);
+    el.dispatchEvent(new CustomEvent("overlay:open"));
+  }
+  function isPhone() { return window.matchMedia && matchMedia("(max-width: 767px)").matches; }
+  // Fill the shared bottom sheet and open it. `ready(body, sheet)` wires up whatever was put inside.
+  function openSheet(title, html, ready) {
+    var sh = $('[data-overlay="sheet"]'); if (!sh) return;
+    $("[data-sheet-title]", sh).textContent = title;
+    var body = $("[data-sheet-body]", sh);
+    body.innerHTML = html;
+    openOverlay("sheet");
+    if (ready) ready(body, sh);
+  }
+  // Phones: drag a sheet down by its handle or title to dismiss it; keep sheets above the on-screen keyboard
+  function initSheets() {
+    var drag = null;
+    document.addEventListener("touchstart", function (e) {
+      if (!isPhone()) return;
+      var grip = e.target.closest(".modal .sheet-handle, .modal .modal__head");
+      var m = grip && grip.closest(".modal.is-open");
+      if (!m || e.target.closest("button, a, input, select, textarea")) return;
+      drag = { m: m, y: e.touches[0].clientY, dy: 0 };
+      m.style.transition = "none";
+    }, { passive: true });
+    document.addEventListener("touchmove", function (e) {
+      if (!drag) return;
+      drag.dy = Math.max(0, e.touches[0].clientY - drag.y);
+      drag.m.style.transform = "translateY(" + drag.dy + "px)";
+    }, { passive: true });
+    document.addEventListener("touchend", function () {
+      if (!drag) return;
+      var d = drag; drag = null;
+      d.m.style.transition = ""; d.m.style.transform = "";
+      if (d.dy > 90) closeOverlay();
+    });
+    if (window.visualViewport) {
+      var vv = window.visualViewport, setKb = function () { document.documentElement.style.setProperty("--kb", Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + "px"); };
+      vv.addEventListener("resize", setKb); vv.addEventListener("scroll", setKb);
+    }
+  }
+  function closeOverlay() {
+    if (openEl) openEl.classList.remove("is-open");
+    openEl = null;
+    document.body.classList.remove("menu-open");
+    $$("[data-menu-toggle]").forEach(function (t) { t.setAttribute("aria-expanded", "false"); t.setAttribute("aria-label", "Open menu"); });
+    var b = $(".backdrop");
+    if (b) b.classList.remove("is-open");
+    document.body.classList.remove("no-scroll");
+  }
+
+  /* ================================================================
+     4. SHELL — header, footer, drawers, search, theme panel
+     ================================================================ */
+  // Main row = product categories (built from CATEGORIES). Info pages sit small in the top bar.
+  function subHref(c, sub) { return "shop.html?cat=" + c.slug + "&sub=" + encodeURIComponent(sub.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")); }
+  function catNav() { return [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; })); }
+  // A third value names the dashboard feature that shows the link (data-feat, hidden by torta-control.js when off)
+  var INFO_NAV = [["about.html", "About"], ["branches.html", "Branches", "branches"], ["blog.html", "Blog", "blog"], ["faqs.html", "FAQs"], ["contact.html", "Contact us"]];
+  function feat(k) { return k ? ' data-feat="' + k + '"' : ""; }
+  // Is a dashboard feature switched on? (true when the control layer isn't loaded)
+  function on_(k) { return !window.TortaCtl || TortaCtl.feature(k); }
+  function flashInfo() { return window.TortaCtl ? TortaCtl.flash() : null; }
+  function logoHTML() {
+    if (CONFIG.logo) {
+      return '<a href="index.html" class="logo" aria-label="' + CONFIG.brand + ' home"><img class="logo-img' + (CONFIG.logoDark ? " logo-img--light" : "") + '" src="' + CONFIG.logo + '" alt="' + CONFIG.brand + '">' +
+        (CONFIG.logoDark ? '<img class="logo-img logo-img--dark" src="' + CONFIG.logoDark + '" alt="" aria-hidden="true">' : "") + "</a>";
+    }
+    return '<a href="index.html" class="logo" aria-label="' + CONFIG.brand + ' home"><span class="logo__mark">' + CONFIG.brand[0] + "</span><span>" + CONFIG.brand + "<small>" + CONFIG.tagline + "</small></span></a>";
+  }
+  // Which category the visitor is in: the shop's ?cat=, or the product's own category on a product page
+  function currentCat() {
+    var c = param("cat");
+    if (!c && document.body.dataset.page === "product") { var pr = byId(param("id")); if (pr) c = pr.cat; }
+    return c || "";
+  }
+  function markCurrentCat() {
+    var c = currentCat();
+    if (!c) return;
+    $$('.header__nav a[href^="shop.html?cat="], .hdr-inline a[href^="shop.html?cat="]').forEach(function (a) {
+      var hc = (a.getAttribute("href").match(/cat=([^&]+)/) || [])[1];
+      if (hc !== c || a.closest(".navdrop__panel, [data-mega]")) return;
+      a.classList.add("is-current"); a.setAttribute("aria-current", "page");
+    });
+  }
+  /* Animated dropdown: every <select class="select"> gets a branded trigger + a panel whose options slide in one after another.
+     The real <select> stays in the form (visually hidden) so values, validation and change events keep working. */
+  var openDD = null;
+  function closeDD() { if (!openDD) return; var d = openDD; openDD = null; clearTimeout(d._settle); d.classList.remove("is-open", "is-settled"); $(".dd__btn", d).setAttribute("aria-expanded", "false"); }
+  function enhanceSelect(sel) {
+    if (sel.dataset.dd || sel.multiple || sel.closest(".tp")) return;
+    sel.dataset.dd = "1";
+    var wrap = document.createElement("div");
+    wrap.className = "dd" + (sel.closest(".toolbar") ? " dd--inline" : "");
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true"); sel.classList.add("dd__native");
+    var id = "dd" + Math.random().toString(36).slice(2, 8);
+    wrap.insertAdjacentHTML("beforeend", '<button type="button" class="dd__btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + id + '"><span class="dd__label"></span><span class="dd__chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg></span></button><div class="dd__panel"><ul class="dd__list" role="listbox" id="' + id + '"></ul></div>');
+    var btn = $(".dd__btn", wrap), list = $(".dd__list", wrap), lab = $(".dd__label", wrap);
+    var lbl = sel.getAttribute("aria-label") || (sel.closest("label") && $(".field__label, span", sel.closest("label")) ? $(".field__label, span", sel.closest("label")).textContent : "");
+    if (lbl) btn.setAttribute("aria-label", lbl);
+    function sync() {
+      var o = sel.options[sel.selectedIndex];
+      lab.textContent = o ? o.textContent : "Select";
+      wrap.classList.toggle("is-disabled", sel.disabled || !sel.options.length);
+    }
+    function build() {
+      list.innerHTML = Array.prototype.map.call(sel.options, function (o, i) {
+        return '<li role="option" class="dd__opt' + (i === sel.selectedIndex ? " is-selected" : "") + '" data-i="' + i + '" aria-selected="' + (i === sel.selectedIndex) + '" style="--k:' + i + '">' + esc(o.textContent) + '<svg class="dd__check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.25 4.25L18.5 8"/></svg></li>';
+      }).join("");
+    }
+    function choose(i) {
+      if (i !== sel.selectedIndex) { sel.selectedIndex = i; sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      sync(); closeDD(); btn.focus();
+    }
+    function open() {
+      if (wrap.classList.contains("is-disabled")) return;
+      closeDD(); build();
+      var r = btn.getBoundingClientRect(), up = innerHeight - r.bottom < Math.min(320, sel.options.length * 46 + 16) && r.top > innerHeight - r.bottom;
+      wrap.classList.toggle("dd--up", up);
+      wrap.classList.add("is-open"); btn.setAttribute("aria-expanded", "true"); openDD = wrap;
+      // only allow scrolling once the open animation has finished (no scrollbar flash)
+      clearTimeout(wrap._settle); wrap._settle = setTimeout(function () { if (openDD === wrap) wrap.classList.add("is-settled"); }, 420);
+      var cur = $(".dd__opt.is-selected", list) || $(".dd__opt", list); if (cur) { cur.classList.add("is-hover"); cur.scrollIntoView({ block: "nearest" }); }
+    }
+    btn.addEventListener("click", function (e) { e.stopPropagation(); if (wrap.classList.contains("is-open")) closeDD(); else open(); });
+    list.addEventListener("click", function (e) { var o = e.target.closest(".dd__opt"); if (o) { e.stopPropagation(); choose(+o.dataset.i); } });
+    list.addEventListener("mousemove", function (e) { var o = e.target.closest(".dd__opt"); if (!o || o.classList.contains("is-hover")) return; $$(".dd__opt.is-hover", list).forEach(function (x) { x.classList.remove("is-hover"); }); o.classList.add("is-hover"); });
+    btn.addEventListener("keydown", function (e) {
+      var isOpen = wrap.classList.contains("is-open");
+      if (!isOpen && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); return; }
+      if (!isOpen) return;
+      var opts = $$(".dd__opt", list), cur = opts.indexOf($(".dd__opt.is-hover", list));
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = Math.max(0, Math.min(opts.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1))); opts.forEach(function (x) { x.classList.remove("is-hover"); }); opts[n].classList.add("is-hover"); opts[n].scrollIntoView({ block: "nearest" }); }
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (cur > -1) choose(cur); }
+      else if (e.key === "Escape" || e.key === "Tab") { closeDD(); }
+    });
+    sel.addEventListener("change", sync);
+    // options rebuilt by code (city → area → district), or a value set from script
+    new MutationObserver(sync).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+    var proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value"), protoI = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
+    Object.defineProperty(sel, "value", { get: function () { return proto.get.call(sel); }, set: function (v) { proto.set.call(sel, v); sync(); }, configurable: true });
+    Object.defineProperty(sel, "selectedIndex", { get: function () { return protoI.get.call(sel); }, set: function (v) { protoI.set.call(sel, v); sync(); }, configurable: true });
+    var form = sel.form; if (form) form.addEventListener("reset", function () { setTimeout(sync, 0); });
+    sync();
+  }
+  function enhanceSelects(root) { $$("select.select", root).forEach(enhanceSelect); }
+  document.addEventListener("click", function (e) { if (openDD && !openDD.contains(e.target)) closeDD(); });
+  addEventListener("resize", closeDD);
+
+  function renderHeader() {
+    var mount = $("#site-header");
+    if (!mount) return;
+    var page = document.body.dataset.page;
+    if (page === "checkout" || page === "payment") {
+      mount.outerHTML = '<header class="header header--minimal"><div class="container header__bar">' + logoHTML() +
+        '<span class="row muted" style="font-size:13px">' + icon("lock", "i-16") + "Secure checkout</span></div></header>";
+      return;
+    }
+    var here = (location.pathname.split("/").pop() || "index.html") + location.search;
+    var nav = catNav().map(function (n) {
+      var link = '<a href="' + n[0] + '"' + (n[0] === here ? ' class="is-active" aria-current="page"' : "") + ">" + n[1] + "</a>";
+      var c = CATEGORIES.filter(function (x) { return "shop.html?cat=" + x.slug === n[0]; })[0];
+      if (!c || !c.menu || !c.subs || !c.subs.length) return link;
+      return '<div class="navdrop" data-navdrop><a href="' + n[0] + '" class="navdrop__link' + (n[0] === here ? " is-active" : "") + '" aria-haspopup="true" aria-expanded="false">' + n[1] + icon("down", "i-16") + "</a>" +
+        '<div class="navdrop__panel"><div class="navdrop__list">' + c.subs.map(function (sb) { return '<a href="' + subHref(c, sb) + '">' + sb + "</a>"; }).join("") + "</div>" +
+        '<a class="navdrop__all" href="' + n[0] + '">Shop all ' + c.name.toLowerCase() + icon("arrow", "i-16") + "</a></div></div>";
+    }).join("");
+    var info = INFO_NAV.map(function (n) { return '<a href="' + n[0] + '"' + feat(n[2]) + (here.indexOf(n[0]) === 0 || (n[0] === "blog.html" && here.indexOf("blog-post.html") === 0) ? ' class="is-active"' : "") + ">" + n[1] + "</a>"; }).join("");
+    var locMenu = '<div class="locmenu" data-locmenu>' +
+      '<button type="button" class="locmenu__toggle" data-loc-toggle aria-haspopup="true" aria-expanded="false"><span class="locmenu__tag">Location</span>' + icon("truck", "i-18") +
+      '<span class="locmenu__text"><span data-loc-street>Street 9</span> <b data-loc-place>| New Cairo, Cairo</b></span></button>' +
+      '<form class="locmenu__panel" data-loc-form>' +
+      '<p class="locmenu__title">Choose your delivery location</p>' +
+      '<p class="loc-gate-only locmenu__copy">Stock differs by branch: pick your area and we’ll only show what we can deliver to you.</p>' +
+      '<p class="loc-hint" data-loc-hint hidden></p>' + geoRows(false) +
+      '<button type="submit" class="btn btn--primary btn--block">Confirm location</button></form></div>';
+    var locBar = '<div class="header__locbar"><div class="container"><button type="button" class="locbar" data-open="location">' + icon("truck", "i-18") +
+      '<span class="locbar__text"><small>Location</small> <b><span data-loc-street>Street 9</span> <span data-loc-place>| New Cairo, Cairo</span></b></span>' + icon("down", "i-16") + "</button></div></div>";
+    var cats = CATEGORIES.map(function (c) { var h = "shop.html?cat=" + c.slug; return '<a href="' + h + '"' + (h === here ? ' class="is-active"' : "") + ">" + c.name + "</a>"; }).join("");
+    var quick = '<div class="quickmenu" data-quickmenu><button type="button" class="icon-btn" data-quick-toggle aria-haspopup="true" aria-expanded="false" aria-label="Quick links">' + icon("menu") + "</button>" +
+      '<div class="quickmenu__panel"><p class="quickmenu__title">Quick links</p>' + INFO_NAV.map(function (n) { return '<a href="' + n[0] + '"' + feat(n[2]) + ">" + n[1] + icon("right", "i-16") + "</a>"; }).join("") +
+      '<hr data-feat="accounts"><a href="my-account-orders.html" data-feat="accounts">Track my order' + icon("right", "i-16") + '</a><a href="my-account.html" data-feat="accounts">My account' + icon("right", "i-16") + "</a></div></div>";
+    var fl = flashInfo();
+    mount.outerHTML =
+      '<div class="topbar"><div class="container topbar__inner"><p class="topbar__promo" data-feat="announcement"><span>' + CONFIG.announcement + '</span><span aria-hidden="true">' + CONFIG.announcement + "</span></p>" +
+      (fl ? '<a class="topbar__flash" data-feat="flashSale" href="shop.html?cat=' + fl.cat + '">' + icon("bolt", "i-16") + "<b>Flash sale</b><span>" + fl.percent + "% off " + esc(fl.catName.toLowerCase()) + " · ends in</span>" + '<span class="countdown" data-countdown></span><u>Shop now</u></a>' : "") +
+      '<nav class="topbar__links" aria-label="Information">' + info + "</nav></div></div>" +
+      '<header class="header"><div class="container header__bar">' +
+      '<button type="button" class="icon-btn hamburger mtoggle" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="msheet">' +
+      '<svg class="mtoggle__svg" viewBox="0 0 24 24" aria-hidden="true"><path class="mtoggle__l mtoggle__l--1" d="M4 12h16"/><path class="mtoggle__l mtoggle__l--2" d="M4 12h16"/></svg></button>' +
+      logoHTML() + locMenu +
+      '<nav class="hdr-inline" aria-label="Shop categories">' + cats + "</nav>" +
+      '<div class="header__actions">' +
+      '<a class="lang-link" href="#" lang="ar" dir="rtl" hreflang="ar" data-lang-switch aria-label="Switch to Arabic">العربية</a>' +
+      '<button class="icon-btn" data-open="search" data-feat="search" aria-label="Search">' + icon("search") + "</button>" +
+      '<a class="icon-btn hide-xs" href="my-account-favorites.html" data-feat="wishlist" aria-label="Favourites">' + icon("heart") + '<span class="badge-count" data-fav-count></span></a>' +
+      '<a class="icon-btn" href="my-account.html" data-feat="accounts" aria-label="My account">' + icon("user") + "</a>" +
+      '<button class="icon-btn cartbtn" data-open="cart" aria-label="Cart">' + basketIcon() + '<span class="badge-count badge-hot" data-cart-count></span></button>' +
+      quick + "</div></div>" +
+      '<nav class="header__nav" aria-label="Shop categories"><div class="container nav">' + megaHTML() + nav + "</div></nav>" +
+      locBar +
+      "</header>";
+  }
+  // Abu Auf–style "All products" mega menu: categories on the left, the hovered
+  // category's products + a promo tile on the right.
+  function megaHTML() {
+    var side = CATEGORIES.map(function (c, i) { return '<button type="button" class="mega__cat' + (i ? "" : " is-active") + '" data-mega-cat="' + c.slug + '">' + "<span>" + c.name + "</span>" + icon("right", "i-16") + "</button>"; }).join("");
+    var panes = CATEGORIES.map(function (c, i) {
+      var items = PRODUCTS.filter(function (p) { return p.cat === c.slug; }), subs = c.subs || [];
+      // No sub-categories: list the category's products instead, so the pane is never empty
+      var links = subs.length
+        ? subs.map(function (sb) { return '<a class="mega__sub" href="' + subHref(c, sb) + '"><span>' + sb + "</span>" + icon("arrow", "i-16") + "</a>"; })
+        : items.slice(0, 6).map(function (p) { return '<a class="mega__sub" href="product.html?id=' + p.id + '"><span>' + p.name + "</span>" + icon("arrow", "i-16") + "</a>"; });
+      return '<div class="mega__pane' + (i ? "" : " is-active") + '" data-mega-pane="' + c.slug + '"><div class="mega__head"><span><b>' + c.name + "</b><small>" + (subs.length ? subs.length + (subs.length === 1 ? " collection · " : " collections · ") : "") + items.length + (items.length === 1 ? " product" : " products") + '</small></span><a class="link" href="shop.html?cat=' + c.slug + '">Shop all ' + c.name.toLowerCase() + "</a></div>" +
+        '<div class="mega__body"><div class="mega__subs">' + links.join("") + "</div>" +
+        '<a class="mega__promo" href="shop.html?cat=' + c.slug + '">' + (c.img ? '<div class="ph ph--photo" data-obm="1"><img src="' + esc(c.img) + '" alt="" loading="lazy" decoding="async" class="is-loaded"></div>' : ph(false, { cls: "ph--dark", ar: "3 / 4" })) +
+        "<span><small>Shop the range</small><b>" + c.name + " " + icon("arrow", "i-16") + "</b></span></a></div></div>";
+    }).join("");
+    return '<div class="mega" data-mega><button type="button" class="mega__btn" data-mega-toggle aria-expanded="false">' + '<span class="i i-18 mega__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg></span>' + "All products" + icon("down", "i-16") + "</button>" +
+      '<div class="mega__panel"><div class="mega__side">' + side + '<a class="mega__all" href="shop.html">View all products' + icon("arrow", "i-16") + "</a></div>" + panes + "</div></div>";
+  }
+  // Header over hero: the page measures the header so the hero can slide under it,
+  // and the header turns solid once the page scrolls.
+  // Floating cart: appears under the sticky category row when the header bar (and its cart) scrolls away
+  function initCartDock() {
+    var hdr = $(".header:not(.header--minimal)"); if (!hdr) return;
+    document.body.insertAdjacentHTML("beforeend", '<button type="button" class="cart-dock" data-open="cart" aria-label="Open cart"><span class="cart-dock__icon">' + basketIcon() + '<span class="badge-count badge-hot" data-cart-count></span></span><span data-cart-total></span></button>');
+    var dock = $(".cart-dock");
+    function sync() { var hidden = hdr.getBoundingClientRect().top < -(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 72) + 2; dock.classList.toggle("is-shown", hidden && scrollY > 80); }
+    addEventListener("scroll", sync, { passive: true }); addEventListener("resize", sync); sync();
+    renderCart();
+  }
+  // Every page: mark the header once the page has scrolled (phones tuck the location row away), close the menu when leaving phone widths
+  function initHeaderScroll() {
+    var hdr = $(".header:not(.header--minimal)"); if (!hdr) return;
+    var on = false;
+    function sync() { var s = scrollY > (on ? 12 : 56); if (s !== on) { on = s; hdr.classList.toggle("is-scrolled", on); } }
+    addEventListener("scroll", sync, { passive: true }); sync();
+    addEventListener("resize", function () { if (innerWidth > 1023 && document.body.classList.contains("menu-open")) closeOverlay(); });
+  }
+  function initHeaderOverlay() {
+    var hdr = $(".header"); if (!hdr || document.body.dataset.page !== "home") return;
+    var root = document.documentElement;
+    function measure() { root.style.setProperty("--hdr-real", hdr.offsetHeight + "px"); }
+    function onScroll() { hdr.classList.toggle("is-solid", scrollY > 24 || document.body.classList.contains("menu-open") || !!$(".header [data-locmenu].is-open, .header [data-mega].is-open, .header [data-quickmenu].is-open")); }
+    measure(); onScroll();
+    addEventListener("resize", measure);
+    addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("click", function () { setTimeout(onScroll, 0); });
+    document.addEventListener("ob:layout", function () { setTimeout(function () { measure(); onScroll(); }, 30); });
+  }
+  function initNavDrops() {
+    $$("[data-navdrop]").forEach(function (d) {
+      var link = $(".navdrop__link", d), t;
+      function set(open) { d.classList.toggle("is-open", open); link.setAttribute("aria-expanded", String(open)); }
+      d.addEventListener("mouseenter", function () { clearTimeout(t); set(true); });
+      d.addEventListener("mouseleave", function () { t = setTimeout(function () { set(false); }, 120); });
+      d.addEventListener("focusin", function () { set(true); });
+      d.addEventListener("focusout", function (e) { if (!d.contains(e.relatedTarget)) set(false); });
+      link.addEventListener("keydown", function (e) { if (e.key === "ArrowDown") { e.preventDefault(); set(true); var f = $(".navdrop__list a", d); if (f) f.focus(); } });
+      d.addEventListener("keydown", function (e) { if (e.key === "Escape") { set(false); link.focus(); } });
+    });
+  }
+  function initLangSwitch() {
+    $$("[data-lang-switch]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); toast("Arabic version is coming soon"); }); });
+  }
+  function initHeaderMenus() {
+    function wire(rootSel, toggleSel) {
+      var root = $(rootSel); if (!root) return;
+      var btn = $(toggleSel, root);
+      btn.addEventListener("click", function (e) { e.stopPropagation(); var open = !root.classList.contains("is-open"); closeMenus(); root.classList.toggle("is-open", open); btn.setAttribute("aria-expanded", String(open)); });
+    }
+    function closeMenus() { $$("[data-mega], [data-quickmenu]").forEach(function (m) { m.classList.remove("is-open"); var b = $("[aria-expanded]", m); if (b) b.setAttribute("aria-expanded", "false"); }); }
+    wire("[data-mega]", "[data-mega-toggle]");
+    wire("[data-quickmenu]", "[data-quick-toggle]");
+    document.addEventListener("click", function (e) { if (!e.target.closest("[data-mega]") && !e.target.closest("[data-quickmenu]")) closeMenus(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenus(); });
+    $$("[data-mega-cat]").forEach(function (b) {
+      var show = function () { $$("[data-mega-cat]").forEach(function (x) { x.classList.toggle("is-active", x === b); }); $$("[data-mega-pane]").forEach(function (p) { p.classList.toggle("is-active", p.dataset.megaPane === b.dataset.megaCat); }); };
+      b.addEventListener("mouseenter", show); b.addEventListener("focus", show); b.addEventListener("click", function () { location.href = "shop.html?cat=" + b.dataset.megaCat; });
+    });
+  }
+  // Flash sale countdown: runs to the dashboard's flash-sale end (TortaCtl.flash().endsAt), shown wherever
+  // [data-countdown] sits (top bar, product page). When it reaches zero the control layer starts a new round.
+  function initCountdowns() {
+    var els = $$("[data-countdown]"); if (!els.length) return;
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    function tick() {
+      var fl = flashInfo(), now = new Date(), end;
+      if (fl) end = new Date(fl.endsAt); else { end = new Date(now); end.setHours(23, 59, 59, 999); }
+      var s = Math.max(0, Math.floor((end - now) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+      els.forEach(function (el) {
+        el.innerHTML = el.hasAttribute("data-countdown-boxes")
+          ? "<span><b>" + pad(h) + "</b><small>Hours</small></span><i>:</i><span><b>" + pad(m) + "</b><small>Mins</small></span><i>:</i><span><b>" + pad(sec) + "</b><small>Secs</small></span>"
+          : pad(h) + ":" + pad(m) + ":" + pad(sec);
+      });
+    }
+    tick(); setInterval(tick, 1000);
+  }
+
+  // Payment marks: any <span class="pay-logos"><span>VISA</span>…</span> becomes small card icons
+  var PAY_MARKS = {
+    VISA: '<svg viewBox="0 0 40 26" role="img" aria-label="Visa"><rect width="40" height="26" rx="4" fill="#fff"/><text x="20" y="17.6" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12.5" font-weight="900" font-style="italic" letter-spacing="-.3" fill="#1A1F71">VISA</text></svg>',
+    MC: '<svg viewBox="0 0 40 26" role="img" aria-label="Mastercard"><rect width="40" height="26" rx="4" fill="#fff"/><circle cx="16" cy="13" r="7.5" fill="#EB001B"/><circle cx="24" cy="13" r="7.5" fill="#F79E1B"/><path d="M20 6.65a7.5 7.5 0 0 1 0 12.7 7.5 7.5 0 0 1 0-12.7z" fill="#FF5F00"/></svg>',
+    MEEZA: '<svg viewBox="0 0 40 26" role="img" aria-label="Meeza"><rect width="40" height="26" rx="4" fill="#fff"/><image href="assets/pay-meeza.png" x="6" y="2.5" width="28" height="21" preserveAspectRatio="xMidYMid meet"/></svg>',
+    COD: '<svg viewBox="0 0 40 26" role="img" aria-label="Cash on delivery"><rect width="40" height="26" rx="4" fill="#fff"/><rect x="5" y="7" width="15" height="12" rx="2" fill="#2E9E5B"/><circle cx="12.5" cy="13" r="2.6" fill="#fff"/><text x="29" y="16.6" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="8.5" font-weight="900" fill="#1D1B26">COD</text></svg>'
+  };
+  function payMarks(root) {
+    $$(".pay-logos > span", root || document).forEach(function (sp) {
+      var k = sp.textContent.trim().toUpperCase();
+      if (PAY_MARKS[k]) { sp.innerHTML = PAY_MARKS[k]; sp.className = "pay-mark"; }
+    });
+  }
+  // The footer's wave takes the background of the last section above it, so the edge always blends
+  function matchFooterWave() {
+    var wave = $(".footer__wave"), main = $("main");
+    if (!wave || !main) return;
+    // walk down the last visible branch of <main>; the deepest painted background on that path wins
+    var vis = function (el) { return el && el.tagName !== "STYLE" && el.tagName !== "SCRIPT" && getComputedStyle(el).display !== "none"; };
+    var painted = function (el) { var c = getComputedStyle(el).backgroundColor; return c && c !== "rgba(0, 0, 0, 0)" && c !== "transparent" ? c : ""; };
+    var lastVisible = function (el) { var k = el.lastElementChild; while (k && !vis(k)) k = k.previousElementSibling; return k; };
+    // only full-width blocks count: a card at the end of the page must not lend its colour to the wave
+    var full = function (el) { return el.getBoundingClientRect().width >= document.documentElement.clientWidth - 2; };
+    var bg = painted(main), el = lastVisible(main), depth = 0;
+    while (el && depth++ < 4 && full(el)) {
+      bg = painted(el) || bg;
+      if (el.tagName === "SECTION" || el.tagName === "FOOTER" || el.classList.contains("container")) break;
+      el = lastVisible(el);
+    }
+    wave.parentElement.style.setProperty("--wave-bg", bg || getComputedStyle(document.body).backgroundColor);
+  }
+  function renderFooter() {
+    var mount = $("#site-footer");
+    if (!mount) return;
+    if (document.body.dataset.page === "checkout" || document.body.dataset.page === "payment") {
+      mount.outerHTML = '<footer class="footer"><div class="container footer__bottom"><span>© 2026 ' + CONFIG.brand + '. All rights reserved.</span><span class="row"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="returns.html">Returns</a></span></div></footer>';
+      return;
+    }
+    function col(title, links, k) { return "<div" + feat(k) + "><h4>" + title + "</h4><ul>" + links.map(function (l) { return "<li" + feat(l[2]) + '><a href="' + l[0] + '">' + l[1] + "</a></li>"; }).join("") + "</ul></div>"; }
+    mount.outerHTML =
+      '<footer class="footer footer--brand">' +
+      '<div class="footer__wave" aria-hidden="true"></div>' +
+      '<div class="container">' +
+      '<div class="footer__news" data-feat="newsletter"><div class="footer__news-copy"><span class="eyebrow">The Torta letter</span><h3>Fresh from the oven</h3><p>New cakes, seasonal boxes and members-only offers, once a week. No spam, promise.</p></div>' +
+      '<form data-demo-form="Thanks — you are subscribed!"><input class="input" type="email" required placeholder="Your email address" aria-label="Email" /><button class="btn">Subscribe ' + icon("arrow", "i-18") + '</button></form>' +
+      '<span class="footer__sticker footer__sticker--a" aria-hidden="true">Exclusive offers</span><span class="footer__sticker footer__sticker--b" aria-hidden="true">No spam</span></div>' +
+      '<div class="footer__cols"><div class="footer__brand">' + logoHTML() +
+      '<p class="footer__about">Torta is a Cairo pâtisserie. Layered cakes, dessert jars, biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.</p>' +
+      '<div class="socials"><a href="#" aria-label="Instagram">' + icon("insta", "i-18") + '</a><a href="#" aria-label="Facebook">' + icon("fb", "i-18") + '</a><a href="#" aria-label="TikTok">' + icon("tiktok", "i-18") + "</a></div></div>" +
+      col("Shop", [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))) +
+      col("Account", [["my-account.html", "My account"], ["my-account-orders.html", "Orders"], ["my-account-wallet.html", "Wallet", "wallet"], ["my-account-points.html", "Loyalty points", "points"]], "accounts") +
+      col("Help", [["faqs.html", "FAQs"], ["contact.html", "Contact us"], ["branches.html", "Branches", "branches"], ["blog.html", "Blog & recipes", "blog"], ["returns.html", "Return policy"], ["terms.html", "Terms & conditions"], ["privacy.html", "Privacy policy"]]) +
+      '</div><div class="footer__bottom"><span>© 2026 ' + CONFIG.brand + '. All rights reserved.</span><span class="pay-logos"><span data-feat="card">VISA</span><span data-feat="card">MC</span><span data-feat="card">MEEZA</span><span data-feat="cod">COD</span></span><span class="footer__credit">Powered by <b>OrderBase</b></span></div></div>' +
+      "</footer>";
+  }
+  function renderOverlays() {
+    var cities = Object.keys(GEO).map(function (c) { return "<option>" + c + "</option>"; }).join("");
+    document.body.insertAdjacentHTML("beforeend",
+      '<div class="backdrop" data-close></div>' +
+      // Cart drawer
+      '<aside class="drawer" data-overlay="cart" aria-label="Cart"><div class="drawer__head"><h3>Your cart <span class="muted" data-cart-items-label></span></h3><a href="cart.html" class="link drawer__head-link">View cart</a><button class="icon-btn" data-close aria-label="Close">' + icon("close") + '</button></div>' +
+      '<div class="drawer__body" data-cart-drawer></div><div class="drawer__foot" data-cart-foot></div></aside>' +
+      // Mobile menu
+      '<aside class="msheet" id="msheet" data-overlay="menu" aria-label="Menu"><div class="msheet__inner">' +
+      '<div class="msheet__quick" data-mi style="--i:0">' +
+      '<button type="button" data-open="search" data-feat="search">' + icon("search") + "<span>Search</span></button>" +
+      '<a href="my-account.html" data-feat="accounts">' + icon("user") + "<span>Account</span></a>" +
+      '<a href="my-account-favorites.html" data-feat="wishlist">' + icon("heart") + '<span>Favourites</span><span class="badge-count" data-fav-count></span></a>' +
+      "</div>" +
+      '<button type="button" class="msheet__loc" data-open="location" data-mi style="--i:1">' + icon("truck", "i-20") + '<span class="msheet__loctext"><small>Deliver to</small><b><span data-loc-street>Street 9</span> <span data-loc-place>| New Cairo, Cairo</span></b></span>' + icon("right", "i-16") + "</button>" +
+      '<nav class="msheet__nav" aria-label="Shop"><ul class="msheet__cats">' +
+      catNav().map(function (n, k) { return '<li data-mi style="--i:' + (k + 2) + '"><a href="' + n[0] + '">' + n[1] + icon("arrow", "i-18") + "</a></li>"; }).join("") + "</ul>" +
+      '<ul class="msheet__pages">' + INFO_NAV.concat([["my-account-orders.html", "Track my order", "accounts"]]).map(function (n, k) { return '<li data-mi style="--i:' + (k + 13) + '"' + feat(n[2]) + '><a href="' + n[0] + '">' + n[1] + "</a></li>"; }).join("") + "</ul></nav>" +
+      '<div class="msheet__auth" data-feat="accounts" data-mi style="--i:19"><a class="btn btn--primary btn--block btn--lg" href="login.html">Log in</a><a class="btn btn--secondary btn--block btn--lg" href="register.html">Create account</a></div>' +
+      '<a class="msheet__lang" href="#" data-lang-switch lang="ar" dir="rtl" hreflang="ar" data-mi style="--i:20" aria-label="Switch to Arabic">العربية</a>' +
+      "</div></aside>" +
+      // Search
+      '<div class="modal search-modal" data-overlay="search" role="dialog" aria-label="Search"><div class="search-box">' + icon("search") + '<input type="search" placeholder="Search products…" data-search-input aria-label="Search products" /><button class="icon-btn" data-close aria-label="Close">' + icon("close") + '</button></div><div class="search-results" data-search-results></div></div>' +
+      // Location: bottom sheet on phones (the desktop picker is the header dropdown)
+      '<form class="modal modal--sheet" data-overlay="location" data-loc-form role="dialog" aria-label="Choose your location"><span class="sheet-handle" aria-hidden="true"></span>' +
+      '<div class="modal__head"><h3>Choose your location</h3><button type="button" class="icon-btn" data-close aria-label="Close">' + icon("close") + "</button></div>" +
+      '<div class="modal__body stack"><p class="loc-gate-only locmenu__copy">Stock differs by branch: pick your area and we’ll only show what we can deliver to you.</p><p class="loc-hint" data-loc-hint hidden></p>' +
+      geoRows(true) + '<button type="submit" class="btn btn--primary btn--block btn--lg">Confirm location</button></div></form>' +
+      // First visit: ask for location once, then fall back to the picker
+      '<div class="modal modal--welcome" data-overlay="welcome" role="dialog" aria-label="Allow location"><div class="wc">' +
+      '<span class="wc__art" aria-hidden="true"><i></i><i></i>' + icon("pin", "i-28") + "</span>" +
+      "<h2>Allow location for a better experience</h2>" +
+      "<p>We deliver from the branch nearest to you, and stock differs by branch. Share your location once and we’ll pick your area automatically.</p>" +
+      '<button type="button" class="btn btn--primary btn--block btn--lg" data-wc-allow>Allow location</button>' +
+      '<button type="button" class="wc__skip" data-wc-skip>I’ll choose my area</button></div></div>' +
+      // Shared bottom sheet: sort options, promo code, order note… (phones)
+      '<div class="modal modal--sheet asheet" data-overlay="sheet" role="dialog" aria-modal="true" aria-labelledby="asheet-title"><span class="sheet-handle" aria-hidden="true"></span>' +
+      '<div class="modal__head"><h3 id="asheet-title" data-sheet-title></h3><button type="button" class="icon-btn" data-close aria-label="Close">' + icon("close") + '</button></div><div class="modal__body" data-sheet-body></div></div>' +
+      '<div class="toast-wrap" aria-live="polite"></div>' +
+      // WhatsApp chat (dashboard feature "whatsapp"): number from the store config
+      (CONFIG.whatsapp ? '<a class="wa-fab" data-feat="whatsapp" href="https://wa.me/' + String(CONFIG.whatsapp).replace(/\D/g, "") + "?text=" + encodeURIComponent("Hi " + CONFIG.brand + ", I have a question about an order") + '" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.24-8.23 4.54 0 8.23 3.7 8.23 8.23 0 4.54-3.69 8.24-8.22 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.13-.15.17-.25.25-.42.08-.16.04-.31-.02-.43-.06-.13-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28Z"/></svg>' +
+        '<span class="wa-fab__label">Chat with us</span></a>' : "")
+    );
+  }
+
+  function geoRows(stacked) {
+    var row = function (label, attr, opts) { return '<label class="locrow' + (stacked ? " locrow--stack" : "") + '"><span>' + label + '</span><select class="select" ' + attr + ">" + opts + "</select></label>"; };
+    return row("City", "data-geo-city", cityOptions()) + row("Area", "data-geo-area", "") + row("District", "data-geo-district", "");
+  }
+  function cityOptions() { return Object.keys(GEO).map(function (c) { return "<option>" + c + "</option>"; }).join(""); }
+  // Cascading City → Area → District selects. Works for any container holding the three data attributes.
+  function bindGeo(root, onChange) {
+    var c = $("[data-geo-city]", root), a = $("[data-geo-area]", root), d = $("[data-geo-district]", root);
+    if (!c || !a) return;
+    function fillAreas(keep) {
+      var areas = Object.keys(GEO[c.value] || {});
+      a.innerHTML = areas.map(function (x) { return "<option" + (x === keep ? " selected" : "") + ">" + x + "</option>"; }).join("");
+      fillDistricts();
+    }
+    function fillDistricts(keep) {
+      if (!d) return;
+      var ds = (GEO[c.value] || {})[a.value] || [];
+      d.innerHTML = ds.map(function (x) { return "<option" + (x === keep ? " selected" : "") + ">" + x + "</option>"; }).join("");
+    }
+    c.addEventListener("change", function () { fillAreas(); onChange && onChange(); });
+    a.addEventListener("change", function () { fillDistricts(); onChange && onChange(); });
+    if (d) d.addEventListener("change", function () { onChange && onChange(); });
+    return {
+      set: function (city, area, district) { c.value = city; fillAreas(area); a.value = area; fillDistricts(district); if (d && district) d.value = district; },
+      init: function () { fillAreas(); }
+    };
+  }
+
+  function initShell() {
+    document.addEventListener("click", function (e) {
+      var mt = e.target.closest("[data-menu-toggle]");
+      if (mt) { e.preventDefault(); if (document.body.classList.contains("menu-open")) closeOverlay(); else openOverlay("menu"); return; }
+      var ml = e.target.closest(".msheet [data-lang-switch]");
+      if (ml) { e.preventDefault(); toast("Arabic version is coming soon"); return; }
+      var o = e.target.closest("[data-open]");
+      if (o) { e.preventDefault(); openOverlay(o.dataset.open); return; }
+      if (e.target.closest("[data-close]")) { closeOverlay(); }
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeOverlay(); });
+
+    // Location — Exception pattern.
+    // Desktop: the header pill toggles a dropdown. Phones: the location card opens a bottom sheet.
+    // First visit: a one-time "Allow location" prompt. Detection snaps to the nearest district in
+    // GEO_POINTS (no map API); every failure lands on the manual picker, and dismissing the picker
+    // during that first visit accepts the default area, so an area is always resolved.
+    var DEFAULT_LOC = { city: "Cairo", area: "New Cairo", district: "Fifth Settlement" };
+    var locForms = $$("[data-loc-form]"), menu = $("[data-locmenu]");
+    var geos = locForms.map(function (f) { return bindGeo(f); });
+    function current() { return load("location", null) || DEFAULT_LOC; }
+    function paintLoc(v) {
+      $$("[data-loc-place]").forEach(function (el) { el.textContent = "| " + v.area + ", " + v.city; });
+      $$("[data-loc-street]").forEach(function (el) { el.textContent = v.district; });
+      $$("[data-loc-label]").forEach(function (el) { el.textContent = v.area; });
+    }
+    function fillForms(v) { geos.forEach(function (g) { if (g) g.set(v.city, v.area, v.district); }); }
+    function hint(msg) { $$("[data-loc-hint]").forEach(function (el) { el.textContent = msg || ""; el.hidden = !msg; }); }
+    function closeMenu() { if (menu) { menu.classList.remove("is-open"); $("[data-loc-toggle]", menu).setAttribute("aria-expanded", "false"); } }
+    function endGate() { document.body.classList.remove("loc-gate"); $(".backdrop").classList.remove("is-open"); document.body.classList.remove("no-scroll"); }
+    function commit(v, quiet) {
+      persist("location", v); paintLoc(v); fillForms(v); closeMenu(); endGate(); closeOverlay();
+      if (!quiet) toast("Delivering to " + v.area + ", " + v.city);
+    }
+    function openPicker() {
+      var desktop = menu && menu.offsetParent && matchMedia("(min-width: 768px)").matches;
+      if (desktop) { menu.classList.add("is-open"); $("[data-loc-toggle]", menu).setAttribute("aria-expanded", "true"); } else openOverlay("location");
+      if (document.body.classList.contains("loc-gate")) { $(".backdrop").classList.add("is-open"); document.body.classList.add("no-scroll"); }
+    }
+    function dismissGate() { if (document.body.classList.contains("loc-gate")) commit(current(), true); }
+    paintLoc(current()); fillForms(current());
+    locForms.forEach(function (f) {
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        commit({ city: $("[data-geo-city]", f).value, area: $("[data-geo-area]", f).value, district: $("[data-geo-district]", f).value });
+      });
+    });
+    if (menu) {
+      $("[data-loc-toggle]", menu).addEventListener("click", function () {
+        if (menu.classList.contains("is-open")) { if (!document.body.classList.contains("loc-gate")) closeMenu(); return; }
+        hint(""); fillForms(current()); openPicker();
+      });
+      document.addEventListener("click", function (e) {
+        if (!menu.classList.contains("is-open") || e.target.closest("[data-locmenu]") || e.target.closest("[data-overlay]")) return;
+        if (document.body.classList.contains("loc-gate")) dismissGate(); else closeMenu();
+      });
+    }
+    $('[data-overlay="location"]') && $('[data-overlay="location"]').addEventListener("overlay:open", function () { fillForms(current()); });
+    $(".backdrop").addEventListener("click", dismissGate);
+    document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (document.body.classList.contains("loc-gate")) dismissGate(); else closeMenu(); });
+
+    // First-visit prompt
+    function km(a1, o1, a2, o2) {
+      var rad = Math.PI / 180, dA = (a2 - a1) * rad, dO = (o2 - o1) * rad;
+      var x = Math.sin(dA / 2) * Math.sin(dA / 2) + Math.cos(a1 * rad) * Math.cos(a2 * rad) * Math.sin(dO / 2) * Math.sin(dO / 2);
+      return 12742 * Math.asin(Math.sqrt(x));
+    }
+    function toPicker(v, msg) {
+      closeOverlay();
+      setTimeout(function () { if (v) fillForms(v); document.body.classList.add("loc-gate"); hint(msg); openPicker(); }, 0);
+    }
+    var wc = $('[data-overlay="welcome"]');
+    // Torta demo: no first-visit location prompt (it would pop up on every design switch in a sales demo);
+    // the header picker stays. Remove CONFIG.askLocation = false to bring the prompt back.
+    if (wc && CONFIG.askLocation !== false && load("location", null) === null && !load("loc-asked", false) && document.body.dataset.page !== "checkout" && document.body.dataset.page !== "payment") {
+      persist("loc-asked", true);
+      var allow = $("[data-wc-allow]", wc);
+      allow.addEventListener("click", function () {
+        if (!navigator.geolocation) return toPicker(null, "This browser can’t share a location — pick your area below.");
+        allow.disabled = true; allow.textContent = "Finding your area…";
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          var best = null;
+          GEO_POINTS.forEach(function (p) { var d = km(pos.coords.latitude, pos.coords.longitude, p[3], p[4]); if (!best || d < best.d) best = { p: p, d: d }; });
+          if (!best || best.d > SERVICE_RADIUS_KM) return toPicker(null, "You’re outside our delivery range — pick an area below to browse.");
+          var v = { city: best.p[0], area: best.p[1], district: best.p[2] };
+          persist("location", v); paintLoc(v);
+          var dist = best.d < 1 ? Math.round(best.d * 1000) + " m" : best.d.toFixed(1) + " km";
+          toPicker(v, "Nearest area: " + v.district + ", " + v.area + " (" + dist + " away). Change it if that’s not right.");
+        }, function (err) {
+          toPicker(null, err && err.code === 1 ? "Location is off — pick your area below and we’ll remember it." : "Couldn’t get a location — pick your area below.");
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 });
+      });
+      $("[data-wc-skip]", wc).addEventListener("click", function () { toPicker(null, ""); });
+      setTimeout(function () { openOverlay("welcome"); }, 500);
+    }
+
+    // Search
+    var input = $("[data-search-input]");
+    var results = $("[data-search-results]");
+    function runSearch() {
+      var q = input.value.trim().toLowerCase();
+      var hits = PRODUCTS.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) > -1 || catName(p.cat).toLowerCase().indexOf(q) > -1; }).slice(0, 6);
+      results.innerHTML = (q ? "" : '<p class="muted" style="font-size:12px;padding:6px 10px;text-transform:uppercase;letter-spacing:.08em">Popular right now</p>') +
+        (hits.length ? hits.map(function (p) {
+          return '<a class="search-hit" href="product.html?id=' + p.id + '">' + ph(false, { ar: "1 / 1" }) + '<span style="flex:1"><b style="font-size:14px;display:block">' + esc(p.name) + '</b><small class="muted">' + catName(p.cat) + '</small></span><span class="price">' + money(p.price) + "</span></a>";
+        }).join("") : '<div class="empty"><p class="muted">No products match “' + esc(input.value) + "”.</p></div>");
+    }
+    if (input) { input.addEventListener("input", runSearch); runSearch(); }
+
+    // Demo forms: intercept, toast, optional redirect
+    document.addEventListener("submit", function (e) {
+      var f = e.target.closest("[data-demo-form]");
+      if (!f) return;
+      e.preventDefault();
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      toast(f.dataset.demoForm || "Saved");
+      if (f.dataset.reset !== "false") f.reset();
+      if (f.dataset.redirect) setTimeout(function () { location.href = f.dataset.redirect; }, 450);
+    });
+
+    // Favourites (delegated)
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-fav]");
+      if (!b) return;
+      e.preventDefault();
+      var id = b.dataset.fav, favs = Store.favs(), i = favs.indexOf(id);
+      if (i > -1) favs.splice(i, 1); else favs.push(id);
+      Store.setFavs(favs);
+      // bounce the heart (and a little ring burst when saving)
+      b.classList.remove("is-pop", "is-unpop"); void b.offsetWidth; b.classList.add(i > -1 ? "is-unpop" : "is-pop");
+      setTimeout(function () { b.classList.remove("is-pop", "is-unpop"); }, 700);
+      toast(i > -1 ? "Removed from favourites" : "Saved to favourites");
+    });
+    on("favs", paintFavs);
+    paintFavs();
+
+    // Quick add (delegated)
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-add]");
+      if (!b) return;
+      e.preventDefault();
+      var p = byId(b.dataset.add);
+      if (!p) return;
+      var v = b.dataset.variant || [p.sizes && p.sizes[0], p.colors && p.colors[0].name].filter(Boolean).join(" · ");
+      addToCart(p.id, +(b.dataset.qty || 1), v);
+    });
+
+    // Password eye toggles
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-pass-toggle]");
+      if (!b) return;
+      var inp = b.parentNode.querySelector("input");
+      inp.type = inp.type === "password" ? "text" : "password";
+    });
+
+    initCart();
+    initWidgets();
+    initHeaderMenus();
+    initLangSwitch();
+    initNavDrops();
+    initCartDock();
+    initHeaderOverlay();
+    initCountdowns();
+  }
+  function paintFavs() {
+    var favs = Store.favs();
+    $$("[data-fav]").forEach(function (b) { var on = favs.indexOf(b.dataset.fav) > -1; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", on); });
+    $$("[data-fav-count]").forEach(function (el) { el.textContent = favs.length || ""; });
+  }
+
+  /* ---------- Cart ----------
+     A line is {id, qty, v} (key "ob-torta-cart", shared with the Premium design). v is the variant:
+     the size label first (cake sizes contain " · " themselves), then optional " · Message: …".
+     Sized products cost round(price × sizeX[i]) for size i, so every total follows the size. */
+  function sizeIndex(p, v) {
+    if (!p || !p.sizes || !v) return -1;
+    for (var i = 0; i < p.sizes.length; i++) if (v === p.sizes[i] || v.indexOf(p.sizes[i] + " · ") === 0) return i;
+    return -1;
+  }
+  function sizeMult(p, v) { var i = sizeIndex(p, v); return i > -1 && p.sizeX && p.sizeX[i] ? p.sizeX[i] : 1; }
+  function unitPrice(p, v) { return Math.round(p.price * sizeMult(p, v)); }
+  function unitOld(p, v) { return p.old ? Math.round(p.old * sizeMult(p, v)) : 0; }
+  // Variant chips: the size label stays whole, the rest splits on " · "
+  function vTags(p, v) {
+    if (!v) return [];
+    var i = sizeIndex(p, v), out = [];
+    if (i > -1) { out.push(p.sizes[i]); v = v.slice(p.sizes[i].length).replace(/^ · /, ""); }
+    return out.concat(v ? v.split(" · ") : []);
+  }
+  function vTagsHTML(p, v) { return vTags(p, v).map(function (t) { return '<span class="vtag' + (/^Message: /.test(t) ? " vtag--msg" : "") + '">' + esc(t) + "</span>"; }).join(""); }
+  function cartLines() {
+    return Store.cart().map(function (l) { var p = byId(l.id); return p ? { p: p, qty: l.qty, v: l.v, price: unitPrice(p, l.v), old: unitOld(p, l.v) } : null; }).filter(Boolean);
+  }
+  function cartSubtotal() { return cartLines().reduce(function (s, l) { return s + l.price * l.qty; }, 0); }
+  function cartCount() { return cartLines().reduce(function (s, l) { return s + l.qty; }, 0); }
+  function addToCart(id, qty, v, silent) {
+    var pr = byId(id);
+    if (!pr) return;
+    if (pr.soldOut) { toast(esc(pr.name) + " is sold out today", "error"); return; }
+    var c = Store.cart(), found = null;
+    c.forEach(function (l) { if (l.id === id && (l.v || "") === (v || "")) found = l; });
+    if (found) found.qty += qty; else c.push({ id: id, qty: qty, v: v || "" });
+    Store.setCart(c);
+    if (!silent) { toast(esc(byId(id).name) + " added to cart"); openOverlay("cart"); }
+  }
+  function setQty(index, qty) {
+    var c = Store.cart();
+    if (qty <= 0) c.splice(index, 1); else c[index].qty = qty;
+    Store.setCart(c);
+  }
+  function lineHTML(l, i, big) {
+    var tags = vTagsHTML(l.p, l.v) + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
+    var price = l.old ? '<span class="price price--sale">' + money(l.price * l.qty) + '</span><div class="price__old" style="margin:0">' + money(l.old * l.qty) + "</div>" : '<span class="price">' + money(l.price * l.qty) + "</span>";
+    return '<div class="line" data-line-id="' + l.p.id + '"><a href="product.html?id=' + l.p.id + '">' + ph(false, { ar: "1 / 1" }) + "</a><div>" +
+      '<a class="line__name" href="product.html?id=' + l.p.id + '">' + esc(l.p.name) + '</a><div class="line__meta">' + tags + '<span class="vtag">' + l.qty + " × " + l.price.toLocaleString("en-US") + "</span></div>" +
+      '<div class="qty qty--sm"><button data-qty-dec="' + i + '" aria-label="Decrease">' + icon("minus", "i-16") + "</button><span>" + l.qty + '</span><button data-qty-inc="' + i + '" aria-label="Increase">' + icon("plus", "i-16") + "</button></div>" +
+      '</div><div class="line__price">' + price + '<div><button class="line__remove" data-qty-remove="' + i + '">' + icon("trash", "i-16") + "Remove</button></div></div></div>";
+  }
+  // Compact free-delivery meter. Lives in the drawer footer / cart summary,
+  // directly above the subtotal, so it stays visible while the list scrolls.
+  // Crossing the threshold (not landing on a page already above it) plays a short celebration:
+  // the meter turns festive, the icon pops and a burst of confetti comes off it.
+  var shipWasFree = null;
+  function shipMeterHTML(sub) {
+    var left = CONFIG.freeShippingAt - sub, pct = Math.min(100, (sub / CONFIG.freeShippingAt) * 100), done = left <= 0;
+    var celebrate = done && shipWasFree === false;
+    setTimeout(function () { shipWasFree = done; if (celebrate) shipConfetti(); }, 0);
+    return '<div class="ship-meter' + (done ? " is-done" : "") + (celebrate ? " is-celebrate" : "") + '" role="status" data-feat="freeShipBar">' +
+      '<span class="ship-meter__icon">' + icon(done ? "check" : "truck", "i-16") + "</span>" +
+      '<div class="ship-meter__main"><span class="ship-meter__text">' + (done ? "<b>Yay! Free delivery</b> is yours" : "<b>" + money(left) + "</b> away from free delivery") + "</span>" +
+      '<span class="ship-meter__bar"><span style="width:' + pct + '%"></span></span></div></div>';
+  }
+  function shipConfetti() {
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var colors = ["var(--brand)", "var(--accent)", "var(--heading, var(--ink))", "#FFD166", "#D7E8BD"];
+    $$(".ship-meter.is-celebrate").forEach(function (m) {
+      if (!m.offsetParent) return;
+      var box = document.createElement("span"); box.className = "ship-confetti"; box.setAttribute("aria-hidden", "true");
+      for (var k = 0; k < 26; k++) {
+        var c = document.createElement("i"), a = -Math.PI * (0.1 + 0.8 * Math.random()), d = 50 + Math.random() * 70;
+        c.style.cssText = "--x:" + Math.round(Math.cos(a) * d * 1.6) + "px;--y:" + Math.round(Math.sin(a) * d) + "px;--r:" + Math.round(Math.random() * 540 - 270) + "deg;--d:" + Math.round(Math.random() * 120) + "ms;background:" + colors[k % colors.length] + (k % 3 ? "" : ";border-radius:50%");
+        box.appendChild(c);
+      }
+      m.appendChild(box);
+      setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); m.classList.remove("is-celebrate"); }, 1600);
+    });
+  }
+  function emptyCartHTML() {
+    return '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>Your cart is empty</h3><p class="muted">Browse the shop and add something you love.</p><a href="shop.html" class="btn btn--primary">Start shopping</a></div>';
+  }
+  function renderCart() {
+    var lines = cartLines(), sub = cartSubtotal(), count = cartCount();
+    $$("[data-cart-count]").forEach(function (el) { el.textContent = count || ""; });
+    $$("[data-cart-total]").forEach(function (el) { el.textContent = count ? money(sub) : "Cart"; });
+    var body = $("[data-cart-drawer]"), foot = $("[data-cart-foot]");
+    if (body) {
+      $("[data-cart-items-label]").textContent = count ? "(" + count + ")" : "";
+      body.innerHTML = lines.length ? lines.map(function (l, i) { return lineHTML(l, i); }).join("") : emptyCartHTML();
+      foot.hidden = !lines.length;
+      foot.innerHTML = shipMeterHTML(sub) + '<div class="totals"><div class="grand" style="border:0;padding:0"><span>Subtotal</span><span>' + money(sub) + '</span></div></div><p class="muted" style="font-size:12px;margin-top:-4px">Delivery and discounts are calculated at checkout.</p>' +
+        '<a href="checkout.html" class="btn btn--primary btn--lg btn--block">Checkout</a><button type="button" class="btn btn--secondary btn--block" data-close>Continue shopping</button>';
+    }
+    emit("cart-rendered");
+  }
+  function initCart() {
+    document.addEventListener("click", function (e) {
+      var inc = e.target.closest("[data-qty-inc]"), dec = e.target.closest("[data-qty-dec]"), rm = e.target.closest("[data-qty-remove]");
+      var c = Store.cart();
+      if (inc) setQty(+inc.dataset.qtyInc, c[+inc.dataset.qtyInc].qty + 1);
+      else if (dec) setQty(+dec.dataset.qtyDec, c[+dec.dataset.qtyDec].qty - 1);
+      else if (rm) { setQty(+rm.dataset.qtyRemove, 0); toast("Item removed"); }
+    });
+    on("cart", renderCart);
+    renderCart();
+  }
+
+  /* ---------- Product card (Exception pattern) ----------
+     Square image · heart top-left · badge top-right · price first, then name.
+     The bottom-right widget depends on the product type:
+       simple   → "+" button that elastically expands into trash/minus · qty · plus
+       variable → chevron that opens the product page to pick options
+     The counter mirrors the real cart line (same id, no variant).          */
+  function isVariable(p) { return !!(p.sizes || p.colors); }
+  function simpleLineIndex(id) {
+    var c = Store.cart();
+    for (var i = 0; i < c.length; i++) if (c[i].id === id && !c[i].v) return i;
+    return -1;
+  }
+  function simpleQty(id) { var i = simpleLineIndex(id); return i > -1 ? Store.cart()[i].qty : 0; }
+  function priceHTML(p) {
+    var whole = Math.floor(p.price), dec = (p.price - whole).toFixed(2).slice(1);
+    return '<div class="pcard__price"><span class="pcard__amt"><b>' + whole.toLocaleString("en-US") + "</b><small>" + dec + "</small><small>" + CONFIG.currency + "</small></span>" +
+      (p.old ? '<s class="pcard__old">' + money(p.old) + "</s>" : "") + "</div>";
+  }
+  function widgetHTML(p) {
+    if (isVariable(p)) {
+      return '<a class="pw pw--go" data-feat="quickAdd" href="product.html?id=' + p.id + '" aria-label="Choose options for ' + esc(p.name) + '">' + icon("right", "i-24") + '<span class="pw__label">Choose options</span></a>';
+    }
+    var q = simpleQty(p.id);
+    return '<span class="pw" data-feat="quickAdd" data-pw="' + p.id + '">' +
+      '<button type="button" class="pw__add" data-pw-add aria-label="Add ' + esc(p.name) + ' to cart"' + (q ? " hidden" : "") + ">" + icon("plus", "i-24") + '<span class="pw__label">Add to cart</span></button>' +
+      '<span class="pw__counter" data-pw-counter' + (q ? "" : " hidden") + ">" +
+      '<button type="button" class="pw__dec" data-pw-dec data-icon="' + (q > 1 ? "minus" : "trash") + '" aria-label="Remove one">' + icon(q > 1 ? "minus" : "trash", "i-18") + "</button>" +
+      '<span class="pw__qty" data-pw-qty aria-live="polite">' + (q || 1) + "</span>" +
+      '<button type="button" class="pw__inc" data-pw-inc aria-label="Add one more">' + icon("plus", "i-16") + "</button></span></span>";
+  }
+  // Dashboard hooks: heart → wishlist, badge → badges, stars → reviews, +/chevron → quickAdd (data-feat);
+  // a sold-out product shows a label instead of the add widget
+  function badgeClass(b) { return b === "Sale" || /^-\d+%$/.test(b) ? "pill--error" : b === "New" ? "pill--brand" : "pill--warn"; }
+  function cardHTML(p) {
+    var badgeCls = badgeClass(p.badge);
+    return '<article class="pcard' + (isVariable(p) ? " pcard--variable" : "") + (p.soldOut ? " pcard--soldout" : "") + '"' + (p.tone ? ' style="--tone:' + p.tone + '"' : "") + '>' +
+      '<div class="pcard__media">' +
+      '<a href="product.html?id=' + p.id + '" class="pcard__img" tabindex="-1" aria-hidden="true">' + ph(false, { ar: "1 / 1" }) + "</a>" +
+      '<button type="button" class="pcard__fav card__fav" data-fav="' + p.id + '" data-feat="wishlist" aria-label="Save ' + esc(p.name) + '">' + icon("heart", "i-18") + "</button>" +
+      (p.badge ? '<span class="pcard__badge pill ' + badgeCls + " callout callout--" + String(p.badge).toLowerCase().replace(/[^a-z]+/g, "") + '" data-feat="badges">' + p.badge + "</span>" : "") +
+      (p.soldOut ? '<span class="pcard__soldout">Sold out</span>' : widgetHTML(p)) + "</div>" +
+      '<div class="pcard__body">' + priceHTML(p) +
+      '<a class="pcard__name" href="product.html?id=' + p.id + '">' + esc(p.name) + "</a>" +
+      (p.rating ? '<span class="pcard__rating" data-feat="reviews">' + icon("star", "i-16") + p.rating.toFixed(1) + " <small>(" + p.reviews + ")</small></span>" : "") +
+      '<span class="pcard__meta">' + (isVariable(p) ? (p.sizes ? p.sizes.length + " sizes" : p.colors.length + " colours") : catName(p.cat)) + "</span></div></article>";
+  }
+  // Repaint every simple-product widget from the cart (no animation).
+  function paintWidgets() {
+    $$("[data-pw]").forEach(function (w) {
+      var q = simpleQty(w.dataset.pw);
+      $("[data-pw-add]", w).hidden = !!q;
+      $("[data-pw-counter]", w).hidden = !q;
+      if (q) {
+        $("[data-pw-qty]", w).textContent = q;
+        var dec = $("[data-pw-dec]", w), want = q > 1 ? "minus" : "trash";
+        if (dec.dataset.icon !== want) { dec.dataset.icon = want; dec.innerHTML = icon(want, "i-18"); }
+      }
+    });
+  }
+  // A brand-coloured dot arcs from the button into the header cart, then the badge bumps.
+  function flyToCart(fromEl, done) {
+    var cart = $$('[data-open="cart"]').filter(function (b) { return b.offsetParent; })[0];
+    if (!cart || !fromEl || !fromEl.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) { if (done) done(); return; }
+    var a = fromEl.getBoundingClientRect(), b = cart.getBoundingClientRect();
+    var sx = a.left + a.width / 2, sy = a.top + a.height / 2, ex = b.left + b.width / 2, ey = b.top + b.height / 2;
+    var dot = document.createElement("div");
+    dot.className = "fly-dot";
+    dot.style.left = sx + "px"; dot.style.top = sy + "px";
+    document.body.appendChild(dot);
+    var midX = (ex - sx) / 2, midY = Math.min(sy, ey) - 90 - sy;
+    var anim = dot.animate([
+      { transform: "translate(-50%,-50%) translate(0,0) scale(1)", offset: 0 },
+      { transform: "translate(-50%,-50%) translate(" + midX + "px," + midY + "px) scale(1.35)", borderRadius: "60% 40% 55% 45%", offset: .5 },
+      { transform: "translate(-50%,-50%) translate(" + (ex - sx) + "px," + (ey - sy) + "px) scale(.35)", opacity: .5, offset: 1 }
+    ], { duration: 750, easing: "cubic-bezier(.5,0,.35,1)" });
+    anim.onfinish = function () {
+      dot.parentNode.removeChild(dot);
+      cart.classList.toggle("cart-bump", false); void cart.offsetWidth; cart.classList.add("cart-bump");
+      if (done) done();
+    };
+  }
+  function initWidgets() {
+    document.addEventListener("click", function (e) {
+      var add = e.target.closest("[data-pw-add]"), inc = e.target.closest("[data-pw-inc]"), dec = e.target.closest("[data-pw-dec]");
+      if (!add && !inc && !dec) return;
+      e.preventDefault();
+      var w = e.target.closest("[data-pw]"), id = w.dataset.pw;
+      if (add) {
+        var counter = $("[data-pw-counter]", w);
+        add.hidden = true; counter.hidden = false;
+        $("[data-pw-qty]", w).textContent = 1;
+        counter.classList.toggle("is-pop", false); void counter.offsetWidth; counter.classList.add("is-pop");
+        flyToCart(counter, function () { addToCart(id, 1, "", true); });
+        return;
+      }
+      var i = simpleLineIndex(id);
+      if (inc) { if (i > -1) setQty(i, Store.cart()[i].qty + 1); else addToCart(id, 1, "", true); }
+      if (dec && i > -1) setQty(i, Store.cart()[i].qty - 1);
+    });
+    on("cart", paintWidgets);
+  }
+  // Computed shelves for the home tabs. Products with photos lead; categories are mixed so one doesn't fill the row.
+  //   s-new  New Arrivals: "New" badge first, then the latest added
+  //   s-best Best Selling: most reviewed, best rated
+  //   s-rec  Recommended for you: the categories of the shopper's favourites and cart, then top rated
+  function smartShelf(key) {
+    var pics = function (a, b) { return (b.img ? 1 : 0) - (a.img ? 1 : 0); };
+    var list = PRODUCTS.slice(), score;
+    if (key === "s-new") score = function (p, i) { return (/new/i.test(p.badge || "") ? 1e6 : 0) + i; };
+    else if (key === "s-best") score = function (p) { return (p.reviews || 0) * (p.rating || 4); };
+    else {
+      var cats = {};
+      Store.favs().concat(Store.cart().map(function (l) { return l.id; })).forEach(function (id) { var p = byId(String(id).split(":")[0]); if (p) cats[p.cat] = (cats[p.cat] || 0) + 1; });
+      score = function (p) { return (cats[p.cat] || 0) * 1000 + (p.rating || 4) * 100 + ((p.reviews || 0) % 37); };
+    }
+    var ranked = list.map(function (p, i) { return { p: p, s: score(p, i) }; }).sort(function (a, b) { return pics(a.p, b.p) || b.s - a.s; }).map(function (x) { return x.p; });
+    // round-robin by category so the row shows variety
+    var by = {}, order = [], out = [];
+    ranked.forEach(function (p) { if (!by[p.cat]) { by[p.cat] = []; order.push(p.cat); } by[p.cat].push(p); });
+    for (var r = 0; out.length < ranked.length; r++) order.forEach(function (c) { if (by[c][r]) out.push(by[c][r]); });
+    return out.sort(pics);
+  }
+  // <div data-shelf="best|all|cat|p01,p02" data-limit="4">
+  function fillShelves(root) {
+    $$("[data-shelf]", root).forEach(function (el) {
+      var key = el.dataset.shelf, limit = +(el.dataset.limit || 8), list;
+      if (key === "all") list = PRODUCTS.slice();
+      else if (key === "favs") list = Store.favs().map(byId).filter(Boolean);
+      else if (key === "viewed") list = Store.viewed().map(byId).filter(Boolean);
+      else if (key.indexOf(",") > -1 || /^[a-z]\d+$/.test(key)) list = key.split(",").map(byId).filter(Boolean);
+      else if (key === "sale") list = PRODUCTS.filter(function (p) { return p.old; });
+      else if (key === "s-new" || key === "s-best" || key === "s-rec") list = smartShelf(key);
+      else list = PRODUCTS.filter(function (p) { return p.cat === key; });
+      // showcase shelves only use products that have a photo (saved favourites always show)
+      var pics = key !== "favs" && PRODUCTS.some(function (p) { return p.img; });
+      if (pics) list = list.filter(function (p) { return p.img; });
+      // Recently viewed: once something has been viewed, top the row up with photo products from the same
+      // categories (then any with photos) so it never sits half-empty
+      if (key === "viewed" && list.length && list.length < limit) {
+        var vcats = list.map(function (p) { return p.cat; });
+        PRODUCTS.filter(function (p) { return p.img && vcats.indexOf(p.cat) > -1 && list.indexOf(p) < 0; })
+          .concat(PRODUCTS.filter(function (p) { return p.img && vcats.indexOf(p.cat) < 0; }))
+          .forEach(function (p) { if (list.length < limit && list.indexOf(p) < 0) list.push(p); });
+      }
+      var ex = (el.dataset.exclude || "").split(",");
+      list = list.filter(function (p) { return ex.indexOf(p.id) < 0; });
+      if (list.length < limit && key !== "favs" && key !== "viewed") PRODUCTS.forEach(function (p) { if (list.length < limit && list.indexOf(p) < 0 && ex.indexOf(p.id) < 0 && (!pics || p.img)) list.push(p); });
+      el.innerHTML = list.slice(0, limit).map(cardHTML).join("");
+      if (key === "viewed") { var vs = el.closest("[data-viewed-sec]"); if (vs) vs.hidden = !list.length; }
+    });
+    paintFavs();
+  }
+
+  /* ---------- Theme panel (the sellable feature) ---------- */
+  // Layout section of the Customize panel: one option group per area + where to see it
+  var LAYOUT_META = {
+    nav: ["Navigation", "index.html"], hero: ["Hero banner", "index.html"], cats: ["Home categories", "index.html#cats"],
+    dots: ["Slider dots", "index.html"], card: ["Product card", "shop.html"], filters: ["Shop filters", "shop.html"], nutrition: ["Nutrition facts", "product.html?id=p01#nutrition"], about: ["About page", "about.html"]
+  };
+  function layoutControls() {
+    var T = window.OBTheme;
+    return '<div class="tp__layout"><h5>Layout styles</h5><p class="tp__note">Switch any area live. “View” opens the page where it shows.</p>' +
+      Object.keys(LAYOUT_META).map(function (k) {
+        return '<div class="tp__group"><div class="tp__group-head"><b>' + LAYOUT_META[k][0] + '</b><a href="' + LAYOUT_META[k][1] + '" class="link">View</a></div><div class="tp__opts">' +
+          T.LAYOUTS[k].map(function (o) { return '<button type="button" data-tp-layout="' + k + '" data-v="' + o[0] + '">' + o[1] + "</button>"; }).join("") + "</div>" +
+          (k === "hero" ? '<label class="tp__switch"><span><b>Header over hero</b><small>Transparent header on the banner, white once you scroll. Full width and Full + 2 below.</small></span><span class="switch"><input type="checkbox" data-tp-overlay><span class="switch__track"></span></span></label>' : "") + "</div>";
+      }).join("") +
+      '<label class="tp__flash"><span class="tp__flash-icon">' + icon("bolt", "i-18") + '</span><span><b>Flash sale</b><small>Countdown in the top bar and on product pages</small></span><span class="switch"><input type="checkbox" data-tp-flash><span class="switch__track"></span></span></label>' +
+      '<button type="button" class="btn btn--secondary btn--sm" data-tp-layout-reset>Reset layout</button></div>';
+  }
+
+  // English pairing + Arabic font, from theme.js (FONTS_EN / FONTS_AR)
+  function fontControls() {
+    var T = window.OBTheme;
+    function opts(list) { return Object.keys(list).map(function (k) { return '<option value="' + k + '">' + list[k].label + "</option>"; }).join(""); }
+    return '<div class="tp__fonts"><h5>Fonts</h5>' +
+      '<label class="tp__font"><span>English <small>Headings + text</small></span><select class="input select" data-tp-font="fontEn">' + opts(T.FONTS_EN) + "</select></label>" +
+      '<label class="tp__font"><span>Arabic <small>Every Arabic character</small></span><select class="input select" data-tp-font="fontAr">' + opts(T.FONTS_AR) + "</select></label>" +
+      '<label class="tp__font"><span>Eyebrow <small>Label above headings</small></span><select class="input select" data-tp-font="fontEyebrow">' + opts(T.FONTS_EYEBROW) + "</select></label>" +
+      '<p class="tp__font-sample"><span class="eyebrow">New this week</span><b>Fresh every morning</b><span lang="ar" dir="rtl">طازج كل صباح</span></p></div>';
+  }
+  function initThemePanel() {
+    var T = window.OBTheme;
+    if (!T) return;
+    var state = T.read();
+    var presets = Object.keys(T.PRESETS).map(function (k) {
+      var p = T.PRESETS[k];
+      return '<button class="tp__preset" data-tp-preset="' + k + '" style="--p-brand:' + p.brand + ";--p-accent:" + p.accent + '"><i></i>' + p.label + "</button>";
+    }).join("");
+    function seg(name, opts) {
+      return '<div class="tp__seg" role="group">' + opts.map(function (o) { return '<button data-tp-' + name + '="' + o[0] + '">' + (o[2] ? icon(o[2], "i-16") : "") + o[1] + "</button>"; }).join("") + "</div>";
+    }
+    document.body.insertAdjacentHTML("beforeend",
+      '<button class="tp-fab" data-tp-open aria-label="Customize theme"><span class="tp-fab__dots"><span style="background:var(--brand)"></span><span style="background:var(--accent)"></span><span style="background:var(--paper)"></span></span>Customize</button>' +
+      '<aside class="tp" data-tp aria-label="Theme customizer"><div class="drawer__head"><div><h3 style="font-size:18px">Customize theme</h3><p class="muted" style="font-size:12.5px">Every colour on the site follows these tokens.</p></div><div class="tp__head-actions"><div class="tp__seg tp__seg--icons" role="group" aria-label="Colour mode"><button data-tp-mode="light" aria-label="Light mode" title="Light">' + icon("sun", "i-18") + '</button><button data-tp-mode="dark" aria-label="Dark mode" title="Dark">' + icon("moon", "i-18") + '</button></div><button class="icon-btn" data-tp-close aria-label="Close">' + icon("close") + "</button></div></div>" +
+      '<div class="tp__body">' +
+      "<div><h5>Brand colours</h5>" +
+      '<label class="tp__color"><input type="color" data-tp-color="brand" aria-label="Brand colour" /><div>Brand<small>Buttons, links, highlights</small></div><input type="text" data-tp-hex="brand" maxlength="7" aria-label="Brand hex" /></label>' +
+      '<label class="tp__color"><input type="color" data-tp-color="accent" aria-label="Accent colour" /><div>Accent<small>Badges, ratings, decoration</small></div><input type="text" data-tp-hex="accent" maxlength="7" aria-label="Accent hex" /></label><div class="tp__contrast" data-tp-contrast aria-live="polite"></div></div>' +
+      fontControls() +
+      layoutControls() +
+      "</div></aside>"
+    );
+    var panel = $("[data-tp]");
+    function paint() {
+      $$("[data-tp-preset]", panel).forEach(function (b) { b.classList.toggle("is-active", b.dataset.tpPreset === state.preset); });
+      ["mode"].forEach(function (k) { $$("[data-tp-" + k + "]", panel).forEach(function (b) { b.classList.toggle("is-active", b.getAttribute("data-tp-" + k) === state[k]); }); });
+      ["brand", "accent"].forEach(function (k) { $('[data-tp-color="' + k + '"]', panel).value = state[k]; $('[data-tp-hex="' + k + '"]', panel).value = state[k].toUpperCase(); });
+      $$("[data-tp-layout]", panel).forEach(function (b) { b.classList.toggle("is-active", (state[b.dataset.tpLayout] || T.DEFAULT[b.dataset.tpLayout]) === b.dataset.v); });
+      $("[data-tp-flash]", panel).checked = state.flash === "on";
+      $$("[data-tp-font]", panel).forEach(function (sel) { sel.value = state[sel.dataset.tpFont] || T.DEFAULT[sel.dataset.tpFont]; });
+      // Live WCAG readout: what the page will actually use, and whether anything was corrected
+      var sc = T.scheme(state), notes = [];
+      $("[data-tp-contrast]", panel).innerHTML = '<div class="tp__contrast-head">Readability<small>WCAG contrast</small></div>' + sc.report.map(function (r) {
+        if (r.adjusted) notes.push(r.label.toLowerCase() + " adjusted from " + r.raw.toFixed(1) + ":1");
+        return '<div class="tp__cr"><span class="tp__cr-sample" style="background:' + r.bg + ";color:" + r.fg + '">Aa</span><span>' + r.label + (r.adjusted ? "<small>Auto-adjusted for readability</small>" : "") + '</span><span class="tp__cr-grade" data-g="' + r.grade + '">' + r.ratio.toFixed(1) + ":1 " + r.grade + "</span></div>";
+      }).join("") + (notes.length || sc.liftedBrand ? '<p class="tp__contrast-note">' + (sc.liftedBrand ? "Brand lifted in dark mode so buttons stand out. " : "") + (notes.length ? "Your colours are kept for buttons and fills; only text uses the readable shade." : "") + "</p>" : "");
+      $("[data-tp-overlay]", panel).checked = state.overlay === "on";
+    }
+    function commit() { state.radius = T.DEFAULT.radius; T.save(state); T.apply(state); paint(); document.dispatchEvent(new CustomEvent("ob:theme-changed")); }
+    panel.addEventListener("click", function (e) {
+      var lb = e.target.closest("[data-tp-layout]");
+      if (lb) { state[lb.dataset.tpLayout] = lb.dataset.v; commit(); document.dispatchEvent(new CustomEvent("ob:layout", { detail: { key: lb.dataset.tpLayout } })); return; }
+      if (e.target.closest("[data-tp-layout-reset]")) { Object.keys(T.LAYOUTS).concat(["flash", "overlay"]).forEach(function (k) { state[k] = T.DEFAULT[k]; }); commit(); document.dispatchEvent(new CustomEvent("ob:layout")); toast("Layout reset"); return; }
+      var pr = e.target.closest("[data-tp-preset]");
+      if (pr) { var p = T.PRESETS[pr.dataset.tpPreset]; state.preset = pr.dataset.tpPreset; state.brand = p.brand; state.accent = p.accent; commit(); return; }
+      ["mode"].forEach(function (k) { var b = e.target.closest("[data-tp-" + k + "]"); if (b) { state[k] = b.getAttribute("data-tp-" + k); commit(); } });
+    });
+    $("[data-tp-overlay]", panel).addEventListener("change", function (e) { state.overlay = e.target.checked ? "on" : "off"; commit(); document.dispatchEvent(new CustomEvent("ob:layout", { detail: { key: "overlay" } })); });
+    $$("[data-tp-font]", panel).forEach(function (sel) { sel.addEventListener("change", function () { state[sel.dataset.tpFont] = sel.value; commit(); }); });
+    $("[data-tp-flash]", panel).addEventListener("change", function (e) { state.flash = e.target.checked ? "on" : "off"; commit(); document.dispatchEvent(new CustomEvent("ob:layout", { detail: { key: "flash" } })); });
+    $$("[data-tp-color]", panel).forEach(function (inp) {
+      inp.addEventListener("input", function () { state[inp.dataset.tpColor] = inp.value; state.preset = "custom"; commit(); });
+    });
+    $$("[data-tp-hex]", panel).forEach(function (inp) {
+      inp.addEventListener("change", function () {
+        var v = inp.value.trim(); if (v[0] !== "#") v = "#" + v;
+        if (/^#[0-9a-f]{6}$/i.test(v)) { state[inp.dataset.tpHex] = v; state.preset = "custom"; commit(); } else { paint(); toast("Use a 6-digit hex like #4F46E5", "error"); }
+      });
+    });
+    function open() { state = T.read(); paint(); panel.classList.add("is-open"); }
+    // Other UI can change the theme and fire "ob:theme" to keep this panel in sync
+    document.addEventListener("ob:theme", function () { state = T.read(); paint(); });
+    function close() { panel.classList.remove("is-open"); }
+    $("[data-tp-open]").addEventListener("click", open);
+    $("[data-tp-close]", panel).addEventListener("click", close);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    document.addEventListener("click", function (e) { if (panel.classList.contains("is-open") && !e.target.closest("[data-tp]") && !e.target.closest("[data-tp-open]")) close(); });
+    $$("[data-open-theme]").forEach(function (b) { b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); open(); }); });
+    paint();
+  }
+
+  /* ================================================================
+     5. PAGES
+     ================================================================ */
+  var Pages = {};
+
+  // Generic slider for every hero style.
+  //   data-slider="fade"  → [data-slide] items toggle .is-active (items sharing an index move together)
+  //   data-slider="track" → [data-track] slides sideways so the active slide is centred and neighbours peek
+  // Dots ([data-dots]) get a progress fill, autoplay pauses on hover/focus, swipe + arrow keys work.
+  function initSlider(root) {
+    var all = $$("[data-slide]", root), track = $("[data-track]", root), dots = $("[data-dots]", root), DELAY = 6000, timer;
+    var groups = [];
+    if (track) groups = all.map(function (el) { return [el]; });
+    else {
+      // a slide index = position among siblings of the same parent
+      var byParent = new Map();
+      all.forEach(function (el) { var l = byParent.get(el.parentNode) || []; l.push(el); byParent.set(el.parentNode, l); });
+      byParent.forEach(function (list) { list.forEach(function (el, i) { (groups[i] = groups[i] || []).push(el); }); });
+    }
+    var n = groups.length, idx = 0;
+    if (!n) return;
+    idx = track ? Math.min(1, n - 1) : 0;
+    root.style.setProperty("--hero-delay", DELAY / 1000 + "s");
+    if (dots) dots.innerHTML = groups.map(function (_, i) { return '<button type="button" aria-label="Go to slide ' + (i + 1) + '"></button>'; }).join("");
+    var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function place() {
+      if (!track) return;
+      var vp = track.parentNode, sl = groups[idx][0], gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+      var x = sl.offsetLeft - (vp.clientWidth - sl.offsetWidth) / 2;
+      track.style.transform = "translateX(" + -x + "px)";
+      void gap;
+    }
+    function go(i) {
+      idx = (i + n) % n;
+      groups.forEach(function (g, k) { g.forEach(function (el) { el.classList.toggle("is-active", k === idx); el.setAttribute("aria-hidden", k === idx ? "false" : "true"); if (!track) el.inert = k !== idx; }); });
+      if (dots) $$("button", dots).forEach(function (d, k) { d.classList.remove("is-active"); if (k === idx) { void d.offsetWidth; d.classList.add("is-active"); d.setAttribute("aria-current", "true"); } else d.removeAttribute("aria-current"); });
+      place(); restart();
+    }
+    function restart() { clearInterval(timer); if (!reduce && !root.classList.contains("is-paused")) timer = setInterval(function () { if (root.offsetParent) go(idx + 1); }, DELAY); }
+    if (dots) $$("button", dots).forEach(function (d, k) { d.addEventListener("click", function () { go(k); }); });
+    var prev = $("[data-prev]", root), next = $("[data-next]", root);
+    if (prev) prev.addEventListener("click", function () { go(idx - 1); });
+    if (next) next.addEventListener("click", function () { go(idx + 1); });
+    // Touch: swipe left / right to change slide (vertical scrolling is left alone)
+    var sx = null, sy = 0;
+    root.addEventListener("touchstart", function (e) { if (e.target.closest("a.btn, button, input")) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    root.addEventListener("touchend", function (e) {
+      if (sx === null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) go(idx + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    if (track) groups.forEach(function (g, k) { g[0].addEventListener("click", function (e) { if (k !== idx) { e.preventDefault(); go(k); } }); });
+    root.addEventListener("mouseenter", function () { root.classList.add("is-paused"); clearInterval(timer); });
+    root.addEventListener("mouseleave", function () { root.classList.remove("is-paused"); restart(); });
+    root.addEventListener("keydown", function (e) { if (e.key === "ArrowLeft") go(idx - 1); if (e.key === "ArrowRight") go(idx + 1); });
+    var x0 = null;
+    root.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener("touchend", function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1)); });
+    addEventListener("resize", place);
+    document.addEventListener("ob:layout", function () { setTimeout(function () { go(idx); }, 30); });
+    go(idx);
+  }
+  // 3D product stage: tilts toward the pointer
+  function initTilt() {
+    $$("[data-tilt]").forEach(function (st) {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      st.addEventListener("pointermove", function (e) {
+        var r = st.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        st.style.setProperty("--ry", (x * 18).toFixed(2) + "deg"); st.style.setProperty("--rx", (-y * 14).toFixed(2) + "deg");
+      });
+      st.addEventListener("pointerleave", function () { st.style.setProperty("--ry", "0deg"); st.style.setProperty("--rx", "0deg"); });
+    });
+  }
+
+  /* ---------- About story: vertical scroll drives a horizontal row of panels ---------- */
+  function storyData() {
+    var st = (window.OB_STORE && window.OB_STORE.story) || null;
+    if (st) return st;
+    return { eyebrow: "Our story", title: "Made by people who love food.", text: "Everything at " + CONFIG.brand + " is made in small batches, with ingredients we are proud of.",
+      chapters: [{ kind: "stats", title: "In numbers", stats: [{ value: PRODUCTS.length, suffix: "+", label: "Items on the menu" }, { value: CATEGORIES.length, label: "Categories" }] },
+        { kind: "cta", title: "Come and taste it.", links: [{ label: "Shop now", href: "shop.html" }, { label: "About us", href: "about.html" }] }] };
+  }
+  function storyHTML(st) {
+    var badge = function (b, k) { return '<span class="story__badge story__badge--' + (k % 4) + '" style="--k:' + k + '">' + esc(b) + "</span>"; };
+    var panels = ['<div class="story__panel story__panel--intro"><div class="story__intro">' + (st.eyebrow ? '<span class="eyebrow">' + esc(st.eyebrow) + "</span>" : "") +
+      "<h2>" + esc(st.title) + "</h2>" + (st.text ? "<p>" + esc(st.text) + "</p>" : "") +
+      '<span class="story__hint">Keep scrolling ' + icon("arrow", "i-18") + "</span></div></div>"];
+    (st.chapters || []).forEach(function (c, i) {
+      var head = (c.eyebrow ? '<span class="eyebrow">' + esc(c.eyebrow) + "</span>" : "") + (c.title ? "<h3>" + esc(c.title) + "</h3>" : "") + (c.text ? "<p>" + esc(c.text) + "</p>" : "");
+      if (c.kind === "stats") {
+        panels.push('<div class="story__panel story__panel--stats">' + (c.image ? '<figure class="story__cup"><img src="' + esc(c.image) + '" alt="" loading="lazy" decoding="async" data-story-parallax></figure>' : '<div class="story__copy">' + head + '</div>') + '<div class="story__stats">' + (c.stats || []).map(function (n, k) {
+          return '<div class="story__stat" style="--k:' + k + '"><b><span data-count="' + n.value + '">0</span>' + esc(n.suffix || "") + "</b><small>" + esc(n.label) + "</small></div>";
+        }).join("") + "</div></div>");
+      } else if (c.kind === "cta") {
+        panels.push('<div class="story__panel story__panel--cta"><div class="story__copy">' + head + (c.badges ? '<div class="story__chips">' + c.badges.map(badge).join("") + "</div>" : "") + "</div></div>");
+      } else {
+        panels.push('<div class="story__panel story__panel--photo' + (i % 2 ? " is-flip" : "") + '"><figure class="story__fig">' +
+          (c.image ? '<img src="' + esc(c.image) + '" alt="" loading="lazy" decoding="async">' : "") +
+          (c.badges || []).map(badge).join("") + '</figure><div class="story__copy">' + head + "</div></div>");
+      }
+    });
+    return panels.join("");
+  }
+  function initStory() {
+    var sec = $("[data-story]"); if (!sec) return;
+    var track = $("[data-story-track]", sec), bar = $("[data-story-bar]", sec), word = $("[data-story-word]", sec);
+    var stData = storyData();
+    track.innerHTML = storyHTML(stData);
+    var ctaLinks = [];
+    (stData.chapters || []).forEach(function (c) { if (c.links) ctaLinks = ctaLinks.concat(c.links); });
+    if (ctaLinks.length) {
+      var ctas = document.createElement("div"); ctas.className = "story__ctas";
+      ctas.innerHTML = ctaLinks.map(function (l, k) { return '<a class="btn btn--pop' + (k ? " btn--pop-light" : "") + '" href="' + esc(l.href) + '">' + esc(l.label) + " " + icon("arrow", "i-18") + "</a>"; }).join("");
+      $(".story__pin", sec).appendChild(ctas);
+    }
+    word.textContent = CONFIG.brand;
+    var panels = $$(".story__panel", sec), counted = false;
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function countUp() {
+      if (counted) return; counted = true;
+      $$("[data-count]", sec).forEach(function (el) {
+        var to = +el.dataset.count, t0 = null;
+        if (reduce) { el.textContent = to.toLocaleString("en-US"); return; }
+        (function step(t) { t0 = t0 || t; var k = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e).toLocaleString("en-US"); if (k < 1) requestAnimationFrame(step); })(performance.now());
+      });
+    }
+    function reveal() {
+      var vw = window.innerWidth;
+      panels.forEach(function (p) {
+        var r = p.getBoundingClientRect();
+        if (r.left < vw * 0.78 && r.right > vw * 0.1 && r.top < window.innerHeight && r.bottom > 0) { p.classList.add("is-in"); if (p.classList.contains("story__panel--stats")) countUp(); }
+      });
+    }
+    // Hand-drawn arrow: leaves the numbers, loops once, passes behind the next photo and lands on its copy.
+    // Its stroke is drawn in as the pen tip crosses the right side of the screen.
+    var arrow = null;
+    function buildArrow() {
+      var stats = $(".story__stats", sec), panel = stats && stats.closest(".story__panel"), next = panel && panel.nextElementSibling;
+      var fig = next && $(".story__fig", next), copy = next && $(".story__copy", next);
+      if (arrow) { arrow.svg.remove(); arrow = null; }
+      if (!stats || !fig || !copy) return;
+      var tr = track.getBoundingClientRect(), a = stats.getBoundingClientRect(), f = fig.getBoundingClientRect(), c = copy.getBoundingClientRect();
+      var ox = -tr.left, oy = -tr.top;
+      // longer journey: big loop under the numbers, a dip behind the photo, a wide swing out past the copy,
+      // then it curls back and points up at the copy from its bottom-right corner
+      var S = { x: a.left + a.width * 0.3 + ox, y: a.bottom + 30 + oy };
+      var L = { x: f.left + f.width * 0.45 + ox, y: f.bottom - f.height * 0.18 + oy };
+      var E = { x: c.right + 18 + ox, y: c.bottom + 14 + oy };
+      var R = { x: c.right + 190 + ox, y: c.bottom + 150 + oy };
+      var C2 = { x: E.x + 70, y: E.y + 58 };
+      var d = "M" + S.x + "," + S.y +
+        " C" + (S.x + 50) + "," + (S.y + 160) + " " + (S.x + 300) + "," + (S.y + 130) + " " + (S.x + 240) + "," + (S.y + 25) +
+        " C" + (S.x + 190) + "," + (S.y - 60) + " " + (S.x + 80) + "," + (S.y + 40) + " " + (S.x + 210) + "," + (S.y + 120) +
+        " C" + (S.x + 380) + "," + (S.y + 220) + " " + (L.x - 320) + "," + (L.y + 140) + " " + L.x + "," + L.y +
+        " C" + (L.x + 300) + "," + (L.y - 150) + " " + (R.x - 260) + "," + (R.y + 150) + " " + R.x + "," + R.y +
+        " C" + (R.x + 110) + "," + (R.y - 70) + " " + C2.x + "," + C2.y + " " + E.x + "," + E.y;
+      // arrow head follows the final direction of travel
+      var dx = E.x - C2.x, dy = E.y - C2.y, dl = Math.sqrt(dx * dx + dy * dy) || 1; dx /= dl; dy /= dl;
+      var hp = function (ang) { var c0 = Math.cos(ang), s0 = Math.sin(ang); return (E.x - 20 * (dx * c0 - dy * s0)).toFixed(1) + "," + (E.y - 20 * (dx * s0 + dy * c0)).toFixed(1); };
+      var head = "M" + hp(0.5) + " L" + E.x + "," + E.y + " L" + hp(-0.5);
+      var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("class", "story__arrow"); svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("width", track.scrollWidth); svg.setAttribute("height", track.offsetHeight);
+      svg.innerHTML = '<path class="story__arrow-line" d="' + d + '"/><path class="story__arrow-head" d="' + head + '"/>';
+      track.insertBefore(svg, track.firstChild);
+      var line = svg.firstChild, len = line.getTotalLength();
+      line.style.strokeDasharray = len; line.style.strokeDashoffset = len;
+      arrow = { svg: svg, line: line, head: svg.lastChild, len: len, x0: S.x, x1: R.x + 60 };
+    }
+    function drawArrow() {
+      if (!arrow) return;
+      var tr = track.getBoundingClientRect(), pen = window.innerWidth * 0.72 - tr.left;
+      var p = reduce ? 1 : Math.max(0, Math.min(1, (pen - arrow.x0) / (arrow.x1 - arrow.x0)));
+      arrow.line.style.strokeDashoffset = (arrow.len * (1 - p)).toFixed(1);
+      arrow.head.classList.toggle("is-on", p > 0.97);
+    }
+    var pinned = false, dist = 0;
+    function layout() {
+      pinned = !reduce && window.innerWidth > 900;
+      sec.classList.toggle("is-pinned", pinned);
+      if (pinned) { dist = Math.max(0, track.scrollWidth - window.innerWidth); sec.style.height = (dist + window.innerHeight) + "px"; }
+      else { sec.style.height = ""; track.style.transform = ""; }
+      var keep = track.style.transform; track.style.transform = ""; buildArrow(); track.style.transform = keep;
+      tick();
+    }
+    var ticking = false;
+    function tick() {
+      ticking = false;
+      if (pinned) {
+        var top = sec.getBoundingClientRect().top, k = Math.min(1, Math.max(0, -top / Math.max(1, dist)));
+        track.style.transform = "translate3d(" + (-k * dist).toFixed(1) + "px,0,0)";
+        word.style.transform = "translate3d(" + (-k * dist * 0.35).toFixed(1) + "px,0,0)";
+        bar.style.transform = "scaleX(" + k.toFixed(3) + ")";
+      } else {
+        var m = track.scrollWidth - track.clientWidth;
+        bar.style.transform = "scaleX(" + (m > 0 ? track.scrollLeft / m : 0).toFixed(3) + ")";
+      }
+      // parallax: the cup drifts against the scroll and turns as its panel crosses the screen
+      if (!reduce) $$("[data-story-parallax]", sec).forEach(function (im) {
+        var r = im.parentNode.getBoundingClientRect(), k = ((r.left + r.width / 2) - window.innerWidth / 2) / window.innerWidth;
+        k = Math.max(-1.2, Math.min(1.2, k));
+        // enters tucked against the text on its left, then glides right toward the numbers while it turns
+        var x = k > 0 ? k * -120 : k * -110;
+        im.style.transform = "translate3d(" + x.toFixed(1) + "px," + (k * 40).toFixed(1) + "px,0) rotate(" + (-6 + k * -26).toFixed(1) + "deg)";
+      });
+      drawArrow();
+      reveal();
+    }
+    function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(tick); } }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    track.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", layout);
+    $$("img", track).forEach(function (im) { im.addEventListener("load", function () { im.classList.add("is-loaded"); layout(); }); if (im.complete) im.classList.add("is-loaded"); });
+    layout();
+  }
+
+  /* ---------- Testimonials: looping carousel, centre card largest, each card a solid brand colour ---------- */
+  function initReviews() {
+    var grid = $("[data-reviews]"); if (!grid) return;
+    var list = (window.OB_STORE && window.OB_STORE.reviews) || $$(".review", grid).map(function (r) {
+      var b = $(".review__who b", r); return { text: $("p", r).textContent.replace(/^[“"]|[”"]$/g, ""), name: b ? b.textContent : "" };
+    });
+    if (!list.length) return;
+    while (list.length < 5) list = list.concat(list);
+    var star = icon("star");
+    var wrap = document.createElement("div"); wrap.className = "tcar"; wrap.setAttribute("aria-roledescription", "carousel");
+    wrap.innerHTML = '<div class="tcar__stage">' + list.map(function (r, i) {
+      var col = i % 6; if (i === list.length - 1 && col === 0) col = 3;   // never two of the same colour side by side when it wraps
+      return '<figure class="tcar__card tcar__card--' + col + '" aria-hidden="true"><span class="tcar__stars">' + star + star + star + star + star + "</span>" +
+        "<blockquote>“" + esc(r.text) + "”</blockquote><figcaption>" + esc(r.name || "") + (r.meta ? "<small>" + esc(r.meta) + "</small>" : "") + "</figcaption></figure>";
+    }).join("") + '</div><div class="tcar__nav"><button type="button" class="pop-arrow" data-tcar-prev aria-label="Previous review">' + icon("left", "i-18") + '</button><button type="button" class="pop-arrow" data-tcar-next aria-label="Next review">' + icon("right", "i-18") + "</button></div>";
+    grid.replaceWith(wrap);
+    var stage = $(".tcar__stage", wrap), cards = $$(".tcar__card", wrap), n = cards.length, at = 0, timer = null;
+    function place() {
+      var h = 0;
+      cards.forEach(function (c, i) {
+        var o = ((i - at) % n + n) % n; if (o > n / 2) o -= n;   // signed distance from the centre card, wrapping both ways
+        c.dataset.o = Math.max(-3, Math.min(3, o));
+        c.setAttribute("aria-hidden", o === 0 ? "false" : "true");
+        h = Math.max(h, c.offsetHeight);
+      });
+      stage.style.height = Math.round(h * 1.08 + 24) + "px";
+    }
+    function go(d) { at = ((at + d) % n + n) % n; place(); }
+    $("[data-tcar-prev]", wrap).addEventListener("click", function () { go(-1); restart(); });
+    $("[data-tcar-next]", wrap).addEventListener("click", function () { go(1); restart(); });
+    cards.forEach(function (c, i) { c.addEventListener("click", function () { var o = +c.dataset.o; if (o) { go(o); restart(); } }); });
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function restart() { clearInterval(timer); if (!reduce) timer = setInterval(function () { go(1); }, 6000); }
+    var tx = null;
+    wrap.addEventListener("touchstart", function (e) { tx = e.touches[0].clientX; clearInterval(timer); }, { passive: true });
+    wrap.addEventListener("touchend", function (e) { if (tx === null) return; var dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); restart(); }, { passive: true });
+    wrap.addEventListener("mouseenter", function () { clearInterval(timer); });
+    wrap.addEventListener("mouseleave", restart);
+    window.addEventListener("resize", place);
+    place(); restart();
+  }
+
+  Pages.home = function () {
+    // Flash sale band (dashboard "flashSale"): its category, percent and products
+    var fb = $("[data-home-flash]"), fl = flashInfo();
+    if (fb) {
+      var flashIds = PRODUCTS.filter(function (p) { return p.flash; }).map(function (p) { return p.id; });
+      if (!fl || !flashIds.length) fb.remove();
+      else {
+        $("[data-flash-label]", fb).textContent = fl.percent + "% off " + fl.catName.toLowerCase();
+        $("[data-flash-link]", fb).href = "shop.html?cat=" + fl.cat;
+        $("[data-flash-shelf]", fb).dataset.shelf = flashIds.join(",");
+      }
+    }
+    initStory();
+    initReviews();
+    $$("[data-slider]").forEach(initSlider);
+    initTilt();
+    // Category styles (grid / compact slider / tiles); circles are rendered just below
+    var count = function (c) { return PRODUCTS.filter(function (p) { return p.cat === c.slug; }).length; };
+    var cg = $("[data-cats-grid]"), cr = $("[data-cats-rail]"), ct = $("[data-cats-tiles]");
+    if (cg) cg.innerHTML = CATEGORIES.map(function (c) { return '<a class="catcard" href="shop.html?cat=' + c.slug + '">' + ph(c.name + " 600×450", { ar: "4 / 3", icon: c.icon }) + '<span class="catcard__body"><b>' + c.name + "</b></span>" + icon("arrow", "i-18") + "</a>"; }).join("");
+    if (cr) cr.innerHTML = CATEGORIES.concat(CATEGORIES).map(function (c) { return '<a class="catpill" href="shop.html?cat=' + c.slug + '"><span class="catpill__icon">' + icon(c.icon, "i-24") + "</span><span><b>" + c.name + "</b><small>" + count(c) + " items</small></span></a>"; }).join("");
+    if (ct) ct.innerHTML = CATEGORIES.map(function (c, i) { return '<a class="cattile cattile--' + i + '" href="shop.html?cat=' + c.slug + '">' + ph(c.name, { cls: "ph--dark", ar: "auto", icon: c.icon }) + '<span class="cattile__body"><b>' + c.name + "</b><span class=\"cattile__cta\">Shop now" + icon("arrow", "i-16") + "</span></span></a>"; }).join("");
+    // Category circles
+    var cats = $("[data-cats]");
+    if (cats) cats.innerHTML = CATEGORIES.map(function (c) { return '<a class="cat" href="shop.html?cat=' + c.slug + '">' + ph(false, { cls: "ph--round", icon: c.icon }).replace('class="ph__label"', 'class="ph__label"') + "<span>" + c.name + "</span></a>"; }).join("");
+    $$("[data-cats] .ph").forEach(function (el, i) { el.innerHTML = '<span class="ph__label">' + icon(CATEGORIES[i].icon) + "</span>"; });
+    // Product tabs
+    var tabs = $("[data-tabs]"), grid = $("[data-tab-grid]");
+    if (tabs) {
+      tabs.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-tab]");
+        if (!b) return;
+        $$("[data-tab]", tabs).forEach(function (x) { x.classList.toggle("is-active", x === b); });
+        grid.dataset.shelf = b.dataset.tab;
+        fillShelves(grid.parentNode);
+      });
+    }
+    bindRails();
+  };
+  function bindRails() {
+    $$("[data-rail-prev],[data-rail-next]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var rail = $(b.dataset.railPrev || b.dataset.railNext);
+        rail.scrollBy({ left: (b.dataset.railNext ? 1 : -1) * rail.clientWidth * 0.8, behavior: "smooth" });
+      });
+    });
+  }
+
+  // All categories page: every category as a photo tile with its collections listed under the name
+  Pages.categories = function () {
+    var grid = $("[data-catpage]");
+    if (!grid) return;
+    grid.innerHTML = CATEGORIES.map(function (c) {
+      var subs = (c.subs || []).slice(0, 4).join(" · ");
+      return '<a class="cattile catpage__tile" href="shop.html?cat=' + c.slug + '">' + ph(c.name, { cls: "ph--dark", ar: "auto", icon: c.icon }) +
+        '<span class="cattile__body"><b>' + c.name + "</b>" + (subs ? "<small>" + subs + "</small>" : "") +
+        '<span class="cattile__cta">Shop now' + icon("arrow", "i-16") + "</span></span></a>";
+    }).join("");
+  };
+
+  Pages.shop = function () {
+    var cat = param("cat");
+    var grid = $("[data-shop-grid]"), countEl = $("[data-shop-count]"), sort = $("[data-sort]");
+    var title = $("[data-shop-title]");
+    if (cat && title) { title.textContent = catName(cat); $("[data-crumb-cat]").textContent = catName(cat); $("[data-crumb-cat]").hidden = false; }
+    var catBox = $("[data-filter-cats]");
+    var slugify = function (t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); };
+    // Sub-categories of the open category, in catalogue order, with counts
+    var SUBS = [];
+    if (cat) PRODUCTS.forEach(function (p) {
+      if (p.cat !== cat || !p.sub) return;
+      var x = SUBS.filter(function (y) { return y.name === p.sub; })[0];
+      if (x) x.n++; else SUBS.push({ name: p.sub, slug: slugify(p.sub), n: 1 });
+    });
+    var subMode = SUBS.length > 1;
+    document.body.classList.toggle("shop--in-cat", !!cat);
+    var catBtn = $('[data-fgroup="cat"]');
+    if (subMode) {
+      if (catBtn) catBtn.firstChild.textContent = "Type";
+      catBox.innerHTML = SUBS.map(function (x) { return '<label class="check"><input type="checkbox" data-sub value="' + x.slug + '"' + (param("sub") === x.slug ? " checked" : "") + "><span>" + esc(x.name) + "</span><span>" + x.n + "</span></label>"; }).join("");
+    } else catBox.innerHTML = CATEGORIES.map(function (c) {
+      var n = PRODUCTS.filter(function (p) { return p.cat === c.slug; }).length;
+      return '<label class="check"><input type="checkbox" value="' + c.slug + '"' + (c.slug === cat ? " checked" : "") + "><span>" + c.name + "</span><span>" + n + "</span></label>";
+    }).join("");
+    var chips = $("[data-cat-chips]");
+    function paintSubChips() {
+      if (!chips || !subMode) return;
+      var on = $$("input[data-sub]:checked", catBox).map(function (i) { return i.value; });
+      $$("[data-sub-chip]", chips).forEach(function (b) { var v = b.dataset.subChip; var act = v ? on.indexOf(v) > -1 : !on.length; b.classList.toggle("is-active", act); b.setAttribute("aria-pressed", act); });
+      var crumb = $("[data-crumb-cat]");
+      if (crumb) crumb.innerHTML = on.length === 1 ? '<a href="shop.html?cat=' + cat + '">' + catName(cat) + '</a>' + icon("right") + esc(SUBS.filter(function (x) { return x.slug === on[0]; })[0].name) : catName(cat);
+      var u = new URL(location.href); if (on.length === 1) u.searchParams.set("sub", on[0]); else u.searchParams.delete("sub"); history.replaceState(null, "", u);
+    }
+    var tick = '<span class="chip__tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.25 4.25L18.5 8"/></svg></span>';
+    if (chips && subMode) {
+      chips.classList.add("tabs--subs");
+      chips.innerHTML = '<button type="button" class="chip" data-sub-chip="">' + tick + "All " + esc(catName(cat).toLowerCase()) + "</button>" + SUBS.map(function (x) { return '<button type="button" class="chip" data-sub-chip="' + x.slug + '">' + tick + esc(x.name) + "<small>" + x.n + "</small></button>"; }).join("");
+      chips.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-sub-chip]"); if (!b) return;
+        var v = b.dataset.subChip;
+        // "All" clears; any other chip toggles on/off, several can be on at once
+        $$("input[data-sub]", catBox).forEach(function (i) { if (!v) i.checked = false; else if (i.value === v) i.checked = !i.checked; });
+        apply(); counts();
+      });
+    } else if (chips && cat) { chips.innerHTML = ""; chips.hidden = true; }
+    else if (chips) {
+      // All products: category chips are toggles, several can be on at once; "All" clears them
+      chips.classList.add("tabs--subs");
+      chips.innerHTML = '<button type="button" class="chip" data-cat-chip="">' + tick + "All</button>" + CATEGORIES.map(function (c) { return '<button type="button" class="chip" data-cat-chip="' + c.slug + '">' + tick + c.name + "</button>"; }).join("");
+      chips.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-cat-chip]"); if (!b) return;
+        var v = b.dataset.catChip;
+        $$("input", catBox).forEach(function (i) { if (!v) i.checked = false; else if (i.value === v) i.checked = !i.checked; });
+        apply(); counts();
+      });
+    }
+    function paintCatChips() {
+      if (!chips || subMode || cat) return;
+      var on = $$("input:checked", catBox).map(function (i) { return i.value; });
+      $$("[data-cat-chip]", chips).forEach(function (b) { var v = b.dataset.catChip; var act = v ? on.indexOf(v) > -1 : !on.length; b.classList.toggle("is-active", act); b.setAttribute("aria-pressed", act); });
+      if (title) title.textContent = on.length === 1 ? catName(on[0]) : "All products";
+    }
+    // The chip row scrolls sideways when it does not fit; a soft fade marks the side that has more
+    function clipChips() {
+      if (!chips || chips.hidden) return;
+      var more = chips.scrollWidth - chips.clientWidth;
+      chips.classList.toggle("is-clip-end", more - chips.scrollLeft > 4);
+      chips.classList.toggle("is-clip-start", chips.scrollLeft > 4);
+    }
+    if (chips) { chips.addEventListener("scroll", clipChips, { passive: true }); addEventListener("resize", clipChips); setTimeout(clipChips, 60); }
+    var tbar = $(".toolbar"); if (tbar) tbar.classList.toggle("toolbar--chips", !!chips && !chips.hidden);
+    function apply() {
+      var subs = $$("input[data-sub]:checked", catBox).map(function (i) { return i.value; });
+      var cats = subMode ? [cat] : $$("input:checked", catBox).map(function (i) { return i.value; });
+      if (cat && !subMode && !cats.length) cats = [cat];
+      var min = +$("[data-min]").value || 0, max = +$("[data-max]").value || Infinity;
+      var saleOnly = $("[data-sale-only]").checked;
+      var list = PRODUCTS.filter(function (p) { return (!cats.length || cats.indexOf(p.cat) > -1) && (!subs.length || subs.indexOf(slugify(p.sub || "")) > -1) && p.price >= min && p.price <= max && (!saleOnly || p.old); });
+      var s = sort.value;
+      list.sort(function (a, b) { return s === "low" ? a.price - b.price : s === "high" ? b.price - a.price : s === "rating" ? b.rating - a.rating : 0; });
+      // Show the first page; "Show more products" adds the next batch (only when there are more than a page)
+      shopList = list; shopShown = Math.min(PAGE, list.length);
+      grid.innerHTML = list.length ? list.slice(0, shopShown).map(cardHTML).join("") : '<div class="empty" style="grid-column:1/-1"><div class="empty__icon">' + icon("search", "i-28") + '</div><h3>No products found</h3><p class="muted">Try removing a filter.</p></div>';
+      countEl.textContent = list.length + " products";
+      paintMore();
+      paintFavs();
+    }
+    // Infinite scroll: when the loader at the end of the grid comes into view, the next batch loads in
+    var PAGE = 12, shopList = [], shopShown = 0, lm = $("[data-loadmore]"), loading = false;
+    function paintMore() {
+      if (!lm) return;
+      lm.hidden = shopShown >= shopList.length;
+      $("[data-lm-text]", lm).textContent = "Showing " + shopShown + " of " + shopList.length + " products";
+    }
+    function loadMore() {
+      if (loading || shopShown >= shopList.length) return;
+      loading = true; lm.classList.add("is-loading");
+      setTimeout(function () {
+        var next = shopList.slice(shopShown, shopShown + PAGE);
+        shopShown += next.length;
+        var tmp = document.createElement("div"); tmp.innerHTML = next.map(cardHTML).join("");
+        Array.prototype.slice.call(tmp.children).forEach(function (c, i) { c.classList.add("is-more"); c.style.setProperty("--d", i * 40 + "ms"); grid.appendChild(c); });
+        hydrateIcons(grid); watchLazy(grid); paintFavs(); paintMore();
+        loading = false; lm.classList.remove("is-loading");
+        // still on screen (short page)? keep going
+        requestAnimationFrame(function () { var r = lm.getBoundingClientRect(); if (!lm.hidden && r.top < innerHeight + 200) loadMore(); });
+      }, 550);
+    }
+    if (lm && "IntersectionObserver" in window) new IntersectionObserver(function (es) { if (es[0].isIntersecting) loadMore(); }, { rootMargin: "0px 0px 200px 0px" }).observe(lm);
+    // Active-filter counts on the group buttons (visible in the top-bar style)
+    function counts() {
+      var nCat = $$("input:checked", catBox).length, nPrice = ($("[data-min]").value ? 1 : 0) + ($("[data-max]").value ? 1 : 0), nSale = $("[data-sale-only]").checked ? 1 : 0;
+      [["cat", nCat], ["price", nPrice], ["offers", nSale]].forEach(function (x) { var b = $('[data-fgroup="' + x[0] + '"]'); if (b) b.dataset.count = x[1] || ""; });
+      $$(".filter-btn[data-filters-toggle] [data-fcount]").forEach(function (el) { el.remove(); });
+      var nAll = nCat + nPrice + nSale - (cat && !subMode && nCat ? 1 : 0);
+      $$(".toolbar [data-filters-toggle]").forEach(function (b) { if (nAll > 0) b.insertAdjacentHTML("beforeend", '<span class="fcount" data-fcount>' + nAll + "</span>"); });
+      paintChips(); paintSubChips(); paintCatChips(); clipChips();
+    }
+    // Quick chips (chips style): drive the same inputs as the sidebar
+    var qf = $("[data-quickfilters]");
+    var PRICE_BUCKETS = [["Under 300", "", "299"], ["300 – 600", "300", "600"], ["Over 600", "601", ""]];
+    if (qf) {
+      qf.innerHTML = (subMode ? "" : '<div class="qf__row">' + CATEGORIES.map(function (c) { return '<button type="button" class="chip" data-qf-cat="' + c.slug + '">' + icon(c.icon, "i-16") + c.name + "</button>"; }).join("") + "</div>") +
+        '<div class="qf__row">' + PRICE_BUCKETS.map(function (b, i) { return '<button type="button" class="chip" data-qf-price="' + i + '">' + b[0] + "</button>"; }).join("") +
+        '<button type="button" class="chip" data-qf-sale>' + icon("tag", "i-16") + 'On sale</button><button type="button" class="link qf__clear" data-clear-filters-2>Clear all</button></div>';
+      qf.addEventListener("click", function (e) {
+        var c = e.target.closest("[data-qf-cat]"), pr = e.target.closest("[data-qf-price]"), sa = e.target.closest("[data-qf-sale]");
+        if (c) { var box = $('input[value="' + c.dataset.qfCat + '"]', catBox); box.checked = !box.checked; }
+        if (pr) { var b = PRICE_BUCKETS[+pr.dataset.qfPrice], on = pr.classList.contains("is-active"); $("[data-min]").value = on ? "" : b[1]; $("[data-max]").value = on ? "" : b[2]; }
+        if (sa) $("[data-sale-only]").checked = !$("[data-sale-only]").checked;
+        if (e.target.closest("[data-clear-filters-2]")) { $("[data-clear-filters]").click(); return; }
+        if (c || pr || sa) { apply(); counts(); }
+      });
+    }
+    function paintChips() {
+      if (!qf) return;
+      $$("[data-qf-cat]", qf).forEach(function (b) { b.classList.toggle("is-active", !!$('input[value="' + b.dataset.qfCat + '"]:checked', catBox)); });
+      $$("[data-qf-price]", qf).forEach(function (b) { var x = PRICE_BUCKETS[+b.dataset.qfPrice]; b.classList.toggle("is-active", $("[data-min]").value === x[1] && $("[data-max]").value === x[2] && (x[1] || x[2])); });
+      var sb = $("[data-qf-sale]", qf); if (sb) sb.classList.toggle("is-active", $("[data-sale-only]").checked);
+    }
+    $$("[data-fgroup]").forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var g = b.parentNode, open = !g.classList.contains("is-open");
+        $$(".fgroup.is-open").forEach(function (x) { x.classList.remove("is-open"); });
+        g.classList.toggle("is-open", open);
+      });
+    });
+    document.addEventListener("click", function (e) { if (!e.target.closest(".fgroup")) $$(".fgroup.is-open").forEach(function (x) { x.classList.remove("is-open"); }); });
+    $(".filters").addEventListener("input", counts);
+    $(".filters").addEventListener("input", apply);
+    sort.addEventListener("change", apply);
+    // Phones: the sort select becomes a small button that opens a bottom sheet of options
+    var sortNow = $("[data-sort-now]"), sortOpen = $("[data-sort-open]");
+    function sortLabel() { if (sortNow) sortNow.textContent = sort.options[sort.selectedIndex].text; }
+    sort.addEventListener("change", sortLabel); sortLabel();
+    if (sortOpen) sortOpen.addEventListener("click", function () {
+      openSheet("Sort by", '<div class="sheet-opts" role="radiogroup">' + Array.prototype.map.call(sort.options, function (o) {
+        return '<button type="button" class="sheet-opt' + (o.value === sort.value ? " is-active" : "") + '" role="radio" aria-checked="' + (o.value === sort.value) + '" data-v="' + esc(o.value) + '"><span>' + esc(o.text) + "</span>" + icon("check", "i-20") + "</button>";
+      }).join("") + "</div>", function (body) {
+        body.onclick = function (e) {
+          var b = e.target.closest("[data-v]"); if (!b) return;
+          $$(".sheet-opt", body).forEach(function (x) { x.classList.toggle("is-active", x === b); });
+          sort.value = b.dataset.v; sort.dispatchEvent(new Event("change"));
+          setTimeout(closeOverlay, 180);
+        };
+      });
+    });
+    $("[data-clear-filters]").addEventListener("click", function () { $$(".filters input").forEach(function (i) { if (i.type === "checkbox") i.checked = !subMode && i.value === cat; else i.value = ""; }); apply(); counts(); });
+    $$("[data-filters-toggle]").forEach(function (b) { b.addEventListener("click", function () { $(".filters").classList.toggle("is-open"); $(".backdrop").classList.toggle("is-open"); }); });
+    $(".backdrop").addEventListener("click", function () { $(".filters").classList.remove("is-open"); });
+    apply(); counts();
+  };
+
+  Pages.product = function () {
+    var p = byId(param("id")) || PRODUCTS[0];
+    document.title = p.name + " — " + CONFIG.brand + " Pâtisserie";
+    // remember it for "Recently viewed" (newest first, 12 max)
+    var seen = Store.viewed().filter(function (id) { return id !== p.id; }); seen.unshift(p.id); persist("viewed", seen.slice(0, 12));
+    $$("[data-p-name]").forEach(function (el) { el.textContent = p.name; });
+    $("[data-p-cat]").textContent = catName(p.cat);
+    $("[data-p-cat]").href = "shop.html?cat=" + p.cat;
+    $("[data-p-rating]").innerHTML = icon("star") + p.rating.toFixed(1) + " · " + p.reviews + " reviews";
+    var desc = $("[data-p-short]"); if (desc) desc.textContent = p.short || p.desc || "";
+    $("[data-p-fav]").dataset.fav = p.id;
+    if (p.badge) { var b = $("[data-p-badge]"); b.textContent = p.badge; b.className = "pill " + badgeClass(p.badge); b.hidden = false; }
+    // Flash sale: the discount is already in the price (TortaCtl.products()); label it with its category and percent
+    var fl = flashInfo(), fBox = $(".pdp-flash");
+    if (fBox) {
+      if (fl && p.flash) { $("[data-flash-label]", fBox).textContent = fl.percent + "% off " + fl.catName.toLowerCase(); }
+      else fBox.remove();
+    }
+    var mult = { Bronze: 1, Silver: 1.25, Gold: 1.5, Platinum: 2 }[tierOf().cur.name] || 1;
+    var shareBtn = $("[data-p-share]");
+    if (shareBtn) shareBtn.addEventListener("click", function () {
+      var data = { title: p.name, text: p.name + " at " + CONFIG.brand, url: location.href };
+      if (navigator.share) navigator.share(data).catch(function () {});
+      else (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(function () { toast("Link copied"); }, function () { toast(location.href); });
+    });
+    // Ingredients & allergens (dashboard feature "nutrition"): the product's layers, allergens and calories
+    var ingBox = $("[data-ingredients]");
+    if (ingBox) {
+      var layers = p.layers || [], alg = p.allergens || [];
+      ingBox.innerHTML =
+        (layers.length ? '<div class="tn__block"><h3 class="tn__h">' + (p.cat === "cakes" || p.cat === "jars" ? "Layer by layer" : "In every bite") + '</h3><ol class="tn__layers">' + layers.map(function (l, i) { return '<li><span class="tn__n">' + (i + 1) + "</span>" + esc(l) + "</li>"; }).join("") + "</ol></div>"
+          : '<div class="tn__block"><h3 class="tn__h">In every bite</h3><p class="muted">' + esc(p.desc || p.short || "") + "</p></div>") +
+        '<div class="tn__block"><h3 class="tn__h">Allergens</h3>' + (alg.length ? '<div class="tn__chips">' + alg.map(function (a) { return '<span class="tn__chip">' + icon("alert", "i-16") + esc(a) + "</span>"; }).join("") + "</div>" : '<p class="muted">No major allergens.</p>') +
+        '<p class="tn__note">Made in a kitchen that also handles nuts, milk, eggs, soy and wheat.</p></div>' +
+        '<div class="tn__block tn__kcal"><h3 class="tn__h">Energy</h3>' + (p.kcal ? "<b>" + p.kcal + '</b><span>kcal per serving</span>' : '<span class="muted">Varies with the treats in the box</span>') + "</div>";
+    }
+    // Reviews: summary + cards (this product's reviews first)
+    var revSum = $("[data-rev-sum]"), revList = $("[data-rev-list]");
+    if (revSum && revList) {
+      var dist = [5, 4, 3, 2, 1].map(function (st) { var share = st === 5 ? .64 : st === 4 ? .24 : st === 3 ? .08 : st === 2 ? .03 : .01; return [st, Math.round(p.reviews * share)]; });
+      revSum.innerHTML = '<b class="previews__avg">' + p.rating.toFixed(1) + '</b><span class="stars">' + [1, 2, 3, 4, 5].map(function (k) { return icon(k <= Math.round(p.rating) ? "star" : "staro", "i-18"); }).join("") + '</span><small>Based on ' + p.reviews + " reviews</small>" +
+        '<div class="previews__bars">' + dist.map(function (d) { return '<div class="previews__bar"><span>' + d[0] + icon("star", "i-16") + '</span><span class="previews__track"><span style="width:' + (p.reviews ? d[1] / p.reviews * 100 : 0) + '%"></span></span><small>' + d[1] + "</small></div>"; }).join("") + "</div>";
+      var R = ((window.OB_STORE && window.OB_STORE.reviews) || []).slice().sort(function (x, y) { return (y.meta === p.name ? 1 : 0) - (x.meta === p.name ? 1 : 0); });
+      revList.innerHTML = R.slice(0, 4).map(function (r, i) {
+        var nm = r.name || "Customer", tx = r.text || "";
+        return '<figure class="previews__card previews__card--' + (i % 4) + '"><span class="stars">' + [1, 2, 3, 4, 5].map(function (k) { return icon(k <= (r.rating || 5) ? "star" : "staro", "i-16"); }).join("") + "</span><blockquote>“" + esc(tx) + '”</blockquote><figcaption><span class="previews__av">' + esc(nm.charAt(0)) + "</span><span><b>" + esc(nm) + "</b><small>" + esc(r.meta ? "Ordered " + r.meta : "Verified buyer") + "</small></span></figcaption></figure>";
+      }).join("");
+      var wr = $("[data-write-review]"); if (wr) wr.addEventListener("click", function () { toast("Reviews open after your order is delivered"); });
+    }
+
+    // Gallery: one illustration per product
+    var main = $("[data-gallery-main]");
+    $$("[data-gallery-thumbs] button").forEach(function (t, i) {
+      t.addEventListener("click", function () {
+        $$("[data-gallery-thumbs] button").forEach(function (x) { x.classList.toggle("is-active", x === t); });
+        var lab = main.querySelector(".ph__label span"); if (lab) lab.textContent = "Product image " + (i + 1);
+      });
+    });
+
+    // Sizes: the price follows the size (round(price × sizeX[i]))
+    var sel = { size: p.sizes ? p.sizes[0] : null, color: p.colors ? p.colors[0].name : null }, qty = 1;
+    var opts = $("[data-p-opts]");
+    var html = "";
+    if (p.colors) html += '<div><div class="opt-label">Colour: <span data-sel-color>' + sel.color + '</span></div><div class="swatches">' + p.colors.map(function (c, i) { return '<button class="swatch' + (i ? "" : " is-active") + '" style="background:' + c.hex + '" data-color="' + c.name + '" aria-label="' + c.name + '"></button>'; }).join("") + "</div></div>";
+    if (p.sizes) html += '<div><div class="opt-label row between">' + (p.cat === "cakes" ? "Size" : "Box") + ': <span data-sel-size>' + esc(sel.size) + '</span></div><div class="seg seg--sizes">' + p.sizes.map(function (s, i) { return '<button type="button" class="' + (i ? "" : "is-active") + '" data-size="' + esc(s) + '"><span>' + esc(s) + "</span><small>" + money(Math.round(p.price * ((p.sizeX && p.sizeX[i]) || 1))) + "</small></button>"; }).join("") + "</div></div>";
+    // Cake personalisation (dashboard feature "personalize"): the message travels in the cart line's variant
+    if (p.cat === "cakes") html += '<label class="field pdp__msg" data-feat="personalize"><span class="field__label">Message on the cake <span class="field__opt">(optional)</span></span>' +
+      '<input class="input" maxlength="40" data-p-message placeholder="e.g. Happy birthday, Salma!" autocomplete="off"><small class="muted">Piped in chocolate on top · up to 40 characters · free</small></label>';
+    opts.innerHTML = html;
+    function variant() {
+      var v = [sel.size, sel.color].filter(Boolean).join(" · ");
+      var m = $("[data-p-message]");
+      var msg = m && window.TortaCtl && TortaCtl.feature("personalize") ? m.value.trim() : "";
+      if (msg) v = (v ? v + " · " : "") + "Message: " + msg;
+      return v;
+    }
+    function paintPrice() {
+      var now = unitPrice(p, sel.size), was = unitOld(p, sel.size);
+      $("[data-p-price]").innerHTML = was ? '<span class="price--sale">' + money(now) + '</span><span class="price__old" style="font-size:18px">' + money(was) + '</span><span class="pill pill--error">Save ' + Math.round((1 - now / was) * 100) + "%</span>" : money(now);
+      $$("[data-sticky-price]").forEach(function (el) { el.textContent = money(now); });
+      $$("[data-p-points]").forEach(function (el) { el.textContent = Math.round(now * mult).toLocaleString(); });
+    }
+    opts.addEventListener("click", function (e) {
+      var c = e.target.closest("[data-color]"), s = e.target.closest("[data-size]");
+      if (c) { sel.color = c.dataset.color; $$("[data-color]", opts).forEach(function (x) { x.classList.toggle("is-active", x === c); }); $("[data-sel-color]").textContent = sel.color; }
+      if (s) { sel.size = s.dataset.size; $$("[data-size]", opts).forEach(function (x) { x.classList.toggle("is-active", x === s); }); $("[data-sel-size]").textContent = sel.size; paintPrice(); }
+    });
+    var qtyEl = $("[data-p-qty]");
+    $("[data-p-dec]").addEventListener("click", function () { qty = Math.max(1, qty - 1); qtyEl.textContent = qty; });
+    $("[data-p-inc]").addEventListener("click", function () { qty++; qtyEl.textContent = qty; });
+    // Desktop: compact sticky header (photo, name, price, Add to cart) once the main Add to cart scrolls away
+    document.body.insertAdjacentHTML("beforeend",
+      '<div class="pdp-bar" aria-hidden="true"><div class="container pdp-bar__in">' +
+      '<span class="pdp-bar__img">' + (p.img ? '<img src="' + esc(p.img) + '" alt="">' : "") + "</span>" +
+      '<div class="pdp-bar__text"><b>' + esc(p.name) + '</b><span data-sticky-price></span></div>' +
+      '<button type="button" class="pdp-bar__top" data-pdp-top aria-label="Back to product">' + icon("down", "i-18") + "</button>" +
+      '<button class="btn btn--primary pdp-bar__add" data-p-add tabindex="-1">' + icon("plus", "i-18") + "Add to cart</button></div></div>");
+    paintPrice();
+    var pbar = $(".pdp-bar");
+    $("[data-pdp-top]", pbar).addEventListener("click", function () { scrollTo({ top: 0, behavior: "smooth" }); });
+    // dock it right under whatever part of the header is still stuck to the top
+    function dockBar() {
+      var stuck = 0;
+      $$(".header, .header__nav, .header__bar").forEach(function (el) { var r = el.getBoundingClientRect(); if (r.height && r.top <= 1 && r.bottom > stuck) stuck = r.bottom; });
+      pbar.style.top = Math.max(0, Math.round(stuck)) + "px";
+      document.documentElement.style.setProperty("--pdp-bar-bottom", (Math.round(stuck) + pbar.offsetHeight) + "px");
+    }
+    var dockRaf; addEventListener("scroll", function () { cancelAnimationFrame(dockRaf); dockRaf = requestAnimationFrame(dockBar); }, { passive: true }); addEventListener("resize", dockBar);
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (en) {
+      var on = !en[0].isIntersecting && en[0].boundingClientRect.top < 0;
+      dockBar();
+      pbar.classList.toggle("is-on", on); pbar.setAttribute("aria-hidden", !on);
+      document.body.classList.toggle("pdp-bar-on", on);
+      $$("button", pbar).forEach(function (b) { b.tabIndex = on ? 0 : -1; });
+    }).observe($(".pdp__buy"));
+    // Sold out (dashboard): every add button is disabled and says so
+    if (p.soldOut) {
+      document.body.classList.add("is-soldout");
+      $$("[data-p-add], [data-p-buy]").forEach(function (b) { b.disabled = true; b.setAttribute("aria-disabled", "true"); b.innerHTML = "Sold out"; });
+      var so = $("[data-p-soldout]"); if (so) so.hidden = false;
+    }
+    $$("[data-p-add]").forEach(function (b) {
+      b.addEventListener("click", function () { addToCart(p.id, qty, variant()); });
+    });
+    $("[data-p-buy]").addEventListener("click", function () { if (p.soldOut) return; addToCart(p.id, qty, variant(), true); location.href = "checkout.html"; });
+
+    // Tabs
+    var tabs = $$("[data-ptab]");
+    function showTab(i) { tabs.forEach(function (t, j) { t.classList.toggle("is-active", j === i); }); $$("[data-ptab-panel]").forEach(function (pn, j) { pn.hidden = j !== i; }); }
+    tabs.forEach(function (t, i) { t.addEventListener("click", function () { showTab(i); }); });
+    $$("[data-ptab-link]").forEach(function (a) { a.addEventListener("click", function () { showTab(+a.dataset.ptabLink); }); });
+
+    // Sticky mobile buy bar
+    var bar = $(".sticky-buy"), anchor = $(".pdp__buy");
+    if (bar && "IntersectionObserver" in window) new IntersectionObserver(function (en) { var v = !en[0].isIntersecting && en[0].boundingClientRect.top < 0; bar.classList.toggle("is-visible", v); document.body.classList.toggle("sticky-buy-on", v); }).observe(anchor);
+
+    $("[data-related]").dataset.shelf = p.cat;
+    $("[data-related]").dataset.exclude = p.id; // the product itself is not "also liked"
+    fillShelves();
+    bindRails();
+  };
+
+  Pages.cart = function () {
+    var list = $("[data-cart-page]"), sum = $("[data-cart-summary]");
+    function paint() {
+      var lines = cartLines(), sub = cartSubtotal();
+      $("[data-cart-layout]").hidden = !lines.length;
+      $("[data-cart-empty]").hidden = !!lines.length;
+      $("[data-cart-empty]").innerHTML = emptyCartHTML();
+      list.innerHTML = lines.map(function (l, i) { return lineHTML(l, i, true); }).join("");
+      var delivery = sub >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee;
+      var saved = lines.reduce(function (s, l) { return s + (l.old ? (l.old - l.price) * l.qty : 0); }, 0);
+      $("[data-cart-meter]").innerHTML = shipMeterHTML(sub);
+      sum.innerHTML = '<div><span>Subtotal (' + cartCount() + ' items)</span><span>' + money(sub) + "</span></div>" +
+        (saved ? '<div><span>You save</span><span class="neg">− ' + money(saved) + "</span></div>" : "") +
+        "<div><span>Delivery</span><span>" + (delivery ? money(delivery) : '<b class="text-success">Free</b>') + "</span></div>" +
+        '<div class="grand"><span>Total<small>Including VAT</small></span><span>' + money(sub + delivery) + "</span></div>";
+    }
+    on("cart", paint);
+    paint();
+    fillShelves();
+  };
+
+  /* ---------- CHECKOUT (OrderBase blueprint) ---------- */
+  Pages.checkout = function () {
+    var form = $("[data-checkout-form]");
+    var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false };
+
+    // ---- Summary: lines + ONE owner of money math ----
+    function renderLines() {
+      var lines = cartLines();
+      if (!lines.length) { location.href = "cart.html"; return; }
+      $("[data-summary-lines]").innerHTML = lines.map(function (l) {
+        var tags = vTagsHTML(l.p, l.v) + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
+        return '<div class="line" data-line-id="' + l.p.id + '" style="grid-template-columns:64px 1fr auto">' + ph(false, { ar: "1 / 1" }) + '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__meta" style="margin-bottom:0">' + tags + '<span class="vtag">x' + l.qty + '</span><span class="vtag vtag--each">' + money(l.price) + ' each</span></div></div><div class="line__price">' +
+          (l.old ? '<span class="price price--sale">' + money(l.price * l.qty) + '</span><div class="price__old" style="margin:0">' + money(l.old * l.qty) + "</div>" : '<span class="price">' + money(l.price * l.qty) + "</span>") + "</div></div>";
+      }).join("");
+      $("[data-summary-count]").textContent = "(" + cartCount() + ")";
+    }
+    function promoDiscountFor(sub) {
+      if (!state.promo || !on_("promo")) return 0;
+      var c = PROMO_CODES[state.promo];
+      return c.type === "percent" ? Math.round(sub * c.value) / 100 : Math.min(c.value, sub);
+    }
+    function deliveryFee(sub) {
+      var ship = selected("shiptype");
+      if (ship === "pickup") return 0;
+      return sub >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee;
+    }
+    function syncSummary() {
+      var sub = cartSubtotal();
+      var delivery = deliveryFee(sub);
+      var discount = promoDiscountFor(sub);
+      var afterPromo = Math.max(0, sub + delivery - discount);
+      var walletBal = Store.wallet();
+      var walletUsed = state.walletApplied ? Math.min(walletBal, afterPromo) : 0;
+      var total = Math.max(0, afterPromo - walletUsed);
+      $("[data-summary-sub]").textContent = money(sub);
+      $("[data-summary-delivery]").innerHTML = delivery ? money(delivery) : '<b class="text-success">Free</b>';
+      $("[data-summary-discount-row]").hidden = !discount;
+      $("[data-summary-discount]").textContent = "− " + money(discount);
+      $("[data-summary-wallet-row]").hidden = !walletUsed;
+      $("[data-summary-wallet]").textContent = "− " + money(walletUsed);
+      $("[data-summary-total]").textContent = money(total);
+      $$("[data-earn-points]").forEach(function (el) { el.textContent = Math.floor(total).toLocaleString(); });
+      var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub);
+      $$("[data-wallet-balance]").forEach(function (el) { el.textContent = money(walletBal); });
+      state.totals = { sub: sub, delivery: delivery, discount: discount, walletUsed: walletUsed, total: total };
+      if ($("[data-cta-label]")) syncCta();
+    }
+
+    // ---- Option rows ----
+    function selected(group) { var r = $('[data-optgroup="' + group + '"] .optrow.is-selected'); return r ? r.dataset.opt : null; }
+    function select(group, key) {
+      $$('[data-optgroup="' + group + '"] .optrow').forEach(function (r) {
+        var on = r.dataset.opt === key;
+        r.classList.toggle("is-selected", on);
+        var radio = r.querySelector("input[type=radio]");
+        if (radio) radio.checked = on;
+      });
+      form.dispatchEvent(new CustomEvent("opt:change", { detail: { group: group, key: key } }));
+    }
+    function setMeta(key, text, prompt) {
+      var m = $('[data-opt-meta="' + key + '"]');
+      if (!m) return;
+      m.textContent = text;
+      m.classList.toggle("optrow__meta--prompt", !!prompt);
+    }
+    form.addEventListener("click", function (e) {
+      var row = e.target.closest(".optrow");
+      if (!row || row.classList.contains("is-disabled")) return;
+      var group = row.closest("[data-optgroup]").dataset.optgroup;
+      if (row.tagName === "LABEL") e.preventDefault();
+      select(group, row.dataset.opt);
+      if (row.dataset.opens) { var k = row.dataset.opens; setTimeout(function () { openOverlay(k); }, 30); }
+    });
+    form.addEventListener("opt:change", function (e) {
+      var g = e.detail.group, k = e.detail.key;
+      if (g === "shiptype") {
+        $("[data-address-block]").hidden = k === "pickup";
+        $$("[data-address-block] [data-req]").forEach(function (i) { i.required = k !== "pickup"; });
+        syncSummary();
+      }
+      if (g === "payment") syncCta();
+      if (g === "shiptype" || g === "date") syncSummary();
+    });
+
+    // ---- Address mirror into "Deliver to my address" meta ----
+    var geo = bindGeo($("[data-address-block]"), mirrorAddress);
+    geo.set("Cairo", "New Cairo", "Fifth Settlement");
+    function mirrorAddress() { setMeta("deliver", $("[data-address-block] [data-geo-area]").value + ", " + $("[data-address-block] [data-geo-district]").value); }
+    mirrorAddress();
+    // Saved address chips
+    var chips = $("[data-saved-addresses]");
+    chips.innerHTML = Store.addresses().map(function (a, i) {
+      var line1 = [a.street, a.building && "Bldg " + a.building, a.floor && "Floor " + a.floor, a.apt && "Apt " + a.apt].filter(Boolean).join(", ");
+      return '<button type="button" class="addr-opt' + (a.def ? " is-active" : "") + '" data-addr="' + i + '"><span class="addr-opt__icon">' + icon(a.type === "office" || a.label === "Work" ? "briefcase" : "homeSolid", "i-18") + '</span>' +
+        '<span class="addr-opt__body"><span class="addr-opt__title">' + esc(a.label) + (a.def ? '<span class="addr-opt__def">Default</span>' : "") + '</span>' +
+        '<span class="addr-opt__line">' + esc(line1) + '</span><span class="addr-opt__line">' + esc([a.district, a.area, a.city].filter(Boolean).join(", ")) + '</span></span><span class="addr-opt__radio"></span></button>';
+    }).join("") + '<button type="button" class="addr-opt addr-opt--new" data-addr="new"><span class="addr-opt__icon">' + icon("plus", "i-18") + '</span><span class="addr-opt__body"><span class="addr-opt__title">Add new address</span></span></button>';
+    function fillAddress(a) {
+      var blk = $("[data-address-block]");
+      geo.set(a.city, a.area, a.district);
+      $('[name="street"]', blk).value = a.street || "";
+      $('[name="building"]', blk).value = a.building || "";
+      $('[name="floor"]', blk).value = a.floor || "";
+      $('[name="apt"]', blk).value = a.apt || "";
+      mirrorAddress();
+    }
+    chips.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-addr]");
+      if (!b) return;
+      $$("[data-addr]", chips).forEach(function (x) { x.classList.toggle("is-active", x === b); });
+      var isNew = b.dataset.addr === "new", lbl = $("[data-addr-label]");
+      $("[data-addr-form]").hidden = !isNew;
+      if (isNew) { $("input", lbl).value = ""; setTimeout(function () { $("input", lbl).focus({ preventScroll: true }); }, 60); }
+      if (b.dataset.addr === "new") fillAddress({ city: "Cairo", area: "New Cairo", district: "Fifth Settlement" });
+      else fillAddress(Store.addresses()[+b.dataset.addr]);
+    });
+    var def = Store.addresses().filter(function (a) { return a.def; })[0];
+    if (def) fillAddress(def);
+    else { $("[data-addr-form]").hidden = false; var nb = $('[data-addr="new"]', chips); if (nb) nb.classList.add("is-active"); }
+
+    // ---- Store picker ----
+    var sp = $('[data-modal="storepicker"]'), spCity = $("[data-sp-city]", sp), spArea = $("[data-sp-area]", sp), spList = $("[data-sp-list]", sp), spConfirm = $("[data-sp-confirm]", sp), pickedStore = null;
+    // Pickup is only possible at our own branches: retailers are left out of the picker
+    var PICK_TREE = {};
+    Object.keys(STORE_TREE).forEach(function (c) { Object.keys(STORE_TREE[c]).forEach(function (a) {
+      var own = STORE_TREE[c][a].filter(function (s) { return s.type !== "retailer"; });
+      if (own.length) { PICK_TREE[c] = PICK_TREE[c] || {}; PICK_TREE[c][a] = own; }
+    }); });
+    spCity.innerHTML = Object.keys(PICK_TREE).map(function (c) { return "<option>" + c + "</option>"; }).join("");
+    function spAreas() { spArea.innerHTML = Object.keys(PICK_TREE[spCity.value]).map(function (a) { return "<option>" + a + "</option>"; }).join(""); spStores(); }
+    function spStores() {
+      var list = PICK_TREE[spCity.value][spArea.value] || [];
+      pickedStore = null;
+      spConfirm.disabled = true;
+      spList.innerHTML = list.length ? list.map(function (s, i) {
+        return '<button type="button" class="store-item" data-sp-store="' + i + '"><span class="optrow__icon">' + icon("store") + "</span><span><b>" + esc(s.name) + "</b><small>" + esc(s.addr) + (s.hours ? "<br>" + esc(s.hours) : "") + '</small></span><span class="pill pill--success">Open</span></button>';
+      }).join("") : '<div class="empty" style="padding:28px"><p class="muted">No stores in this area yet.</p></div>';
+    }
+    spCity.addEventListener("change", spAreas);
+    spArea.addEventListener("change", spStores);
+    spList.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-sp-store]");
+      if (!b) return;
+      $$("[data-sp-store]", spList).forEach(function (x) { x.classList.toggle("is-selected", x === b); });
+      pickedStore = PICK_TREE[spCity.value][spArea.value][+b.dataset.spStore];
+      spConfirm.disabled = false;
+    });
+    spConfirm.addEventListener("click", function () { if (!pickedStore) return; setMeta("pickup", pickedStore.name.replace("Branch Name — ", "") + " branch"); state.storeName = pickedStore.name; closeOverlay(); });
+    spAreas();
+
+    // ---- Schedule picker ----
+    var sch = $('[data-modal="schedule"]'), strip = $("[data-days]", sch), slotsEl = $("[data-slots]", sch), schConfirm = $("[data-sch-confirm]", sch);
+    var days = [], pickDay = 0, pickSlot = null;
+    // once today's last slot has gone, the strip starts from tomorrow (no day full of crossed-out slots)
+    var start = (10 + (SLOTS.length - 1) * 2) <= new Date().getHours() + 1 ? 1 : 0;
+    for (var i = start; i < start + 7; i++) { var d = new Date(); d.setDate(d.getDate() + i); days.push({ off: i, label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-US", { weekday: "short" }), sub: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) }); }
+    strip.innerHTML = days.map(function (d, i) { return '<button type="button" class="day-chip' + (i ? "" : " is-selected") + '" data-day="' + i + '">' + d.label + "<small>" + d.sub + "</small></button>"; }).join("");
+    function renderSlots() {
+      pickSlot = null; schConfirm.disabled = true;
+      var hour = new Date().getHours();
+      slotsEl.innerHTML = SLOTS.map(function (s, i) {
+        var past = days[pickDay].off === 0 && (10 + i * 2) <= hour + 1; // demo availability rule
+        var full = days[pickDay].off === 2 && i === 2;
+        return '<button type="button" class="slot' + (past || full ? " is-full" : "") + '" data-slot="' + i + '">' + s + (full ? " · Full" : "") + "</button>";
+      }).join("");
+    }
+    strip.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-day]"); if (!b) return;
+      pickDay = +b.dataset.day;
+      $$("[data-day]", strip).forEach(function (x) { x.classList.toggle("is-selected", x === b); });
+      renderSlots();
+    });
+    slotsEl.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-slot]"); if (!b) return;
+      pickSlot = SLOTS[+b.dataset.slot];
+      $$("[data-slot]", slotsEl).forEach(function (x) { x.classList.toggle("is-selected", x === b); });
+      schConfirm.disabled = false;
+    });
+    schConfirm.addEventListener("click", function () { if (!pickSlot) return; setMeta("later", days[pickDay].label + (pickDay > 1 ? " " + days[pickDay].sub : "") + " | " + pickSlot); closeOverlay(); });
+    var prev = $("[data-days-prev]", sch), next = $("[data-days-next]", sch);
+    function arrows() { prev.disabled = strip.scrollLeft <= 2; next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2; }
+    prev.addEventListener("click", function () { strip.scrollBy({ left: -strip.clientWidth }); });
+    next.addEventListener("click", function () { strip.scrollBy({ left: strip.clientWidth }); });
+    strip.addEventListener("scroll", arrows);
+    sch.addEventListener("overlay:open", function () { setTimeout(arrows, 30); });
+    renderSlots();
+
+    // ---- Gift order rules ----
+    var savedPickupMeta = null, savedPickupPrompt = true;
+    $("[data-gift-toggle]").addEventListener("change", function (e) {
+      state.gift = e.target.checked;
+      var fields = $("[data-gift-fields]");
+      fields.hidden = !state.gift;
+      if (state.gift) fields.classList.add("reveal");
+      $$("[data-gift-fields] input").forEach(function (i) { i.required = state.gift; });
+      var pickup = $('[data-optgroup="shiptype"] [data-opt="pickup"]'), cod = $('[data-optgroup="payment"] [data-opt="cod"]');
+      var pm = $('[data-opt-meta="pickup"]');
+      if (state.gift) {
+        savedPickupMeta = pm.textContent; savedPickupPrompt = pm.classList.contains("optrow__meta--prompt");
+        pickup.classList.add("is-disabled"); setMeta("pickup", "Not available for gift orders", true);
+        cod.classList.add("is-disabled"); setMeta("cod", "Not available for gift orders", true);
+        if (selected("shiptype") === "pickup") select("shiptype", "deliver");
+        if (selected("payment") === "cod") { var alt = $('[data-optgroup="payment"] .optrow:not(.is-disabled)'); select("payment", alt ? alt.dataset.opt : null); }
+      } else {
+        if (on_("pickup")) { pickup.classList.remove("is-disabled"); setMeta("pickup", savedPickupMeta || "Choose store", savedPickupPrompt); }
+        if (on_("cod")) { cod.classList.remove("is-disabled"); setMeta("cod", "Pay when it arrives", false); if (!selected("payment")) select("payment", "cod"); }
+      }
+      syncSummary();
+    });
+
+    // ---- Promo ----
+    var promo = $("[data-promo]"), pInput = $("[data-promo-input]", promo), pMsg = $("[data-promo-msg]", promo), pBtn = $("[data-promo-apply]", promo);
+    function applyPromo() {
+      if (state.promo) { state.promo = null; promo.classList.remove("is-applied"); pInput.disabled = false; pInput.value = ""; pBtn.textContent = "Apply"; pMsg.hidden = true; syncSummary(); return; }
+      var code = pInput.value.trim().toUpperCase();
+      if (!PROMO_CODES[code]) {
+        promo.classList.remove("shake"); void promo.offsetWidth; promo.classList.add("shake");
+        pMsg.hidden = false; pMsg.className = "promo__msg text-error"; pMsg.innerHTML = code ? "“" + esc(code) + "” isn’t a valid code. Try <b>" + Object.keys(PROMO_CODES)[0] + "</b>." : "Enter a promo code first.";
+        return;
+      }
+      state.promo = code;
+      promo.classList.add("is-applied"); pInput.value = code; pInput.disabled = true; pBtn.textContent = "Remove";
+      syncSummary();
+      pMsg.hidden = false; pMsg.className = "promo__msg text-success"; pMsg.textContent = "Code applied — you save " + money(state.totals.discount) + ".";
+      var r = pBtn.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
+    }
+    // Phones: tapping the promo box opens a bottom sheet with the field, instead of typing inline in the summary
+    var promoDirect = false;
+    promo.addEventListener("click", function (e) {
+      if (promoDirect || !isPhone() || state.promo) return;
+      e.preventDefault(); e.stopImmediatePropagation(); pInput.blur();
+      openSheet("Promo code", '<p class="muted sheet-lead">Enter your code and we’ll take it off your total.</p>' +
+        '<div class="promo__box sheet-field">' + icon("tag", "i-20") + '<input class="input" placeholder="e.g. ' + Object.keys(PROMO_CODES)[0] + '" data-ps-input autocapitalize="characters" autocomplete="off" autocorrect="off" aria-label="Promo code"></div>' +
+        '<p class="promo__msg text-error" data-ps-msg hidden></p>' +
+        '<button type="button" class="btn btn--primary btn--lg btn--block" data-ps-apply>Apply code</button>', function (body) {
+        var inp = $("[data-ps-input]", body), msg = $("[data-ps-msg]", body);
+        var go = function () {
+          pInput.value = inp.value; promoDirect = true; pBtn.click(); promoDirect = false;
+          if (state.promo) { closeOverlay(); toast(pMsg.textContent); }
+          else { msg.hidden = false; msg.innerHTML = pMsg.innerHTML; var bx = $(".sheet-field", body); bx.classList.remove("shake"); void bx.offsetWidth; bx.classList.add("shake"); }
+        };
+        $("[data-ps-apply]", body).addEventListener("click", go);
+        inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
+        setTimeout(function () { inp.focus(); }, 260);
+      });
+    }, true);
+    pBtn.addEventListener("click", applyPromo);
+    pInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyPromo(); } });
+
+    // ---- Order note ----
+    var note = $("[data-order-note]"), noteText = "";
+    function paintNote() {
+      note.innerHTML = noteText ? '<div class="note-card">' + icon("note", "i-18") + "<p>" + esc(noteText) + '</p><button type="button" class="link" style="font-size:13px" data-note-edit>Edit</button><button type="button" class="icon-btn" style="width:28px;height:28px" data-note-remove aria-label="Remove note">' + icon("close", "i-16") + "</button></div>"
+        : '<button type="button" class="link row" style="gap:6px;font-size:14px" data-note-add>' + icon("plus", "i-16") + "Add an order note</button>";
+    }
+    // Phones: the note is written in a bottom sheet
+    note.addEventListener("click", function (e) {
+      if (!isPhone() || !(e.target.closest("[data-note-add]") || e.target.closest("[data-note-edit]"))) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      openSheet("Order note", '<p class="muted sheet-lead">Anything we should know about this order?</p>' +
+        '<textarea class="textarea sheet-textarea" rows="4" maxlength="250" placeholder="e.g. Ring the bell twice." data-ns-input>' + esc(noteText) + "</textarea>" +
+        '<button type="button" class="btn btn--primary btn--lg btn--block" data-ns-save>Save note</button>', function (body) {
+        var ta = $("[data-ns-input]", body);
+        $("[data-ns-save]", body).addEventListener("click", function () { noteText = ta.value.trim(); paintNote(); closeOverlay(); });
+        setTimeout(function () { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 260);
+      });
+    }, true);
+    note.addEventListener("click", function (e) {
+      if (e.target.closest("[data-note-add]") || e.target.closest("[data-note-edit]")) {
+        note.innerHTML = '<textarea class="textarea" maxlength="250" placeholder="Anything we should know? e.g. Ring the bell twice." data-note-input>' + esc(noteText) + '</textarea><div class="row" style="margin-top:8px;justify-content:flex-end"><button type="button" class="btn btn--secondary btn--sm" data-note-cancel>Cancel</button><button type="button" class="btn btn--ink btn--sm" data-note-save>Save note</button></div>';
+        $("[data-note-input]", note).focus();
+      } else if (e.target.closest("[data-note-save]")) { noteText = $("[data-note-input]", note).value.trim(); paintNote(); }
+      else if (e.target.closest("[data-note-cancel]")) paintNote();
+      else if (e.target.closest("[data-note-remove]")) { noteText = ""; paintNote(); }
+    });
+    paintNote();
+
+    // ---- Wallet ----
+    $("[data-wallet-toggle]").addEventListener("change", function (e) {
+      if (e.target.checked && Store.wallet() <= 0) { e.target.checked = false; toast("Your wallet is empty — top it up with a voucher", "error"); return; }
+      state.walletApplied = e.target.checked; syncSummary();
+    });
+
+    // ---- One page: the CTA depends on the payment method ----
+    // Card (with something left to pay) → "Continue to payment" → payment.html
+    // Cash on delivery / bank transfer / fully paid by wallet → "Place order" right here
+    function needsCardPage() { return selected("payment") === "card" && (!state.totals || state.totals.total > 0); }
+    // Nothing left to pay with: no payment method switched on (or COD off for a gift) and the wallet doesn't cover it
+    function noWayToPay() { return !selected("payment") && (!state.totals || state.totals.total > 0); }
+    function syncCta() {
+      var card = needsCardPage(), stuck = noWayToPay();
+      $("[data-cta-label]").textContent = card ? "Continue to payment" : stuck ? "No payment method available" : "Place order";
+      $("[data-pay-hint]").hidden = !card;
+      $("[data-checkout-submit]").disabled = stuck;
+      var none = $("[data-pay-none]");
+      if (none) {
+        none.hidden = selected("payment") !== null;
+        none.innerHTML = icon("alert", "i-18") + "<span>" + (stuck
+          ? (state.gift && on_("cod") ? "Gift orders must be prepaid, and card payments are switched off for this store. " : "No payment method is switched on for this store. ") + (on_("wallet") ? "Use your wallet balance to pay, or turn on cash on delivery or card in the dashboard." : "Turn on cash on delivery or card in the dashboard.")
+          : "Your wallet covers the whole order.") + "</span>";
+      }
+    }
+    function validate() {
+      var fields = $$("input, select, textarea", form);
+      for (var i = 0; i < fields.length; i++) {
+        if (fields[i].closest("[hidden]") || fields[i].closest("[data-promo]")) continue;
+        if (!fields[i].checkValidity()) { fields[i].scrollIntoView({ block: "center", behavior: "smooth" }); fields[i].reportValidity(); fields[i].focus({ preventScroll: true }); return false; }
+      }
+      if (selected("shiptype") === "pickup" && !state.storeName) { toast("Choose a store for pickup", "error"); openOverlay("storepicker"); return false; }
+      if (selected("date") === "later" && $('[data-opt-meta="later"]').classList.contains("optrow__meta--prompt")) { toast("Pick a delivery date & time", "error"); openOverlay("schedule"); return false; }
+      if (cartLines().some(function (l) { return l.p.soldOut; })) { toast("Something in your cart just sold out — remove it to continue", "error"); return false; }
+      if (noWayToPay()) { toast("Choose a way to pay", "error"); return false; }
+      return true;
+    }
+
+    // ---- Submit ----
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!validate()) return;
+      syncSummary();
+      var t = state.totals, ship = selected("shiptype"), pay = selected("payment");
+      var order = {
+        id: String(100246 + Math.floor(Math.random() * 800)), totals: t, method: pay, gift: state.gift, promo: state.promo,
+        ship: ship === "pickup" ? "Pickup — " + $('[data-opt-meta="pickup"]').textContent : "Delivery — " + $('[data-opt-meta="deliver"]').textContent,
+        when: selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
+        lines: Store.cart(), email: $('[name="email"]').value
+      };
+      var btn = $("[data-checkout-submit]");
+      btn.disabled = true;
+      if (needsCardPage()) {
+        Store.setPendingOrder(order);
+        $("[data-cta-label]").textContent = "Opening secure payment…";
+        setTimeout(function () { location.href = "payment.html"; }, 350);
+        return;
+      }
+      $("[data-cta-label]").textContent = "Placing order…";
+      setTimeout(function () { completeOrder(order); }, 650);
+    });
+
+    renderLines();
+    on("cart", function () { renderLines(); syncSummary(); });
+    // Dashboard: options that are switched off can't be chosen (they're hidden by data-feat and marked
+    // disabled here so no fallback ever lands on them); the page reloads when one of them changes.
+    $$('[data-optgroup] .optrow[data-feat]').forEach(function (r) { if (!on_(r.dataset.feat)) r.classList.add("is-disabled"); });
+    if (!on_("giftOrder")) { state.gift = false; }
+    if (!on_("wallet")) { state.walletApplied = false; }
+    select("shiptype", "deliver"); select("date", "asap");
+    var firstPay = $('[data-optgroup="payment"] .optrow:not(.is-disabled)');
+    select("payment", firstPay ? firstPay.dataset.opt : null);
+    // Neither cash nor card: the wallet is the only way left, so it's switched on for the shopper
+    if (!firstPay && on_("wallet") && Store.wallet() > 0) { state.walletApplied = true; $("[data-wallet-toggle]").checked = true; }
+    syncSummary();
+    syncCta();
+  };
+
+  // Finalises an order (used by checkout for COD/transfer and by the card page after paying):
+  // deducts wallet, awards points, stores it for the thank-you page and empties the cart.
+  var PAY_LABELS = { cod: "Cash on delivery", card: "Credit / debit card", instapay: "Mobile wallet" };
+  function completeOrder(o) {
+    var t = o.totals, label = PAY_LABELS[o.method] || "Card";
+    if (o.method === "card" && o.cardLast4) label = "Card •••• " + o.cardLast4;
+    if (t.walletUsed) {
+      Store.setWallet(Store.wallet() - t.walletUsed);
+      Store.addTx("Paid — Order #" + o.id, -t.walletUsed);
+      label = t.total ? label + " + wallet" : "Wallet";
+    }
+    o.payment = label;
+    Store.setPoints(Store.points() + Math.floor(t.total));
+    o.placedAt = Date.now();
+    Store.setLastOrder(o);
+    Store.setPendingOrder(null);
+    Store.setCart([]);
+    location.href = "thank-you.html";
+  }
+
+  Pages.payment = function () {
+    var o = Store.pendingOrder();
+    if (!o || !o.lines || !o.lines.length) { location.replace("checkout.html"); return; }
+    var t = o.totals;
+    // Dummy hosted payment page (MPGS-style): merchant, amount and order reference only
+    $("[data-pay-label]").textContent = "Pay " + money(t.total);
+    $("[data-gw-amount]").textContent = money(t.total);
+    $("[data-gw-order]").textContent = "#" + o.id;
+    $("[data-gw-merchant]").textContent = CONFIG.brand;
+    $("[data-gw-logo]").innerHTML = CONFIG.logo ? '<img src="' + CONFIG.logo + '" alt="">' : esc(CONFIG.brand[0]);
+    document.title = "Secure payment — " + CONFIG.brand;
+
+    var num = $("[data-cc-number]"), name = $("[data-cc-name]"), exp = $("[data-cc-exp]"), cvc = $("[data-cc-cvc]");
+    function brandOf(d) { return /^4/.test(d) ? "VISA" : /^(5[1-5]|2[2-7])/.test(d) ? "MASTERCARD" : /^3[47]/.test(d) ? "AMEX" : "CARD"; }
+    num.addEventListener("input", function () {
+      var d = num.value.replace(/\D/g, "").slice(0, 16);
+      num.value = d.replace(/(.{4})/g, "$1 ").trim();
+            $("[data-pc-brand]").textContent = brandOf(d);
+      num.setCustomValidity(d.length === 16 ? "" : "Enter the 16-digit card number");
+    });
+        exp.addEventListener("input", function (e) {
+      var d = exp.value.replace(/\D/g, "").slice(0, 4);
+      if (d.length === 1 && +d > 1) d = "0" + d;
+      exp.value = d.length > 2 || (d.length === 2 && e.inputType !== "deleteContentBackward") ? d.slice(0, 2) + "/" + d.slice(2) : d;
+      var m = +d.slice(0, 2), y = 2000 + +d.slice(2), now = new Date();
+      var ok = d.length === 4 && m >= 1 && m <= 12 && (y > now.getFullYear() || (y === now.getFullYear() && m >= now.getMonth() + 1));
+      exp.setCustomValidity(ok ? "" : "Enter a valid future date (MM/YY)");
+    });
+    cvc.addEventListener("input", function () { cvc.value = cvc.value.replace(/\D/g, "").slice(0, 4); cvc.setCustomValidity(cvc.value.length >= 3 ? "" : "Enter the 3 or 4 digits on the back"); });
+    [num, exp, cvc].forEach(function (i) { i.dispatchEvent(new Event("input")); });
+
+    $("[data-gw-fill]").addEventListener("click", function () {
+      num.value = "5123450000000008"; name.value = "Test Card"; exp.value = "1239"; cvc.value = "100";
+      [num, name, exp, cvc].forEach(function (i) { i.dispatchEvent(new Event("input")); });
+    });
+    var payForm = $("[data-pay-form]");
+    payForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      // Dummy gateway: any input (or none) goes through
+      var btn = $("[data-pay-submit]");
+      btn.disabled = true; $("[data-pay-label]").textContent = "Processing payment…";
+      o.cardLast4 = (num.value.replace(/\D/g, "") || "0008").slice(-4).padStart(4, "0");
+      // fake 3-D Secure round trip, then back to the store's success page
+      var veil = $("[data-gw-3ds]"), step = $("[data-gw-step]");
+      veil.hidden = false;
+      setTimeout(function () { step.textContent = "Verifying with 3-D Secure…"; }, 900);
+      setTimeout(function () { step.textContent = "Payment approved · returning to " + CONFIG.brand + "…"; veil.classList.add("is-ok"); }, 1900);
+      setTimeout(function () { completeOrder(o); }, 2700);
+    });
+  };
+
+  // Thank-you receipt: the order summary feeds out of a printer slot in steps, lines inking in as they pass
+  function printReceipt(o) {
+    var feed = $("[data-receipt]");
+    if (!feed) return;
+    var d = o && o.placedAt ? new Date(o.placedAt) : new Date();
+    $$("[data-receipt-brand]").forEach(function (el) { el.textContent = CONFIG.brand; });
+    $("[data-receipt-time]").textContent = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) + " · " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { feed.classList.add("is-printed"); return; }
+    $$(".receipt > *", feed).forEach(function (k, i) { k.style.setProperty("--ri", i); });
+    var paper = $(".receipt", feed);
+    paper.addEventListener("animationend", function (e) {
+      if (e.target !== paper || e.animationName !== "receiptPrint") return;
+      feed.classList.toggle("is-printing", false); feed.classList.add("is-printed");
+    });
+    feed.classList.add("is-printing");
+  }
+
+  Pages.thankyou = function () {
+    var o = Store.lastOrder();
+    if (!o) {
+      o = { id: "100245", totals: { sub: 1250, delivery: 0, discount: 125, walletUsed: 0, total: 1125 }, payment: "Cash on delivery", ship: "Delivery — New Cairo, Fifth Settlement", when: "Instant delivery", lines: [{ id: (SHOWCASE[0] || PRODUCTS[0]).id, qty: 1, v: "" }], email: USER.email };
+    }
+    if (o.when === "As soon" + " as possible") o.when = "Instant delivery"; // orders saved before the rename
+    $$("[data-ty-id]").forEach(function (el) { el.textContent = "#" + o.id; });
+    $("[data-ty-email]").textContent = o.email || USER.email;
+    $("[data-ty-grid]").innerHTML = "<div><small>Shipping</small><b>" + esc(o.ship) + "</b></div><div><small>When</small><b>" + esc(o.when) + "</b></div><div><small>Payment</small><b>" + esc(o.payment) + "</b></div>";
+    var lines = o.lines.map(function (l) { var p = byId(l.id); return p ? { p: p, qty: l.qty, v: l.v, price: unitPrice(p, l.v) } : null; }).filter(Boolean);
+    $("[data-ty-lines]").innerHTML = lines.map(function (l) {
+      return '<div class="line" data-line-id="' + l.p.id + '" style="grid-template-columns:56px 1fr auto">' + ph(false, { ar: "1 / 1" }) + '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + vTagsHTML(l.p, l.v) + '<span class="vtag">x' + l.qty + '</span><span class="vtag vtag--each">' + money(l.price) + ' each</span></div></div><span class="price">' + money(l.price * l.qty) + "</span></div>";
+    }).join("");
+    var t = o.totals;
+    $("[data-ty-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(t.sub) + "</span></div><div><span>Delivery</span><span>" + (t.delivery ? money(t.delivery) : "Free") + "</span></div>" +
+      (t.discount ? '<div><span>Discount</span><span class="neg">− ' + money(t.discount) + "</span></div>" : "") +
+      (t.walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(t.walletUsed) + "</span></div>" : "") +
+      '<div class="grand"><span>Total paid</span><span>' + money(t.total) + "</span></div>";
+    $("[data-ty-points]").textContent = Math.floor(t.total);
+    printReceipt(o);
+    fillShelves();
+  };
+
+  /* ---------- AUTH ---------- */
+  Pages.auth = function () {
+    // Passwordless (OrderBase): number → 6-digit code → account. Any 6 digits verify in this demo.
+    $$("[data-otp-flow]").forEach(function (flow) {
+      var stepPhone = $('[data-otp-step="phone"]', flow), stepCode = $('[data-otp-step="code"]', flow);
+      var phone = $("[data-otp-phone]", flow), cc = $("[data-otp-cc]", flow), boxes = $$("[data-otp-box]", flow), wrap = $("[data-otp-boxes]", flow);
+      var verify = $("[data-otp-verify]", flow), resend = $("[data-otp-resend]", flow), err = $("[data-otp-error]", flow), ticker = null;
+      var digits = function (v) { return String(v || "").replace(/\D/g, ""); };
+      var code = function () { return boxes.map(function (b) { return b.value; }).join(""); };
+      var show = function (step) { stepPhone.hidden = step !== "phone"; stepCode.hidden = step !== "code"; (step === "code" ? stepCode : stepPhone).classList.add("is-in"); };
+      var sync = function () { verify.disabled = code().length !== boxes.length; };
+      var countdown = function () {
+        var left = 30; clearInterval(ticker);
+        var tick = function () { resend.disabled = left > 0; resend.textContent = left > 0 ? "Resend code in 0:" + String(left).padStart(2, "0") : "Resend code"; if (left-- <= 0) clearInterval(ticker); };
+        tick(); ticker = setInterval(tick, 1000);
+      };
+      var fail = function (msg, el) { err.textContent = msg; err.hidden = false; if (el) el.focus(); };
+      phone.addEventListener("input", function () { phone.value = phone.value.replace(/[^\d ]/g, ""); err.hidden = true; });
+      $("[data-otp-send]", flow).addEventListener("click", function () {
+        var bad = $$("input[required], select[required]", stepPhone).filter(function (x) { return x !== phone && !x.checkValidity(); })[0];
+        if (bad) { bad.reportValidity(); return; }
+        if (digits(phone.value).length < 9) return fail("Enter a valid mobile number.", phone);
+        err.hidden = true;
+        $("[data-otp-target]", flow).textContent = (cc ? cc.value : "+20") + " " + phone.value.trim();
+        boxes.forEach(function (b) { b.value = ""; b.classList.remove("is-filled"); });
+        show("code"); countdown(); sync();
+        toast("We sent a 6-digit code to your phone");
+        setTimeout(function () { boxes[0].focus(); }, 60);
+      });
+      boxes.forEach(function (box, i) {
+        box.addEventListener("input", function () {
+          box.value = digits(box.value).slice(-1);
+          box.classList.toggle("is-filled", !!box.value);
+          wrap.classList.remove("is-error");
+          if (box.value && boxes[i + 1]) boxes[i + 1].focus();
+          sync();
+          if (code().length === boxes.length) verify.click();
+        });
+        box.addEventListener("keydown", function (e) {
+          if (e.key === "Backspace" && !box.value && boxes[i - 1]) { boxes[i - 1].value = ""; boxes[i - 1].classList.remove("is-filled"); boxes[i - 1].focus(); sync(); e.preventDefault(); }
+          if (e.key === "ArrowLeft" && boxes[i - 1]) boxes[i - 1].focus();
+          if (e.key === "ArrowRight" && boxes[i + 1]) boxes[i + 1].focus();
+        });
+        box.addEventListener("paste", function (e) {
+          var t = digits((e.clipboardData || window.clipboardData).getData("text")).slice(0, boxes.length);
+          if (!t) return; e.preventDefault();
+          boxes.forEach(function (b, k) { b.value = t[k] || ""; b.classList.toggle("is-filled", !!b.value); });
+          (boxes[Math.min(t.length, boxes.length - 1)]).focus(); sync();
+          if (code().length === boxes.length) verify.click();
+        });
+      });
+      resend.addEventListener("click", function () { if (!resend.disabled) { countdown(); toast("A new code is on its way"); } });
+      $("[data-otp-back]", flow).addEventListener("click", function () { clearInterval(ticker); show("phone"); phone.focus(); });
+      verify.addEventListener("click", function () {
+        if (code().length !== boxes.length || verify.classList.contains("is-done")) return;
+        clearInterval(ticker);
+        verify.classList.add("is-done"); verify.textContent = "Verified ✓";
+        wrap.classList.add("is-ok");
+        setTimeout(function () { location.href = flow.dataset.otpRedirect || "my-account.html"; }, 700);
+      });
+      show("phone"); sync();
+    });
+    // Register extras: birthday selects, gender chips
+    var dd = $("[data-dob-day]"), dy = $("[data-dob-year]");
+    if (dd) { for (var di = 1; di <= 31; di++) dd.insertAdjacentHTML("beforeend", "<option>" + di + "</option>"); }
+    if (dy) { var yy = new Date().getFullYear(); for (var yi = yy - 13; yi >= yy - 90; yi--) dy.insertAdjacentHTML("beforeend", "<option>" + yi + "</option>"); }
+    $$("[data-gender-chips]").forEach(function (g) { g.addEventListener("change", function () { $$(".chip", g).forEach(function (c) { c.classList.toggle("is-active", c.querySelector("input").checked); }); }); });
+    $$("[data-demo-toast]").forEach(function (b) { b.addEventListener("click", function () { toast(b.dataset.demoToast); }); });
+    var promoImg = $("[data-otp-promo-img]");
+    if (promoImg) { var OSx = window.OB_STORE || {}; var pi = (OSx.pageImages && (OSx.pageImages.aboutProduct2 || OSx.pageImages.aboutProduct)) || ""; if (pi) promoImg.src = pi; else promoImg.remove(); }
+    // OTP inputs auto-advance
+    $$(".otp").forEach(function (wrap) {
+      var ins = $$("input", wrap);
+      ins.forEach(function (inp, i) {
+        inp.addEventListener("input", function () { inp.value = inp.value.replace(/\D/g, "").slice(-1); if (inp.value && ins[i + 1]) ins[i + 1].focus(); });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Backspace" && !inp.value && ins[i - 1]) ins[i - 1].focus(); });
+        inp.addEventListener("paste", function (e) { var t = (e.clipboardData.getData("text") || "").replace(/\D/g, ""); if (t.length > 1) { e.preventDefault(); ins.forEach(function (x, j) { x.value = t[j] || ""; }); ins[Math.min(t.length, ins.length) - 1].focus(); } });
+      });
+    });
+    // Multi-step forms: [data-flow] with [data-flow-step]
+    $$("[data-flow]").forEach(function (flow) {
+      var steps = $$("[data-flow-step]", flow);
+      function show(n) { steps.forEach(function (s, i) { s.hidden = i !== n; }); }
+      flow.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var cur = steps.filter(function (s) { return !s.hidden; })[0], i = steps.indexOf(cur);
+        var bad = $$("input", cur).filter(function (x) { return !x.checkValidity(); })[0];
+        if (bad) { bad.reportValidity(); return; }
+        if (i < steps.length - 1) { show(i + 1); var f = $("input", steps[i + 1]); if (f) f.focus(); toast(cur.dataset.flowToast || "Done"); }
+        else { toast(cur.dataset.flowToast || "Done"); setTimeout(function () { location.href = flow.dataset.flow; }, 600); }
+      });
+      $$("[data-flow-back]", flow).forEach(function (b) { b.addEventListener("click", function () { show(0); }); });
+      show(0);
+    });
+    // Password strength
+    $$("[data-strength-for]").forEach(function (bar) {
+      var inp = $(bar.dataset.strengthFor), spans = $$("span", bar);
+      inp.addEventListener("input", function () {
+        var v = inp.value, s = 0;
+        if (v.length >= 8) s++; if (/[A-Z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
+        var col = ["var(--error)", "var(--accent)", "var(--accent)", "var(--success)"][s - 1];
+        spans.forEach(function (sp, i) { sp.style.background = i < s ? col : ""; });
+      });
+    });
+    // Resend countdown
+    $$("[data-resend]").forEach(function (b) {
+      var t = 30, iv;
+      function tick() { b.disabled = t > 0; b.textContent = t > 0 ? "Resend code in " + t + "s" : "Resend code"; if (t-- <= 0) clearInterval(iv); }
+      b.addEventListener("click", function () { toast("A new code is on its way"); t = 30; iv = setInterval(tick, 1000); tick(); });
+      iv = setInterval(tick, 1000); tick();
+    });
+  };
+
+  /* ---------- ACCOUNT ---------- */
+  var ACCT_NAV = [
+    ["dashboard", "my-account.html", "Dashboard", "grid"],
+    ["orders", "my-account-orders.html", "My orders", "box"],
+    ["addresses", "my-account-addresses.html", "Addresses", "pin"],
+    ["favorites", "my-account-favorites.html", "Favourites", "fav", "wishlist"],
+    ["wallet", "my-account-wallet.html", "Wallet", "wallet", "wallet"],
+    ["points", "my-account-points.html", "Loyalty points", "coins", "points"],
+    ["vouchers", "my-account-vouchers.html", "Vouchers", "ticket", "vouchers"],
+    ["profile", "my-account-profile.html", "Profile & security", "profile"]
+  ];
+  function orderTotal(o) { return o.items.reduce(function (s, it) { var p = byId(it[0]); return s + (p ? unitPrice(p, it[2]) * it[1] : 0); }, 0); }
+  function statusPill(s) { var c = s === "Delivered" ? "pill--success" : s === "Cancelled" ? "pill--error" : "pill--brand"; return '<span class="pill ' + c + '">' + s + "</span>"; }
+  function orderRowHTML(o) {
+    var count = o.items.reduce(function (s, it) { return s + it[1]; }, 0);
+    return '<div class="order-row"><div><b>Order #' + o.id + "</b><small>" + o.date + '</small></div><div class="order-thumbs hide-sm">' + o.items.slice(0, 3).map(function (it) { var p = byId(it[0]); return p && p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" }); }).join("") +
+      '</div><div class="hide-sm"><b>' + money(orderTotal(o) + (orderTotal(o) >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee)) + "</b><small>" + count + " item" + (count > 1 ? "s" : "") + "</small></div>" + statusPill(o.status) + '<a class="btn btn--secondary btn--sm" href="my-account-order.html?id=' + o.id + '">Details</a></div>';
+  }
+  function renderAccountShell() {
+    var sec = document.body.dataset.account;
+    var main = $("[data-account-main]");
+    if (!main) return;
+    var nav = ACCT_NAV.map(function (n) {
+      var extra = navExtra(n[0]);
+      return '<a href="' + n[1] + '" data-nav="' + n[0] + '"' + feat(n[4]) + (n[0] === sec ? ' class="is-active" aria-current="page"' : "") + ">" + icon(n[3], "i-18") + n[2] + extra + "</a>";
+    }).join("");
+    var wrap = document.createElement("div");
+    wrap.className = "container acct";
+    var tr = tierOf();
+    wrap.innerHTML = '<aside class="acct__side"><div class="acct__user"><span class="avatar">' + initials() + "</span><div><b>" + USER.first + " " + USER.last + "</b><small>" + USER.email + '</small><span data-feat="points">' + tierBadge(tr.cur) + '</span></div></div>' +
+      '<a class="acct__club" href="my-account-points.html" data-feat="points"><span class="mcard__bar"><span data-tier-bar style="width:' + tr.pct + '%"></span></span><small data-tier-next-short>' + tierNextShort(tr) + '</small></a>' +
+      '<nav class="acct__nav">' + nav + '<hr><a href="login.html" class="acct__logout">' + icon("logout", "i-18") + "Log out</a></nav></aside>";
+    var tabs = '<nav class="acct-tabs" aria-label="Account sections">' + ACCT_NAV.map(function (n) { return '<a class="chip' + (n[0] === sec ? " is-active" : "") + '" href="' + n[1] + '" data-nav="' + n[0] + '"' + feat(n[4]) + ">" + icon(n[3], "i-16") + n[2] + navExtra(n[0]) + "</a>"; }).join("") + "</nav>";
+    main.parentNode.insertBefore(wrap, main);
+    main.insertAdjacentHTML("afterbegin", tabs);
+    wrap.appendChild(main);
+    main.classList.add("acct__main");
+    // Every page title gets the same handwritten eyebrow + display headline pair as the rest of the site
+    var h1 = $(".acct__title h1", main), eb = ACCT_EYEBROW[document.body.dataset.section || sec];
+    if (h1 && eb && !h1.previousElementSibling) { var head = document.createElement("div"); head.className = "acct__head"; h1.parentNode.insertBefore(head, h1); head.innerHTML = '<span class="eyebrow">' + eb + "</span>"; head.appendChild(h1); }
+    on("points", paintTier);
+
+  }
+  var ACCT_EYEBROW = { dashboard: "Welcome back", orders: "Your treats", order: "Order details", addresses: "Deliver to", favorites: "Saved for later", wallet: "Your balance", points: "Torta Club", vouchers: "Save more", profile: "Your details" };
+  // Tiers follow the points a shopper has earned, so redeeming never drops them a tier
+  function lifetimePts() { return Math.max(Store.points(), load("points-life", CONFIG.pointsStart)); }
+  function tierOf(pts) {
+    if (pts === undefined) pts = lifetimePts();
+    var cur = TIERS[0], nxt = null;
+    TIERS.forEach(function (t, i) { if (pts >= t.from) { cur = t; nxt = TIERS[i + 1] || null; } });
+    return { cur: cur, nxt: nxt, pts: pts, pct: nxt ? Math.max(4, ((pts - cur.from) / (nxt.from - cur.from)) * 100) : 100 };
+  }
+  function tierBadge(t, suffix) { return '<span class="tier-badge tier-badge--' + t.name.toLowerCase() + '">' + icon("star", "i-16") + t.name + (suffix === false ? "" : " member") + "</span>"; }
+  function tierNextShort(tr) { return tr.nxt ? "<b>" + (tr.nxt.from - tr.pts).toLocaleString() + "</b> points to " + tr.nxt.name : "Top tier reached"; }
+  function paintTier() {
+    var tr = tierOf();
+    $$("[data-tier-badge]").forEach(function (el) { el.innerHTML = tierBadge(tr.cur); });
+    $$("[data-tier-next-badge]").forEach(function (el) { el.innerHTML = tr.nxt ? tierBadge(tr.nxt, false) : ""; });
+    $$("[data-tier-bar]").forEach(function (el) { el.style.width = tr.pct + "%"; });
+    $$("[data-tier-next]").forEach(function (el) { el.innerHTML = tr.nxt ? "<b>" + (tr.nxt.from - tr.pts).toLocaleString() + " points</b> to reach " + tr.nxt.name + " · " + tr.nxt.perk : "You’re in the top tier. Enjoy every perk."; });
+    $$("[data-tier-next-short]").forEach(function (el) { el.innerHTML = tierNextShort(tr); });
+    $$("[data-points-life]").forEach(function (el) { el.textContent = lifetimePts().toLocaleString(); });
+  }
+  // Wallet credit: every balance on the page counts up, glows, and a +amount floats out of it (Exception pattern)
+  function creditWallet(from, to) {
+    var spot = $(".spotlight"), els = $$("[data-wallet-amt], [data-side-wallet]").filter(function (el) { return el.offsetParent !== null && (!spot || spot.contains(el) || !el.closest("[data-nav]")); });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || to === from) { $$("[data-wallet-amt], [data-side-wallet]").forEach(function (el) { el.textContent = money(to); }); return; }
+    els.forEach(function (el) {
+      var r = el.getBoundingClientRect(), pill = document.createElement("span");
+      pill.className = "credit-delta";
+      pill.textContent = (to > from ? "+ " : "− ") + money(Math.abs(to - from));
+      pill.style.left = r.left + r.width / 2 + "px";
+      pill.style.top = r.top - 8 + "px";
+      document.body.appendChild(pill);
+      setTimeout(function () { pill.remove(); }, 1700);
+      el.classList.remove("is-credit"); void el.offsetWidth; el.classList.add("is-credit");
+    });
+    var t0 = null, dur = 1100;
+    function step(ts) {
+      if (t0 === null) t0 = ts;
+      var k = Math.min(1, (ts - t0) / dur), v = from + (to - from) * (1 - Math.pow(1 - k, 3));
+      $$("[data-wallet-amt], [data-side-wallet]").forEach(function (el) { el.textContent = money(k < 1 ? Math.round(v) : to); });
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  // Spotlight: dim the page, lift the Wallet menu item and explain where the credit went (Exception pattern)
+  function spotlightWallet(title, text, onDone) {
+    var target = $$('[data-nav="wallet"]').filter(function (el) { return el.offsetParent !== null; })[0];
+    if (!target) { if (onDone) onDone(); return; }
+    target.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+    var wrap = document.createElement("div");
+    wrap.className = "spotlight";
+    wrap.innerHTML = '<div class="spotlight__veil"></div><div class="spotlight__tip" role="dialog" aria-live="polite"><span class="spotlight__icon">' + icon("wallet", "i-24") + "</span><b>" + title + "</b><p>" + text + '</p><div class="row"><button type="button" class="btn btn--primary btn--sm" data-spot-ok>Got it</button><a class="btn btn--ghost btn--sm" href="my-account-wallet.html">Open wallet</a></div></div>';
+    document.body.appendChild(wrap);
+    var clone = target.cloneNode(true);
+    clone.className += " is-spotlit"; clone.removeAttribute("href"); clone.setAttribute("aria-hidden", "true");
+    wrap.appendChild(clone);
+    var tip = $(".spotlight__tip", wrap);
+    function place() {
+      var t = target.getBoundingClientRect();
+      clone.style.cssText = "top:" + t.top + "px;left:" + t.left + "px;width:" + t.width + "px;height:" + t.height + "px";
+      var side = t.right + 16 + tip.offsetWidth < innerWidth;
+      tip.style.top = Math.max(12, Math.min(side ? t.top - 10 : t.bottom + 12, innerHeight - tip.offsetHeight - 12)) + "px";
+      tip.style.left = (side ? t.right + 16 : Math.max(12, Math.min(t.left, innerWidth - tip.offsetWidth - 12))) + "px";
+      tip.classList.toggle("is-side", side);
+    }
+    place();
+    var raf; function onMove() { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); }
+    addEventListener("scroll", onMove, true); addEventListener("resize", onMove);
+    requestAnimationFrame(function () { wrap.classList.add("is-in"); });
+    setTimeout(function () { if (onDone) onDone(); }, 380);
+    function close() { removeEventListener("scroll", onMove, true); removeEventListener("resize", onMove); wrap.classList.remove("is-in"); setTimeout(function () { wrap.remove(); }, 250); document.removeEventListener("keydown", esc2); }
+    function esc2(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", esc2);
+    $(".spotlight__veil", wrap).addEventListener("click", close);
+    $("[data-spot-ok]", wrap).addEventListener("click", close);
+    setTimeout(function () { $("[data-spot-ok]", wrap).focus({ preventScroll: true }); }, 60);
+  }
+  // "Apply voucher" works from the dashboard and the wallet page
+  function bindWalletVoucher(after) {
+    $$('[data-open-voucher="wallet"]').forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        voucherModal("wallet", function (code) {
+          var used = load("used-vouchers", []);
+          if (!WALLET_VOUCHERS[code]) return "Invalid voucher. Try GIFT100";
+          if (used.indexOf(code) > -1) return "This voucher was already redeemed";
+          used.push(code); persist("used-vouchers", used);
+          var from = Store.wallet(), to = from + WALLET_VOUCHERS[code];
+          Store.setWallet(to);
+          Store.addTx("Voucher " + code + " redeemed", WALLET_VOUCHERS[code]);
+          if (after) after();
+          // wait for the popup to leave so the balance is on screen when it counts
+          setTimeout(function () {
+            creditWallet(from, to);
+            var hero = $(".wallet-hero, .wcard"); if (hero) { var r = hero.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 40); }
+            toast(money(WALLET_VOUCHERS[code]) + " added to your wallet");
+          }, 280);
+        });
+      });
+    });
+  }
+  function navExtra(key) {
+    if (key === "wallet") return '<span class="pill" data-side-wallet>' + money(Store.wallet()) + "</span>";
+    if (key === "points") return '<span class="pill" data-side-points>' + Store.points().toLocaleString() + "</span>";
+    if (key === "vouchers") return '<span class="pill pill--brand" data-side-vouchers>' + activeVouchers() + "</span>";
+    return "";
+  }
+  // Count a number up/down inside every matching element (used after redeeming)
+  function countTo(sel, from, to, fmt) {
+    var els = $$(sel), t0 = null, dur = 900;
+    if (!els.length) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { els.forEach(function (el) { el.textContent = fmt(to); }); return; }
+    function step(ts) {
+      if (t0 === null) t0 = ts;
+      var k = Math.min(1, (ts - t0) / dur), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e;
+      els.forEach(function (el) { el.textContent = fmt(k < 1 ? Math.round(v) : to); });
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  function flashNav(key) {
+    $$('[data-nav="' + key + '"]').forEach(function (el) { el.classList.remove("is-flash"); void el.offsetWidth; el.classList.add("is-flash"); });
+  }
+
+  Pages.account = function () {
+    renderAccountShell();
+    var sec = document.body.dataset.account;
+    $$("[data-user-first]").forEach(function (el) { el.textContent = USER.first; });
+    $$("[data-wallet-amt]").forEach(function (el) { el.textContent = money(Store.wallet()); });
+    $$("[data-points-amt]").forEach(function (el) { el.textContent = Store.points().toLocaleString(); });
+    $$("[data-orders-count]").forEach(function (el) { el.textContent = ORDERS.length; });
+    $$("[data-vouchers-count]").forEach(function (el) { el.textContent = activeVouchers(); });
+    $$("[data-favs-count]").forEach(function (el) { el.textContent = Store.favs().length; });
+    $$("[data-addr-count]").forEach(function (el) { el.textContent = Store.addresses().length; });
+    paintTier();
+    bindWalletVoucher(sec === "wallet" ? function () { AccountSections.walletPaint && AccountSections.walletPaint(); } : null);
+    (AccountSections[document.body.dataset.section || sec] || function () {})();
+  };
+  var AccountSections = {
+    dashboard: function () {
+      $("[data-recent-orders]").innerHTML = ORDERS.slice(0, 3).map(orderRowHTML).join("");
+      var a = Store.addresses().filter(function (x) { return x.def; })[0] || Store.addresses()[0];
+      $("[data-default-address]").innerHTML = a ? '<div class="addr__head">' + icon(a.type === "office" ? "briefcase" : "homeSolid", "i-18") + "<b>" + esc(a.label) + '</b></div><p class="muted" style="font-size:14px;margin-top:6px">' + esc(a.street) + ", " + esc(a.district) + ", " + esc(a.area) + ", " + esc(a.city) + "</p>" : '<p class="muted">No address saved yet.</p>';
+      var active = ORDERS.filter(function (o) { return o.step >= 0 && o.step < 3; })[0];
+      var card = $("[data-active-card]");
+      if (active && card) {
+        card.href = "my-account-order.html?id=" + active.id;
+        card.setAttribute("aria-label", "Order #" + active.id + ", " + active.status);
+        card.innerHTML = '<span class="aorder__icon">' + icon(["box", "box", "truck", "home"][active.step] || "truck", "i-24") + '</span><span class="aorder__text"><b>Order #' + active.id + "</b><small>" + active.date + '</small></span><span class="aorder__sticker">' + esc(active.status) + '</span><span class="w-go" data-i="right"></span>';
+        card.hidden = false;
+        hydrateIcons(card);
+      }
+      fillShelves();
+    },
+    orders: function () {
+      var list = $("[data-orders-list]"), tabs = $("[data-order-tabs]");
+      function paint(f) {
+        var l = ORDERS.filter(function (o) { return f === "all" || (f === "active" ? o.step >= 0 && o.step < 3 : o.status.toLowerCase() === f); });
+        list.innerHTML = l.length ? l.map(orderRowHTML).join("") : '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>No orders here</h3><a class="btn btn--primary" href="shop.html">Start shopping</a></div>';
+      }
+      tabs.addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; $$("[data-f]", tabs).forEach(function (x) { x.classList.toggle("is-active", x === b); }); paint(b.dataset.f); });
+      paint("all");
+    },
+    order: function () {
+      var o = ORDERS.filter(function (x) { return x.id === param("id"); })[0] || ORDERS[0];
+      $$("[data-o-id]").forEach(function (el) { el.textContent = "#" + o.id; });
+      $("[data-o-date]").textContent = "Placed on " + o.date;
+      $("[data-o-status]").innerHTML = statusPill(o.status);
+      $("[data-o-track]").innerHTML = o.step < 0 ? '<div class="info-card" style="background:var(--error-bg)">' + icon("close") + "<div><b>This order was cancelled</b><p class=\"muted\" style=\"font-size:14px\">The amount was refunded to your wallet.</p></div></div>" : trackHTML(o);
+      var sub = orderTotal(o), del = sub >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee;
+      $("[data-o-lines]").innerHTML = o.items.map(function (it) {
+        var p = byId(it[0]); if (!p) return "";
+        return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" })) + '<div><a class="line__name" href="product.html?id=' + p.id + '">' + esc(p.name) + '</a><div class="line__meta" style="margin-bottom:0">' + (it[2] ? '<span class="vtag">' + esc(it[2]) + "</span>" : "") + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(unitPrice(p, it[2])) + ' each</span></div></div><span class="price">' + money(unitPrice(p, it[2]) * it[1]) + "</span></div>";
+      }).join("");
+      $("[data-o-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(sub) + "</span></div><div><span>Delivery</span><span>" + (del ? money(del) : "Free") + '</span></div><div class="grand"><span>Total</span><span>' + money(sub + del) + "</span></div>";
+      $("[data-o-payment]").textContent = o.payment;
+      $("[data-o-ship]").textContent = o.ship;
+      $("[data-o-cancel]").hidden = !(o.step >= 0 && o.step < 2);
+      $("[data-o-reorder]").addEventListener("click", function () { o.items.forEach(function (it) { addToCart(it[0], it[1], it[2], true); }); toast("Items added to your cart"); openOverlay("cart"); });
+      $("[data-o-cancel]").addEventListener("click", function () { if (confirm("Cancel order #" + o.id + "? The amount will be refunded to your wallet.")) { o.status = "Cancelled"; o.step = -1; AccountSections.order(); toast("Order cancelled"); } });
+    },
+    addresses: function () {
+      var grid = $("[data-addr-grid]"), modal = $('[data-modal="address"]'), form = $("form", modal), editing = null;
+      var g = bindGeo(modal);
+      function paint() {
+        var list = Store.addresses();
+        grid.innerHTML = list.map(function (a, i) {
+          return '<div class="addr' + (a.def ? " is-default" : "") + '"><div class="addr__head">' + icon(a.type === "office" ? "briefcase" : "homeSolid", "i-18") + "<b>" + esc(a.label) + "</b>" + (a.def ? '<span class="pill pill--success" style="margin-left:auto">Default</span>' : "") + "</div>" +
+            "<div>" + esc(a.name) + " · " + CONFIG.countryCode + " " + esc(a.phone) + '</div><div class="muted">' + esc(a.street) + (a.floor ? ", Floor " + esc(a.floor) : "") + (a.apt ? ", Apt " + esc(a.apt) : "") + "<br>" + esc(a.district) + ", " + esc(a.area) + ", " + esc(a.city) + "</div>" +
+            '<div class="addr__actions"><button class="btn btn--secondary btn--sm" data-edit="' + i + '">' + icon("edit", "i-16") + "Edit</button>" + (a.def ? "" : '<button class="btn btn--ghost btn--sm" data-default="' + i + '">Set as default</button>') + '<button class="btn btn--ghost btn--sm text-error" style="margin-left:auto" data-del="' + i + '" aria-label="Delete">' + icon("trash", "i-16") + "</button></div></div>";
+        }).join("") + '<button class="add-tile" data-new>' + icon("plus", "i-24") + "Add new address</button>";
+      }
+      grid.addEventListener("click", function (e) {
+        var list = Store.addresses(), t;
+        if ((t = e.target.closest("[data-new]"))) { editing = null; form.reset(); g.init(); $("[data-modal-title]", modal).textContent = "Add new address"; openOverlay("address"); }
+        else if ((t = e.target.closest("[data-edit]"))) {
+          editing = +t.dataset.edit; var a = list[editing];
+          $("[data-modal-title]", modal).textContent = "Edit address";
+          ["label", "name", "phone", "street", "building", "floor", "apt"].forEach(function (k) { form.elements[k].value = a[k] || ""; });
+          g.set(a.city, a.area, a.district);
+          form.elements.def.checked = a.def;
+          openOverlay("address");
+        } else if ((t = e.target.closest("[data-default]"))) { list.forEach(function (a, i) { a.def = i === +t.dataset.default; }); Store.setAddresses(list); paint(); toast("Default address updated"); }
+        else if ((t = e.target.closest("[data-del]"))) { if (confirm("Delete this address?")) { var wasDef = list[+t.dataset.del].def; list.splice(+t.dataset.del, 1); if (wasDef && list[0]) list[0].def = true; Store.setAddresses(list); paint(); toast("Address deleted"); } }
+      });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        var list = Store.addresses(), el = form.elements;
+        var a = { id: editing != null ? list[editing].id : "a" + Date.now(), label: el.label.value, name: el.name.value, phone: el.phone.value, city: el.city.value, area: el.area.value, district: el.district.value, street: el.street.value, building: el.building.value, floor: el.floor.value, apt: el.apt.value, type: el.label.value.toLowerCase() === "work" ? "office" : "apartment", def: el.def.checked || !list.length };
+        if (a.def) list.forEach(function (x) { x.def = false; });
+        if (editing != null) list[editing] = a; else list.push(a);
+        Store.setAddresses(list); paint(); closeOverlay(); toast(editing != null ? "Address updated" : "Address added");
+      });
+      paint();
+    },
+    favorites: function () {
+      function paint() {
+        var favs = Store.favs();
+        $("[data-fav-empty]").hidden = !!favs.length;
+        $("[data-fav-grid]").hidden = !favs.length;
+        $("[data-fav-total]").textContent = favs.length + " saved";
+        fillShelves();
+      }
+      on("favs", paint);
+      paint();
+    },
+    wallet: function () {
+      var f = "all";
+      function paint() {
+        var l = Store.walletTx().filter(function (x) { return f === "all" || (f === "in" ? x.a > 0 : x.a < 0); });
+        $("[data-tx]").innerHTML = l.length ? l.map(txHTML).join("") : '<p class="muted" style="padding:14px 0">Nothing here yet.</p>';
+      }
+      AccountSections.walletPaint = paint;
+      $("[data-tx-tabs]").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; f = b.dataset.f; $$("[data-f]", this).forEach(function (x) { x.classList.toggle("is-active", x === b); }); paint(); });
+      paint();
+    },
+    points: function () {
+      function paint() {
+        var pts = Store.points();
+        $$("[data-points-amt]").forEach(function (el) { el.textContent = pts.toLocaleString(); });
+        $("[data-points-value]").textContent = money(pts / CONFIG.pointsPerCurrency);
+        paintTier();
+        var cur = tierOf().cur;
+        $("[data-tiers]").innerHTML = TIERS.map(function (t) { var on = t === cur, done = t.from < cur.from || on; return '<div class="tier-card tier-card--' + t.name.toLowerCase() + (on ? " is-current" : "") + (done ? " is-done" : "") + '"><span class="tier-card__medal">' + icon("star", "i-24") + "</span><b>" + t.name + '</b><span class="tier-card__from">' + (on ? "Your tier" : t.from ? "From " + t.from.toLocaleString() + " points" : "Starting tier") + '</span><span class="tier-card__perk">' + t.perk + "</span></div>"; }).join("");
+      }
+      // ---- Redeem points → wallet ----
+      var STEP = 100, rate = CONFIG.pointsPerCurrency, modal = $('[data-modal="redeem"]');
+      var inp = $("[data-rd-input]", modal), err = $("[data-rd-error]", modal), confirmBtn = $("[data-rd-confirm]", modal);
+      function maxPts() { return Math.floor(Store.points() / STEP) * STEP; }
+      function parse() { return parseInt(String(inp.value).replace(/[^\d]/g, ""), 10) || 0; }
+      function sync() {
+        var max = maxPts(), n = parse(), msg = "";
+        if (!max) msg = "You need at least " + STEP + " points to redeem.";
+        else if (n > Store.points()) msg = "You only have " + Store.points().toLocaleString() + " points.";
+        else if (n && n % STEP) msg = "Redeem in steps of " + STEP + " points.";
+        err.textContent = msg; err.hidden = !msg;
+        $("[data-rd-value]", modal).textContent = money((msg ? 0 : n) / rate);
+        $("[data-rd-value]", modal).parentNode.classList.toggle("is-zero", !!msg || !n);
+        var ok = !msg && n >= STEP;
+        confirmBtn.disabled = !ok;
+        return ok ? n : 0;
+      }
+      function openRedeem() {
+        var max = maxPts();
+        $("[data-rd-bal]", modal).textContent = Store.points().toLocaleString();
+        $("[data-rd-rate]", modal).textContent = money(STEP / rate);
+        inp.value = max ? Math.min(500, max).toLocaleString() : "";
+        sync(); openOverlay("redeem");
+        setTimeout(function () { inp.focus(); inp.select(); }, 80);
+      }
+      $("[data-redeem-open]").addEventListener("click", openRedeem);
+      inp.addEventListener("input", function () { var n = parse(); inp.value = n ? n.toLocaleString() : ""; sync(); });
+      $("[data-rd-all]", modal).addEventListener("click", function () { inp.value = maxPts().toLocaleString(); sync(); inp.focus(); });
+      $("[data-redeem-form]").addEventListener("submit", function (e) { e.preventDefault(); confirmBtn.click(); });
+      confirmBtn.addEventListener("click", function () {
+        var n = sync(); if (!n) return;
+        var val = n / rate, oldPts = Store.points(), oldWallet = Store.wallet();
+        var r = confirmBtn.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
+        persist("points-life", lifetimePts());
+        Store.setPoints(oldPts - n);
+        Store.setWallet(oldWallet + val);
+        Store.addTx(n.toLocaleString() + " points redeemed", val);
+        closeOverlay(); paint();
+        countTo("[data-points-amt]", oldPts, oldPts - n, function (v) { return v.toLocaleString(); });
+        countTo("[data-side-points]", oldPts, oldPts - n, function (v) { return v.toLocaleString(); });
+        setTimeout(function () {
+          spotlightWallet("Points landed in your wallet", n.toLocaleString() + " points became " + money(val) + ". It’s ready to use at checkout.", function () { creditWallet(oldWallet, oldWallet + val); flashNav("wallet"); });
+        }, 420);
+      });
+      $("[data-points-history]").innerHTML = [
+        { t: "Order #100231", a: 1250, d: "Nov 12, 2026", i: "box" }, { t: "Order #100198", a: 1890, d: "Oct 30, 2026", i: "box" }, { t: "Redeemed to wallet", a: -600, d: "Aug 22, 2026", i: "wallet" }, { t: "Birthday treat", a: 200, d: "Jan 01, 2026", i: "gift" }
+      ].map(function (x) { return '<div class="tx"><span class="tx__icon ' + (x.a > 0 ? "tx__icon--in" : "tx__icon--out") + '">' + icon(x.i, "i-20") + '</span><div class="tx__body">' + x.t + "<small>" + x.d + '</small></div><span class="tx__amt ' + (x.a > 0 ? "text-success" : "text-error") + '">' + (x.a > 0 ? "+ " : "− ") + Math.abs(x.a).toLocaleString() + " points</span></div>"; }).join("");
+      paint();
+      if (location.hash === "#redeem") setTimeout(openRedeem, 350);
+    },
+    vouchers: function () {
+      var vf = "active", vtabs = $("[data-v-tabs]");
+      function paint() {
+        var all = voucherList(), l = all.filter(function (v) { return vf === "used" ? v.used : !v.used; });
+        $$("[data-v-n]").forEach(function (el) { el.textContent = all.filter(function (v) { return el.dataset.vN === "used" ? v.used : !v.used; }).length; });
+        $$("[data-side-vouchers], [data-vouchers-count]").forEach(function (el) { el.textContent = activeVouchers(); });
+        $("[data-vouchers]").innerHTML = l.length ? l.map(function (v, i) {
+          return '<div class="voucher voucher--' + (i % 4) + (v.used ? " is-used" : "") + (v.fresh ? " is-new" : "") + '" data-v="' + v.code + '"><div class="voucher__amt"><small>' + CONFIG.currency + "</small><b>" + v.value + '</b><small>credit</small></div><div class="voucher__body"><b class="voucher__title">' + esc(v.title) + '</b><span class="voucher__until">' + icon("clock", "i-16") + (v.used ? "Applied or expired" : "Valid until " + v.until) + '</span><div class="voucher__row"><span class="voucher__code">' + v.code + "</span>" + (v.used ? "" : '<button type="button" class="btn btn--sm voucher__apply" data-apply="' + v.code + '">Apply</button>') + "</div></div></div>";
+        }).join("") : '<div class="empty panel" style="grid-column:1/-1"><div class="empty__icon">' + icon("ticket", "i-28") + '</div><h3>Nothing here</h3><p class="muted">' + (vf === "used" ? "Vouchers you apply or that expire show up here." : "Add a voucher code to save it to your account.") + "</p></div>";
+      }
+      vtabs.addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; vf = b.dataset.f; $$("[data-f]", vtabs).forEach(function (x) { x.classList.toggle("is-active", x === b); }); paint(); });
+      paint();
+      // Apply → confirm popup → wallet is credited (count-up + spotlight), voucher moves to "Used"
+      var cm = null, pending = null;
+      function confirmApply(v) {
+        pending = v;
+        if (!cm) {
+          document.body.insertAdjacentHTML("beforeend", '<div class="modal modal--sm vmodal" data-modal="voucher-apply" role="dialog" aria-label="Apply voucher"><div class="modal__head"><div><h3>Apply voucher</h3><p class="modal__sub">It goes straight to your wallet.</p></div><button type="button" class="icon-btn" data-close aria-label="Close">' + icon("close") + '</button></div><div class="modal__body vmodal__body"><span class="vmodal__icon">' + icon("wallet", "i-40") + '</span><p class="vapply__amt" data-va-amt></p><p class="muted" data-va-copy></p></div><div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancel</button><button type="button" class="btn btn--primary" data-va-ok>Add to wallet</button></div></div>');
+          cm = $('[data-modal="voucher-apply"]');
+          $("[data-va-ok]", cm).addEventListener("click", function () {
+            var v = pending; if (!v) return;
+            var applied = load("applied-vouchers", []); if (applied.indexOf(v.code) < 0) applied.push(v.code); persist("applied-vouchers", applied);
+            var from = Store.wallet(), to = from + v.value;
+            Store.setWallet(to); Store.addTx("Voucher " + v.code + " applied", v.value);
+            var r = this.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
+            closeOverlay(); paint();
+            setTimeout(function () { spotlightWallet("Voucher added to your wallet", money(v.value) + " is ready to use at checkout.", function () { creditWallet(from, to); flashNav("wallet"); }); }, 380);
+          });
+        }
+        $("[data-va-amt]", cm).textContent = money(v.value);
+        $("[data-va-copy]", cm).textContent = "Voucher " + v.code + " will be added to your wallet balance. You can use it on any order.";
+        openOverlay("voucher-apply");
+      }
+      $("[data-vouchers]").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-apply]"); if (!b) return;
+        var v = voucherList().filter(function (x) { return x.code === b.dataset.apply; })[0]; if (v && !v.used) confirmApply(v);
+      });
+      var add = $('[data-open-voucher="add"]');
+      if (add) add.addEventListener("click", function () {
+        voucherModal("add", function (code) {
+          var mine = load("added-vouchers", []);
+          if (mine.indexOf(code) > -1 || VOUCHERS.some(function (v) { return v.code === code; })) return "This voucher is already in your account";
+          if (!ADDABLE_VOUCHERS[code]) return "Invalid voucher. Try TORTA150";
+          mine.unshift(code); persist("added-vouchers", mine);
+          vf = "active"; $$("[data-f]", vtabs).forEach(function (x) { x.classList.toggle("is-active", x.dataset.f === "active"); });
+          paint(); toast("Voucher " + code + " added");
+          var first = $("[data-vouchers] .voucher"); if (first) { var r = first.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 20); }
+        });
+      });
+    },
+    profile: function () {
+      var f = $("[data-profile-form]");
+      f.elements.first.value = USER.first; f.elements.last.value = USER.last; f.elements.email.value = USER.email; f.elements.phone.value = USER.phone; f.elements.birthday.value = USER.birthday;
+      $("[data-avatar-lg]").textContent = initials();
+    }
+  };
+  // One popup for both voucher flows: "wallet" tops up the balance, "add" saves a discount voucher
+  function voucherModal(kind, onDone) {
+    var key = "voucher-" + kind, m = $('[data-modal="' + key + '"]');
+    if (!m) {
+      var wallet = kind === "wallet";
+      document.body.insertAdjacentHTML("beforeend",
+        '<div class="modal modal--sm vmodal" data-modal="' + key + '" role="dialog" aria-label="' + (wallet ? "Apply voucher" : "Add voucher") + '">' +
+        '<div class="modal__head"><div><h3>' + (wallet ? "Apply voucher" : "Add a voucher") + '</h3><p class="modal__sub">' + (wallet ? "Top up your wallet with a gift code." : "Save a code to use at checkout.") + '</p></div><button type="button" class="icon-btn" data-close aria-label="Close">' + icon("close") + "</button></div>" +
+        '<form class="modal__body vmodal__body" novalidate><span class="vmodal__icon">' + icon("ticket", "i-40") + "</span>" +
+        "<p class=\"muted\">" + (wallet ? "Got a gift card or credit voucher? Enter the code and the amount goes straight to your wallet." : "Enter a voucher code to save it to your account, then apply it to your wallet.") + "</p>" +
+        '<div class="promo__box">' + icon("ticket", "i-18") + '<input class="input" required placeholder="Voucher code" aria-label="Voucher code" autocomplete="off" style="text-transform:uppercase"></div>' +
+        '<small class="muted vmodal__hint">Demo codes: ' + (wallet ? "<b>GIFT100</b>, <b>GIFT250</b>, <b>GIFT500</b>" : "<b>TORTA150</b>, <b>SWEET100</b>") + "</small>" +
+        '<div class="row vmodal__actions"><button type="button" class="btn btn--secondary" data-close>Cancel</button><button class="btn btn--primary">' + (wallet ? "Apply" : "Add voucher") + "</button></div></form></div>");
+      m = $('[data-modal="' + key + '"]');
+      $("form", m).addEventListener("submit", function (e) {
+        e.preventDefault();
+        var inp = $("input", m), code = inp.value.trim().toUpperCase(), box = inp.parentNode;
+        var fail = function (msg) { toast(msg, "error"); box.classList.add("shake"); setTimeout(function () { box.classList.remove("shake"); }, 400); };
+        if (!code) return fail("Enter a voucher code");
+        var err = onDone(code);
+        if (err) return fail(err);
+        inp.value = ""; closeOverlay();
+      });
+    }
+    openOverlay(key);
+    setTimeout(function () { var i = $("input", m); if (i) i.focus(); }, 60);
+  }
+  function trackHTML(o) {
+    var dates = ["10:24 AM", "10:40 AM", "11:15 AM", "—"];
+    return '<div class="track">' + ORDER_STATUSES.map(function (s, i) {
+      var cls = i < o.step || o.step === 3 ? "is-done" : i === o.step ? "is-current" : "";
+      var ic = ["check", "box", "truck", "home"][i];
+      return '<div class="track__step ' + cls + '"><span class="track__dot">' + icon(cls === "is-done" ? "check" : ic) + "</span>" + s + "<small>" + (i <= o.step ? dates[i] : "Pending") + "</small></div>";
+    }).join("") + "</div>";
+  }
+  function txHTML(x) {
+    var ic = /voucher/i.test(x.t) ? "ticket" : /point/i.test(x.t) ? "coins" : /refund/i.test(x.t) ? "refresh" : x.a < 0 ? "box" : "plus";
+    return '<div class="tx"><span class="tx__icon ' + (x.a > 0 ? "tx__icon--in" : "tx__icon--out") + '">' + icon(ic, "i-20") + '</span><div class="tx__body">' + esc(x.t) + "<small>" + x.d + '</small></div><span class="tx__amt ' + (x.a > 0 ? "text-success" : "text-error") + '">' + (x.a > 0 ? "+ " : "− ") + money(Math.abs(x.a)) + "</span></div>";
+  }
+
+  /* ---------- ABOUT · POP: sticker headline, 3D scroll product, sticker statement, fanned value cards ---------- */
+  var AB_VALUE_COPY = {
+    "baked daily": "Every sponge and cookie is baked the morning it leaves us.",
+    "hand finished": "Layered, piped and decorated by a pâtissier, never a machine.",
+    "real butter": "Real butter, Belgian chocolate and seasonal fruit.",
+    "made to order": "Cakes are finished after you order, with your message on top."
+  };
+  function aboutPop() {
+    var root = $("[data-ab-pop]"), OS = window.OB_STORE || {}, st = OS.story || null;
+    var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var chapters = (st && st.chapters) || [];
+    var badges = [];
+    chapters.forEach(function (c) { (c.kind === "photo" ? c.badges || [] : []).forEach(function (b) { if (badges.indexOf(b) < 0) badges.push(b); }); });
+    if (!badges.length) badges = ["Quality first", "Made fresh", "Local favourite", "Small batches"];
+    var stickerCls = ["pink", "teal", "cream", "green", "navy"];
+    var sticker = function (txt, k) { return '<span class="ab-sticker ab-sticker--' + stickerCls[k % stickerCls.length] + '" style="--k:' + k + '">' + esc(txt) + "</span>"; };
+
+    // Hero copy: the story title with its middle word turned into a sticker
+    if (st) {
+      if (st.eyebrow) $("[data-ab-eyebrow]", root).textContent = "Meet " + CONFIG.brand;
+      if (st.title) {
+        var w = st.title.replace(/[.!]$/, "").split(" "), mid = Math.max(1, Math.floor(w.length / 2) - (w.length > 3 ? 1 : 0));
+        $("[data-ab-title]", root).innerHTML = w.map(function (x, i) { return i === mid ? sticker(x, 0) : "<span>" + esc(x) + "</span>"; }).join(" ") + ".";
+      }
+      if (st.text) $("[data-ab-lead]", root).textContent = st.text;
+    }
+    // Ribbon marquees: brand + tagline on one, the badges on the other (repeated to fill the loop twice)
+    var ribA = (CONFIG.brand + " ✦ " + (CONFIG.tagline && CONFIG.tagline !== "Storefront" ? CONFIG.tagline + " ✦ " : "")).toUpperCase();
+    var ribB = badges.map(function (b) { return b.toUpperCase(); }).join(" ● ") + " ● ";
+    var ribUnits = { a: ribA, b: ribB };
+
+    // Product cutout: pageImages.aboutProduct, else the story's stats image
+    var prodSrc = (OS.pageImages && OS.pageImages.aboutProduct) || (chapters.filter(function (c) { return c.kind === "stats" && c.image; })[0] || {}).image || "";
+    var stage = $("[data-ab-stage]", root);
+    if (prodSrc) $("[data-ab-product-img]", root).src = prodSrc; else stage.classList.add("is-empty");
+    var prod2Src = OS.pageImages && OS.pageImages.aboutProduct2;
+    if (prod2Src) $("[data-ab-product-img2]", root).src = prod2Src; else stage.classList.add("is-single");
+
+    // Statement: the about text, with stickers and round product photos dropped between the words
+    var text = (st && st.chapters && st.chapters[0] && st.chapters[0].text) || (st && st.text) || "";
+    var pics = (OS.products || []).map(function (pp) { return pp.img; }).filter(Boolean);
+    if (text) {
+      // stickers that would just repeat a word already in the sentence are skipped
+      var lowText = text.toLowerCase();
+      var fresh = badges.filter(function (b) { return lowText.indexOf(b.toLowerCase()) < 0; });
+      if (fresh.length < 2) fresh = badges.slice();
+      var words = text.split(/\s+/), slots = Math.min(fresh.length, 4), every = Math.max(3, Math.floor(words.length / (slots + 2)));
+      var out = [], bi = 0, pi = 0;
+      words.forEach(function (wd, i) {
+        out.push('<span class="ab-word">' + esc(wd) + "</span>");
+        if (i < words.length - 2 && (i + 1) % every === 0) {
+          if ((i + 1) / every % 2 === 0 && pics[pi * 7]) { out.push('<span class="ab-dot" style="--k:' + (bi + pi) + '"><img src="' + esc(pics[pi * 7]) + '" alt=""></span>'); pi++; }
+          else if (bi < slots) { out.push(sticker(fresh[bi], bi + 1)); bi++; }
+        }
+      });
+      $("[data-ab-statement-text]", root).innerHTML = out.join(" ");
+    }
+
+    // Values: fanned stacked cards
+    var cards = badges.slice(0, 5);
+    $("[data-ab-cards]", root).innerHTML = cards.map(function (b, k) {
+      var copy = AB_VALUE_COPY[b.toLowerCase()] || "A promise we keep in everything we make.";
+      return '<article class="ab-card ab-card--' + (k % 5) + '" style="--k:' + k + ';--r:' + [-7, 5, -3, 8, -5][k % 5] + 'deg" tabindex="0"><span class="ab-card__n">0' + (k + 1) + "</span><h3>" + esc(b) + "</h3><p>" + esc(copy) + "</p></article>";
+    }).join("");
+
+    // Stats from the story (count up when they show)
+    var stats = (chapters.filter(function (c) { return c.kind === "stats"; })[0] || {});
+    if (stats.stats && stats.stats.length) {
+      var sec = $("[data-ab-stats-sec]", root); sec.hidden = false;
+      if (stats.title) $("[data-ab-stats-title]", root).innerHTML = esc(stats.title.replace(/\.$/, "")) + " " + sticker(stats.eyebrow || "In numbers", 1);
+      $("[data-ab-stats]", root).innerHTML = stats.stats.map(function (n, k) { return '<div class="ab-stat" style="--k:' + k + '"><b><span data-ab-count="' + n.value + '">0</span>' + esc(n.suffix || "") + "</b><small>" + esc(n.label) + "</small></div>"; }).join("");
+    }
+
+    // Reveal: stickers pop, cards deal in, numbers count up
+    var countUp = function (el) {
+      var to = +el.dataset.abCount, t0 = performance.now(), dur = 1200;
+      (function tick(now) { var p = Math.min(1, (now - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString("en-US"); if (p < 1) requestAnimationFrame(tick); })(t0);
+    };
+    var reveal = function (el) { el.classList.add("is-in"); if (el.matches("[data-ab-stats-sec]")) $$("[data-ab-count]", el).forEach(still ? function (c) { c.textContent = (+c.dataset.abCount).toLocaleString("en-US"); } : countUp); };
+    var targets = $$("[data-ab-hero], [data-ab-statement], [data-ab-values-sec], [data-ab-stats-sec]", root);
+    if (still || !("IntersectionObserver" in window)) targets.forEach(reveal);
+    else { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { reveal(e.target); io.unobserve(e.target); } }); }, { threshold: .25 }); targets.forEach(function (x) { io.observe(x); }); }
+
+    // 3D scroll: the products turn and lift as the hero scrolls away; the ribbons run around them,
+    // drifting on their own and speeding along with the scroll
+    var ribPaths = { a: $("#abRibA", root), b: $("#abRibB", root) }, hasRib = !!(ribPaths.a && ribPaths.b);
+    var ribLen = hasRib ? { a: ribPaths.a.getTotalLength(), b: ribPaths.b.getTotalLength() } : { a: 1, b: 1 };
+    var ribEls = { a: $$('[data-ab-rib="a"]', root), b: $$('[data-ab-rib="b"]', root) };
+    // Seamless loop: repeat the phrase a whole number of times to cover the loop, then stretch it to exactly
+    // two loop lengths, so sliding the offset by one loop length lands on identical text (no seam, no overlap)
+    (hasRib ? ["a", "b"] : []).forEach(function (k) {
+      var probe = ribEls[k][0];
+      probe.textContent = ribUnits[k];
+      var w = probe.getComputedTextLength() || 1, n = Math.max(1, Math.round(ribLen[k] / w));
+      ribEls[k].forEach(function (el) {
+        el.textContent = ribUnits[k].repeat(n * 2);
+        el.setAttribute("textLength", (ribLen[k] * 2).toFixed(1));
+        el.setAttribute("lengthAdjust", "spacing");
+      });
+    });
+    if (still) { ribEls.a.concat(ribEls.b).forEach(function (el) { el.setAttribute("startOffset", "0"); }); return; }
+    var prod = $("[data-ab-product]", root), prod2 = $("[data-ab-product2]", root), shadow = $("[data-ab-shadow]", root), hero = $("[data-ab-hero]", root);
+    var mx = 0, my = 0, t0 = performance.now(), visible = true;
+    var loop = function (now) {
+      if (visible) {
+        var r = hero.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height)));
+        // products stay upright: a gentle lift with the scroll and a small drift with the pointer, no tilt
+        prod.style.transform = "translate3d(" + (mx * 10).toFixed(1) + "px," + (p * -70 + my * 6).toFixed(1) + "px,0)";
+        prod2.style.transform = "translate3d(" + (mx * -8).toFixed(1) + "px," + (p * -34 + my * -5).toFixed(1) + "px,0)";
+        shadow.style.transform = "translateX(-50%) scale(" + (1 - p * .35).toFixed(3) + ")";
+        shadow.style.opacity = (0.55 - p * .35).toFixed(2);
+        if (!hasRib) { requestAnimationFrame(loop); return; }
+        var secs = (now - t0) / 1000, sy = scrollY;
+        var oa = -((secs * 28 + sy * 0.9) % ribLen.a), ob = -(ribLen.b - ((secs * 22 + sy * 0.7) % ribLen.b));
+        ribEls.a.forEach(function (el) { el.setAttribute("startOffset", oa.toFixed(1)); });
+        ribEls.b.forEach(function (el) { el.setAttribute("startOffset", ob.toFixed(1)); });
+      }
+      requestAnimationFrame(loop);
+    };
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(hero);
+    stage.addEventListener("pointermove", function (e) { var bx = stage.getBoundingClientRect(); mx = (e.clientX - bx.left) / bx.width - .5; my = (e.clientY - bx.top) / bx.height - .5; });
+    stage.addEventListener("pointerleave", function () { mx = my = 0; });
+    requestAnimationFrame(loop);
+  }
+
+  Pages.branches = function () {
+    var grid = $("[data-branches]"), city = $("[data-branch-city]"), area = $("[data-branch-area]");
+    city.innerHTML = '<option value="">All cities</option>' + Object.keys(STORE_TREE).map(function (c) { return "<option>" + c + "</option>"; }).join("");
+    // Area list follows the chosen city (all areas of every city when no city is picked)
+    function fillAreas() {
+      var list = [];
+      Object.keys(STORE_TREE).forEach(function (c) { if (city.value && c !== city.value) return; Object.keys(STORE_TREE[c]).forEach(function (a) { if (list.indexOf(a) < 0) list.push(a); }); });
+      list.sort();
+      area.innerHTML = '<option value="">All areas</option>' + list.map(function (a) { return "<option>" + a + "</option>"; }).join("");
+      area.dispatchEvent(new Event("ob:options"));
+    }
+    function card(x) {
+      var retail = x.s.type === "retailer", where = x.s.addr + ", " + x.a + ", " + x.c;
+      var maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(x.s.name + ", " + where);
+      var badge = '<span class="branch-badge branch-badge--' + (retail ? "retailer" : "branch") + '">' + (retail ? "In supermarkets" : "Branch") + "</span>";
+      // Retailers have no photo of their own: a neutral placeholder with their name stands in
+      var media = x.s.img
+        ? '<div class="ph ph--photo" style="--ar:16 / 9" data-obm="1"><img src="' + esc(x.s.img) + '" alt="' + esc(x.s.name) + '" class="is-loaded"' + (x.s.imgPos ? ' style="object-position:' + esc(x.s.imgPos) + '"' : "") + ' loading="lazy" decoding="async"></div>'
+        : retail
+        ? '<div class="retailer-art">' + icon("store", "i-28") + "<b>" + esc(x.s.name) + "</b></div>"
+        : ph("Branch photo", { ar: "16 / 9", cls: "ph--flat", icon: "store" });
+      return '<div class="panel branch-card' + (retail ? " branch-card--retailer" : "") + '" style="padding:0;overflow:hidden"><div class="branch-card__media">' + media + badge + "</div>" +
+        '<div style="padding:18px;display:grid;gap:8px"><div class="row between"><b>' + esc(retail ? x.s.name + " — " + x.a : x.s.name) + "</b>" + (retail ? "" : x.s.closed ? '<span class="pill pill--closed">Closed</span>' : '<span class="pill pill--success">Open</span>') + "</div>" +
+        '<span class="muted" style="font-size:14px">' + esc(where) + "</span>" +
+        (x.s.hours ? '<span class="row muted" style="font-size:13px;gap:6px">' + icon("clock", "i-16") + esc(x.s.hours) + "</span>" : "") +
+        '<div class="row" style="margin-top:6px">' + (retail ? "" : '<a class="btn btn--secondary btn--sm" href="tel:' + CONFIG.phone + '">' + icon("phone", "i-16") + "Call</a>") +
+        '<a class="btn btn--ghost btn--sm" href="' + maps + '" target="_blank" rel="noopener">' + icon("pin", "i-16") + "Directions</a></div></div></div>";
+    }
+    function paint() {
+      var out = [];
+      Object.keys(STORE_TREE).forEach(function (c) { if (city.value && c !== city.value) return; Object.keys(STORE_TREE[c]).forEach(function (a) { if (area.value && a !== area.value) return; STORE_TREE[c][a].forEach(function (s) { out.push({ s: s, c: c, a: a }); }); }); });
+      out.sort(function (p, q) { return (p.s.type === "retailer") - (q.s.type === "retailer"); });
+      grid.innerHTML = out.map(card).join("");
+    }
+    city.addEventListener("change", function () { fillAreas(); paint(); });
+    area.addEventListener("change", paint);
+    fillAreas();
+    paint();
+  };
+
+  /* ================================================================
+     BOOT
+     ================================================================ */
+  // Floating bites (Theme → "Floating bites"): each drifts up at its own speed and turns a little as you scroll
+  (function () {
+    var bites = $$(".floaty");
+    if (!bites.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var queued = false;
+    function move() {
+      queued = false;
+      var y = window.scrollY;
+      bites.forEach(function (b) { var sp = parseFloat(b.style.getPropertyValue("--speed")) || .3; b.style.translate = "0 " + (-y * sp).toFixed(1) + "px"; b.style.rotate = (parseFloat(b.style.getPropertyValue("--rot")) + y * sp * .06).toFixed(1) + "deg"; });
+    }
+    window.addEventListener("scroll", function () { if (!queued) { queued = true; requestAnimationFrame(move); } }, { passive: true });
+    move();
+  })();
+  // Claim pills scroll by -50%: repeat each row once so the loop is seamless
+  $$("[data-claims]").forEach(function (r) { if (!r.dataset.looped) { r.dataset.looped = "1"; r.innerHTML += r.innerHTML; } });
+  window.OB = { CONFIG: CONFIG, PRODUCTS: PRODUCTS, Store: Store, money: money, toast: toast, openOverlay: openOverlay, closeOverlay: closeOverlay, cardHTML: cardHTML };
+  function boot() {
+    renderHeader();
+    markCurrentCat();
+    renderFooter();
+    matchFooterWave();
+    payMarks();
+    if ($("[data-ab-pop]")) aboutPop();
+    matchFooterWave(); setTimeout(matchFooterWave, 300);
+    initHeaderScroll();
+    initSheets();
+    // Contact page: photo (project.pageImages.contact, else the first non-artwork banner) drifting inside its frame
+    var cHero = $("[data-contact-hero]");
+    if (cHero) {
+      var OS = window.OB_STORE || {}, art = {};
+      (OS.bannerInfo || []).forEach(function (bi) { if (bi.art) art[bi.src] = 1; });
+      var bgSrc = (OS.pageImages && OS.pageImages.contact) || (OS.banners || []).filter(function (s) { return !art[s]; })[0] || "";
+      var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var bgEl = $("[data-contact-bg]");
+      if (bgEl && bgSrc) { bgEl.style.backgroundImage = 'url("' + bgSrc + '")'; bgEl.classList.add("has-photo"); }
+      // Contact pop: stickers pop when each section shows; "say hi" lists every branch and supermarket as a sticker
+      var places = $("[data-c-places]");
+      if (places) {
+        var seen = {}, list = [];
+        Object.keys(STORE_TREE).forEach(function (cc) { Object.keys(STORE_TREE[cc]).forEach(function (ca) { STORE_TREE[cc][ca].forEach(function (s) {
+          var name = String(s.name).replace(/^.*?—\s*/, "");
+          if (!seen[name]) { seen[name] = 1; list.push({ n: name, retail: s.type === "retailer" }); }
+        }); }); });
+        var cols = ["teal", "cream", "green", "navy-light", "pink"];
+        places.innerHTML = list.map(function (pl, k) {
+          return '<a class="ab-sticker ab-sticker--' + cols[k % cols.length] + ' c-place" href="branches.html" style="--k:' + (k + 1) + ';--r:' + [-5, 4, -2, 6, -4, 3, -6, 2][k % 8] + 'deg">' + esc(pl.n) + "</a>";
+        }).join("");
+      }
+      var cReveal = $$("[data-c-reveal]");
+      if (still || !("IntersectionObserver" in window)) cReveal.forEach(function (x) { x.classList.add("is-in"); });
+      else { var cio = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); cio.unobserve(e.target); } }); }, { threshold: .2 }); cReveal.forEach(function (x) { cio.observe(x); }); }
+      var band = $("[data-contact-band]", cHero);
+      if (band) {
+        if (still || !("IntersectionObserver" in window)) band.classList.add("is-in");
+        else new IntersectionObserver(function (es, io) { es.forEach(function (e) { if (e.isIntersecting) { band.classList.add("is-in"); io.disconnect(); } }); }, { threshold: .35 }).observe(band);
+      }
+    }
+    // Contact form: the subject chips show the field that topic needs (order number / company name)
+    var cForm = $("[data-contact-form]");
+    if (cForm) {
+      var syncTopic = function () {
+        var t = (cForm.querySelector('[name="topic"]:checked') || {}).value || "general";
+        $$("[data-topic-field]", cForm).forEach(function (fld) {
+          var on = fld.dataset.topicField === t;
+          fld.hidden = !on;
+          $$("input, textarea", fld).forEach(function (i) { i.disabled = !on; });
+        });
+        $$("[data-topics] .chip", cForm).forEach(function (c) { c.classList.toggle("is-active", c.querySelector("input").checked); });
+      };
+      cForm.addEventListener("change", function (e) { if (e.target.name === "topic") syncTopic(); });
+      cForm.addEventListener("reset", function () { setTimeout(syncTopic, 0); });
+      syncTopic();
+    }
+    // Contact page: "Visit us" shows the first own branch from the store list
+    var cAddr = $("[data-contact-address]");
+    if (cAddr) {
+      outer: for (var cc in STORE_TREE) for (var ca in STORE_TREE[cc]) for (var ci = 0; ci < STORE_TREE[cc][ca].length; ci++) {
+        var cs = STORE_TREE[cc][ca][ci];
+        if (cs.type !== "retailer") { cAddr.textContent = cs.addr + ", " + ca + ", " + cc; break outer; }
+      }
+    }
+    renderOverlays();
+    hydratePlaceholders();
+    hydrateIcons();
+    initShell();
+    var page = document.body.dataset.page;
+    var fn = Pages[page];
+    if (document.body.dataset.account) fn = Pages.account;
+    if (fn) fn();
+    fillShelves();
+    hydrateIcons();
+    watchLazy(document);
+    initReveal();
+    // animated dropdowns everywhere, including selects added later (modals, pickers)
+    enhanceSelects(document);
+    if ("MutationObserver" in window) new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.matches("select.select")) enhanceSelect(n); else enhanceSelects(n); } }); }); }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();

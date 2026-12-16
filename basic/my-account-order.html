@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order details — Torta Pâtisserie</title>
+  <meta name="description" content="Torta is a Cairo pâtisserie: layered cakes, dessert jars, fresh-baked biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.">
+  <meta name="theme-color" content="#E0195A">
+  <link rel="icon" href="../shared/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400..700&family=Cairo:wght@400;500;600;700&display=swap">
+  <script src="../shared/torta-data.js"></script>
+  <script src="../shared/torta-control.js" data-design="basic" data-page="account"></script>
+  <script src="assets/theme.js"></script>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/torta-glue.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/store-media.js"></script>
+</head>
+<body data-page="account" data-account="orders" data-section="order">
+<div id="site-header"></div>
+<main>
+<div data-account-main>
+  <div class="acct__title"><h1>Order <span data-o-id></span></h1><a class="btn btn--secondary btn--sm" href="my-account-orders.html"><span data-i="left" class="i-16"></span>All orders</a></div>
+
+<div class="row wrap" style="margin-top:-14px"><span class="muted" data-o-date></span><span data-o-status></span></div>
+<div class="panel"><div class="panel__head"><h3>Order status</h3></div><div data-o-track></div></div>
+<div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start" data-o-grid>
+  <div class="panel"><div class="panel__head"><h3>Items</h3></div><div data-o-lines></div><div class="totals" style="margin-top:12px" data-o-totals></div></div>
+  <div class="stack">
+    <div class="panel"><div class="panel__head"><h3>Shipping</h3></div><p class="muted" style="font-size:14px" data-o-ship></p><p style="font-size:14px;margin-top:6px">Nour Hassan · +20 1000000000<br><span class="muted">Street name, Building 12, Fifth Settlement, New Cairo</span></p></div>
+    <div class="panel"><div class="panel__head"><h3>Payment</h3></div><p style="font-size:14px" data-o-payment></p></div>
+    <div class="stack"><button class="btn btn--primary btn--block" data-o-reorder><span data-i="refresh" class="i-18"></span>Reorder</button><a class="btn btn--secondary btn--block" href="#" onclick="window.print();return false"><span data-i="note" class="i-18"></span>Download invoice</a><button class="btn btn--danger btn--block" data-o-cancel>Cancel order</button></div>
+  </div>
+</div>
+<style>@media (max-width: 899px){[data-o-grid]{grid-template-columns:1fr !important}}</style>
+
+</div>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>

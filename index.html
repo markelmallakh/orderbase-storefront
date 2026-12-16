@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torta — OrderBase demo</title>
+<link rel="icon" href="shared/logo.svg">
+<script src="shared/torta-data.js"></script>
+<script src="shared/torta-control.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Gloock&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #F4F4F6; font: 15px/1.5 Inter, system-ui, sans-serif; color: #0E0E10; padding: 24px; }
+  main { width: min(880px, 100%); }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+  header img { height: 22px; }
+  header span { width: 1px; height: 22px; background: #D9D9DF; }
+  h1 { font: 400 44px/1.05 Gloock, serif; margin: 0 0 10px; letter-spacing: -.01em; }
+  p { margin: 0; color: #6B6E78; max-width: 56ch; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 30px; }
+  a.card { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #E4E4E9; border-radius: 18px; padding: 22px; transition: border-color .2s, transform .2s; }
+  a.card:hover { border-color: #0E0E10; transform: translateY(-2px); }
+  a.card:focus-visible { outline: 2px solid #E72B29; outline-offset: 3px; }
+  .card b { display: block; font-size: 18px; margin-bottom: 4px; }
+  .thumb { height: 150px; border-radius: 12px; margin-bottom: 16px; display: grid; place-items: center; overflow: hidden; }
+  .thumb--store { background: #FF4F81; }
+  .thumb--store img { width: 190px; transform: translateY(14px); }
+  .thumb--dash { background: #0E0E10; padding: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .thumb--dash i { display: block; height: 100%; border-radius: 8px; background: #26262C; }
+  .thumb--dash i:nth-child(2) { background: #E3C3A8; }
+  small { display: block; margin-top: 22px; color: #6B6E78; font-size: 13px; }
+  @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } h1 { font-size: 34px; } }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="dashboard/orderbase-logo.svg" alt="OrderBase"><span></span><img src="shared/logo.svg" alt="Torta Pâtisserie" style="height:36px"></header>
+  <h1>Torta Pâtisserie demo store</h1>
+  <p>A working storefront for a fictional Cairo pâtisserie. Open the dashboard next to the store, switch features and designs, and the store changes as you click.</p>
+  <div class="cards">
+    <a class="card" href="dashboard/"><div class="thumb thumb--dash"><i></i><i></i></div><b>Open the dashboard</b><span class="muted">Features, products, settings and the Basic / Premium switch, with a live preview.</span></a>
+    <a class="card" id="store" href="premium/index.html"><div class="thumb thumb--store"><img src="shared/img/cutouts/c01.webp" alt=""></div><b>Open the storefront</b><span id="storeNote">Opens in the design currently selected.</span></a>
+  </div>
+  <small>Tip for meetings: open the storefront in one window and the dashboard in another. Changes sync between them instantly.</small>
+</main>
+<script>
+  var s = TortaCtl.get();
+  document.getElementById("store").href = TortaCtl.urlFor(s.design, "home");
+  document.getElementById("storeNote").textContent = "Opens in the " + (s.design === "premium" ? "Premium" : "Basic") + " design, the one selected in the dashboard.";
+</script>
+</body>
+</html>

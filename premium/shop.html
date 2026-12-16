@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop — Torta Pâtisserie</title>
+  <meta name="description" content="Torta is a Cairo pâtisserie: layered cakes, dessert jars, fresh-baked biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.">
+  <meta name="theme-color" content="#E0195A">
+  <link rel="icon" href="../shared/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Cairo:wght@400;500;600;700&family=Caveat:wght@500;600&display=swap">
+  <script src="../shared/torta-data.js"></script>
+  <script src="../shared/torta-control.js" data-design="premium" data-page="shop"></script>
+  <script src="assets/theme.js"></script>
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/torta-premium.css">
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/torta-glue.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/store-media.js"></script>
+  <script defer src="assets/torta-premium.js"></script>
+</head>
+<body data-page="shop">
+<div id="site-header"></div>
+<main>
+<div class="container page-head">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span data-i="right"></span><a href="shop.html">Shop</a><span data-i="right" ></span><span data-crumb-cat hidden></span></nav>
+  <h1 data-shop-title>All products</h1>
+</div>
+<section class="section--tight">
+  <div class="container shop">
+    <aside class="filters" aria-label="Filters">
+      <div class="filters__head"><h4>Filters</h4><button class="link" style="font-size:13px" data-clear-filters>Clear all</button></div>
+      <div class="fgroup"><button type="button" class="fgroup__btn" data-fgroup="cat">Category<span data-i="down" class="i-16"></span></button><div class="fgroup__body" data-filter-cats></div></div>
+      <div class="fgroup"><button type="button" class="fgroup__btn" data-fgroup="price">Price<span data-i="down" class="i-16"></span></button><div class="fgroup__body"><div class="range-row"><input class="input" type="number" min="0" placeholder="Min" data-min aria-label="Min price"><span class="muted">–</span><input class="input" type="number" min="0" placeholder="Max" data-max aria-label="Max price"></div></div></div>
+      <div class="fgroup"><button type="button" class="fgroup__btn" data-fgroup="offers">Offers<span data-i="down" class="i-16"></span></button><div class="fgroup__body"><label class="check"><input type="checkbox" data-sale-only><span>On sale only</span></label></div></div>
+      <button class="btn btn--primary filter-btn" data-filters-toggle>Show results</button>
+    </aside>
+    <div>
+      <div class="quickfilters" data-quickfilters></div>
+      <div class="toolbar">
+        <div class="tabs" data-cat-chips></div>
+        <span class="muted" data-shop-count></span>
+        <div class="row">
+          <button class="btn btn--secondary btn--sm filter-btn" data-filters-toggle><span data-i="filter" class="i-16"></span>Filters</button>
+          <button type="button" class="sort-btn" data-sort-open aria-haspopup="dialog"><span class="sort-btn__label">Sort: <b data-sort-now>Featured</b></span><span class="sort-btn__ico"><span data-i="sort" class="i-20"></span></span></button>
+          <select class="select" data-sort aria-label="Sort"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="rating">Top rated</option></select>
+        </div>
+      </div>
+      <div class="grid g-3" data-shop-grid></div>
+      <div class="loadmore" data-loadmore hidden role="status" aria-live="polite">
+        <span class="loader" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="sr-only" data-lm-text></span>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>

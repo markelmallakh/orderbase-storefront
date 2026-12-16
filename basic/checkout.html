@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout — Torta Pâtisserie</title>
+  <meta name="description" content="Torta is a Cairo pâtisserie: layered cakes, dessert jars, fresh-baked biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.">
+  <meta name="theme-color" content="#E0195A">
+  <link rel="icon" href="../shared/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400..700&family=Cairo:wght@400;500;600;700&display=swap">
+  <script src="../shared/torta-data.js"></script>
+  <script src="../shared/torta-control.js" data-design="basic" data-page="checkout"></script>
+  <script src="assets/theme.js"></script>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/torta-glue.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/store-media.js"></script>
+</head>
+<body data-page="checkout">
+<div id="site-header"></div>
+<main>
+<section class="overflow-clip">
+  <div class="container">
+    <form class="co" data-checkout-form novalidate>
+      <div class="co__main">
+        <div class="co-card">
+          <div class="co-sec">
+            <h2 class="co-sec__title">Personal information <a class="link" href="login.html" data-feat="accounts">Have an account? Log in</a></h2>
+            <div class="form-row">
+              <label class="field"><span class="field__label">First name <span class="req">*</span></span><input class="input" name="first" required autocomplete="given-name" placeholder="First name" value="Nour"></label>
+              <label class="field"><span class="field__label">Last name <span class="req">*</span></span><input class="input" name="last" required autocomplete="family-name" placeholder="Last name" value="Hassan"></label>
+            </div>
+            <div class="form-row">
+              <label class="field"><span class="field__label">Email <span class="req">*</span></span><input class="input" type="email" name="email" required autocomplete="email" placeholder="you@email.com" value="nour.hassan@example.com"></label>
+              <label class="field"><span class="field__label">Phone <span class="req">*</span></span><div class="phone"><span class="phone__code">🇪🇬 +20</span><input class="input" type="tel" name="phone" required pattern="[0-9]{10}" title="10 digits" autocomplete="tel-national" placeholder="1000000000" value="1000000000"></div></label>
+            </div>
+          </div>
+
+          <div class="co-sec" data-feat="giftOrder">
+            <h2 class="co-sec__title">Gift order</h2>
+            <div class="giftbox">
+              <div class="toggle-card">
+                <span class="toggle-card__icon"><span data-i="gift"></span></span>
+                <div class="toggle-card__body"><div class="toggle-card__title">Send as a gift</div><div class="toggle-card__sub">We’ll deliver it straight to someone special</div></div>
+                <label class="switch"><input type="checkbox" data-gift-toggle aria-label="Send as a gift"><span class="switch__track"></span></label>
+              </div>
+              <div class="form-row giftbox__fields" data-gift-fields hidden>
+                <label class="field"><span class="field__label">Recipient name <span class="req">*</span></span><input class="input" name="recipient" placeholder="Recipient full name"></label>
+                <label class="field"><span class="field__label">Recipient phone <span class="req">*</span></span><div class="phone"><span class="phone__code">🇪🇬 +20</span><input class="input" type="tel" name="recipient_phone" pattern="[0-9]{10}" title="10 digits" placeholder="1000000000"></div></label>
+                <label class="field" style="grid-column:1/-1"><span class="field__label">Gift message <span class="muted">(optional)</span></span><input class="input" name="gift_message" maxlength="140" placeholder="Happy birthday from all of us!"></label>
+              </div>
+            </div>
+            <ul class="rules">
+              <li><span data-i="checkc"></span>Prices are removed from the invoice.</li>
+              <li><span data-i="checkc"></span>The order is delivered to the selected address.</li>
+              <li><span data-i="checkc"></span>Cash on delivery and store pickup are not available for gift orders.</li>
+            </ul>
+          </div>
+
+          <div class="co-sec">
+            <h2 class="co-sec__title">Shipping type</h2>
+            <div class="optrow-group" data-optgroup="shiptype">
+              <button type="button" class="optrow is-selected" data-opt="deliver">
+                <span class="optrow__icon"><span data-i="truck"></span></span>
+                <span class="optrow__body"><span class="optrow__title">Deliver to my address</span><span class="optrow__sub">Delivery fee applies under the free-delivery threshold</span></span>
+                <span class="optrow__meta" data-opt-meta="deliver">New Cairo, Fifth Settlement</span>
+              </button>
+              <button type="button" class="optrow" data-opt="pickup" data-opens="storepicker" data-feat="pickup">
+                <span class="optrow__icon"><span data-i="store"></span></span>
+                <span class="optrow__body"><span class="optrow__title">Pickup from store</span><span class="optrow__sub">Free · ready in 30 minutes at a Torta branch</span></span>
+                <span class="optrow__meta optrow__meta--prompt" data-opt-meta="pickup">Choose store</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="co-sec" data-address-block>
+            <h2 class="co-sec__title">Shipping address</h2>
+            <div class="addr-pick" data-saved-addresses></div>
+            <div class="addr-form" data-addr-form hidden>
+              <label class="field addr-label" data-addr-label><span class="field__label">Address label <span class="field__opt">(optional)</span></span><input class="input" name="addr-label" maxlength="30" placeholder="e.g. Home, Work, Mom’s place"></label>
+              <div class="form-row form-row--3" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+                <label class="field"><span class="field__label">City</span><select class="select" name="city" data-geo-city><option>Cairo</option><option>Giza</option><option>Alexandria</option></select></label>
+                <label class="field"><span class="field__label">Area</span><select class="select" name="area" data-geo-area></select></label>
+                <label class="field"><span class="field__label">District</span><select class="select" name="district" data-geo-district></select></label>
+              </div>
+              <label class="field"><span class="field__label">Street address <span class="req">*</span></span><input class="input" name="street" required data-req autocomplete="street-address" placeholder="Street name, landmark"></label>
+              <div class="form-row form-row--3">
+                <label class="field"><span class="field__label">Building <span class="req">*</span></span><input class="input" name="building" required data-req placeholder="12"></label>
+                <label class="field"><span class="field__label">Floor</span><input class="input" name="floor" placeholder="3"></label>
+                <label class="field"><span class="field__label">Apartment</span><input class="input" name="apt" placeholder="8"></label>
+              </div>
+              <label class="check"><input type="checkbox" checked><span>Save this address to my account</span></label>
+            </div>
+          </div>
+
+          <div class="co-sec" data-feat="schedule">
+            <h2 class="co-sec__title">Shipping date</h2>
+            <div class="optrow-group" data-optgroup="date">
+              <button type="button" class="optrow is-selected" data-opt="asap">
+                <span class="optrow__icon"><span data-i="instant"></span></span>
+                <span class="optrow__body"><span class="optrow__title">Instant delivery</span><span class="optrow__sub">Usually within 60–90 minutes</span></span>
+                <span class="optrow__meta" data-opt-meta="asap">Today</span>
+              </button>
+              <button type="button" class="optrow" data-opt="later" data-opens="schedule" data-feat="schedule">
+                <span class="optrow__icon"><span data-i="calendar"></span></span>
+                <span class="optrow__body"><span class="optrow__title">Schedule for later</span><span class="optrow__sub">Choose a day and a 2-hour slot</span></span>
+                <span class="optrow__meta optrow__meta--prompt" data-opt-meta="later">Pick a date &amp; time</span>
+              </button>
+            </div>
+          </div>
+
+<div class="co-sec">
+            <h2 class="co-sec__title">Payment method</h2>
+            <div class="optrow-group" data-optgroup="payment">
+              <label class="optrow is-selected" data-opt="cod" data-feat="cod">
+                <input type="radio" name="payment" value="cod" class="sr-only" checked>
+                <span class="optrow__radio"></span>
+                <span class="optrow__icon"><span data-i="cash"></span></span>
+                <span class="optrow__body"><span class="optrow__title">Cash on delivery</span></span>
+                <span class="optrow__meta" data-opt-meta="cod">Pay when it arrives</span>
+              </label>
+              <label class="optrow" data-opt="card" data-feat="card">
+                <input type="radio" name="payment" value="card" class="sr-only">
+                <span class="optrow__radio"></span>
+                <span class="optrow__icon"><span data-i="card"></span></span>
+                <span class="optrow__body"><span class="optrow__title">Credit / debit card</span><span class="optrow__sub">Secure payment page</span></span>
+                <span class="optrow__meta" data-opt-meta="card"><span class="pay-logos"><span>VISA</span><span>MC</span><span>MEEZA</span></span></span>
+              </label>
+            </div>
+            <p class="pay-none" data-pay-none role="status" hidden></p>
+            <p class="pay-hint" data-pay-hint hidden><span data-i="lock" class="i-16"></span><span>You’ll enter your card details securely on the next page.</span></p>
+            <label class="check"><input type="checkbox" required><span>I agree to the <a class="link" href="terms.html" target="_blank">Terms &amp; Conditions</a> and <a class="link" href="returns.html" target="_blank">Return Policy</a>.</span></label>
+          </div>
+
+          <div class="co-sec">
+            <button type="submit" class="btn btn--primary btn--lg btn--block" data-checkout-submit><span data-cta-label>Place order</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ SUMMARY ============ -->
+      <aside class="co__side">
+        <div class="summary" style="position:static">
+          <div class="row between"><h3 class="row" style="gap:8px"><span data-i="basket" class="i-20"></span>My cart <span class="muted" style="font-size:15px;font-weight:500" data-summary-count></span></h3><a class="link" style="font-size:13px" href="cart.html">Edit cart</a></div>
+          <div data-summary-lines></div>
+          <div data-co-meter></div>
+          <div class="promo" data-promo data-feat="promo">
+            <div class="promo__box"><span data-i="tag" class="i-18"></span><input class="input" placeholder="Promo code" data-promo-input aria-label="Promo code" autocomplete="off"><button type="button" class="btn btn--ghost btn--sm" data-promo-apply>Apply</button></div>
+            <p class="promo__msg" data-promo-msg hidden></p>
+          </div>
+          <div data-order-note></div>
+          <div class="toggle-card" style="background:var(--paper)" data-feat="wallet">
+            <span class="toggle-card__icon" style="background:var(--surface)"><span data-i="wallet"></span></span>
+            <div class="toggle-card__body"><div class="toggle-card__title">Use wallet balance</div><div class="toggle-card__sub">Available: <b data-wallet-balance></b></div></div>
+            <label class="switch"><input type="checkbox" data-wallet-toggle aria-label="Use wallet balance"><span class="switch__track"></span></label>
+          </div>
+          <div class="totals">
+            <div><span>Subtotal</span><span data-summary-sub></span></div>
+            <div><span>Delivery fees</span><span data-summary-delivery></span></div>
+            <div data-summary-discount-row hidden><span>Discount</span><span class="neg" data-summary-discount></span></div>
+            <div data-summary-wallet-row hidden><span>Wallet</span><span class="neg" data-summary-wallet></span></div>
+            <div class="grand"><span>Total<small>Including VAT</small></span><span data-summary-total></span></div>
+          </div>
+          <p class="earn-note" data-feat="points"><span data-i="coins" class="i-16"></span><span>You’ll earn <b data-earn-points></b> loyalty points with this order</span></p>
+        </div>
+      </aside>
+    </form>
+  </div>
+</section>
+
+<!-- Store picker -->
+<div class="modal" data-modal="storepicker" role="dialog" aria-label="Choose a store">
+  <div class="modal__head"><h3>Choose a store</h3><button type="button" class="icon-btn" data-close aria-label="Close"><span data-i="close"></span></button></div>
+  <div class="modal__body">
+    <div class="form-row">
+      <label class="field"><span class="field__label">City</span><select class="select" data-sp-city></select></label>
+      <label class="field"><span class="field__label">Area</span><select class="select" data-sp-area></select></label>
+    </div>
+    <div class="store-list" data-sp-list></div>
+  </div>
+  <div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancel</button><button type="button" class="btn btn--primary" data-sp-confirm disabled>Choose store</button></div>
+</div>
+
+<!-- Schedule picker -->
+<div class="modal" data-modal="schedule" role="dialog" aria-label="Schedule delivery">
+  <div class="modal__head"><h3>Schedule delivery</h3><button type="button" class="icon-btn" data-close aria-label="Close"><span data-i="close"></span></button></div>
+  <div class="modal__body">
+    <div class="days"><button type="button" class="days__arrow" data-days-prev aria-label="Earlier days"><span data-i="left" class="i-16"></span></button><div class="days__strip" data-days></div><button type="button" class="days__arrow" data-days-next aria-label="Later days"><span data-i="right" class="i-16"></span></button></div>
+    <div class="slots" data-slots></div>
+  </div>
+  <div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancel</button><button type="button" class="btn btn--primary" data-sch-confirm disabled>Schedule</button></div>
+</div>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>

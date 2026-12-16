@@ -1,0 +1,191 @@
+/* =====================================================================
+   TORTA PÂTISSERIE · shared feature pieces (same as Basic)
+   Brand layer on top of the template: tokens only (see TOKENS), plus the pieces the
+   dashboard switches (data-feat) that the template didn't have.
+   ===================================================================== */
+:root { --heading: var(--ink); --sub: var(--ink-2); --photo-bg: #FFFFFF; }
+:root[data-theme="dark"] { --price: color-mix(in srgb, #9E1B2B 45%, #fff); }
+
+/* prices */
+.price:not(.price--sale), .pcard__amt, .pdp__price, .line__price, .mega__item b { color: var(--price); }
+.ph--photo > .ph__label { display: none; }
+.gallery.gallery--single { grid-template-columns: 1fr; }
+
+/* logo (893 × 576) */
+.logo-img { height: 54px; width: auto; }
+@media (max-width: 479px) { .header .logo-img { height: 42px; } }
+.footer .logo-img { height: 72px; }
+
+/* Product photos are shot square on white: they sit on a white frame and are never cropped */
+.ph--photo:has(> img[src*="/img/products/"]) { background: var(--photo-bg); }
+.ph--photo > img[src*="/img/products/"] { object-fit: contain; }
+.line .ph--photo > img[src*="/img/products/"], .search-hit .ph--photo > img[src*="/img/products/"], .order-thumbs .ph--photo > img, .pdp-bar__img img { object-fit: contain; }
+.pdp-bar__img { background: var(--photo-bg); }
+.gallery__main .ph--photo { border-radius: var(--r-lg); }
+
+/* Hero on light artwork: ink copy, a soft paper wash on the copy side instead of the dark scrim */
+.hero--light { color: var(--ink); background: var(--surface); }
+.hero--light .hero__slide::after { background: linear-gradient(90deg, color-mix(in srgb, var(--paper) 82%, transparent) 0%, color-mix(in srgb, var(--paper) 45%, transparent) 38%, transparent 62%); }
+.hero--light .hero__content .eyebrow { color: var(--accent-text); }
+.hero--light .hero__content h1 { color: var(--heading); }
+.hero--light .hero__content .lead { color: var(--ink-2); }
+.hero--light .hero__arrow { color: var(--ink); background: color-mix(in srgb, var(--paper) 72%, transparent); border-color: var(--line-strong); }
+.hero--light .hero__arrow:hover { background: var(--paper); color: var(--ink); }
+.hero--light .hero__dots button { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.hero--light .hero__dots button.is-active::after { background: var(--brand); }
+@media (max-width: 767px) {
+  .hero--light .hero__slide::after { background: linear-gradient(0deg, color-mix(in srgb, var(--paper) 94%, transparent) 0%, color-mix(in srgb, var(--paper) 80%, transparent) 46%, transparent 72%); }
+}
+
+/* Product card: rating row, sold-out label */
+.pcard__rating { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.pcard__rating .i { color: var(--accent); width: 15px; height: 15px; }
+.pcard__rating small { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.pcard__soldout { position: absolute; right: 10px; bottom: 10px; z-index: 3; padding: 6px 12px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.pcard--soldout .pcard__img img { opacity: .5; filter: grayscale(.5); }
+.vtag--soldout { background: var(--error-bg); color: var(--error); font-weight: 600; }
+.vtag--msg { font-style: italic; }
+
+/* Product page */
+.pdp__soldout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin: 0 0 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line-strong); font-size: 14px; }
+.pdp__soldout .i { flex: none; margin-top: 2px; color: var(--muted); }
+body.is-soldout [data-p-add], body.is-soldout [data-p-buy] { opacity: .5; cursor: not-allowed; }
+.seg--sizes button { display: grid; gap: 2px; justify-items: center; padding-top: 8px; padding-bottom: 8px; height: auto; line-height: 1.25; }
+.seg--sizes small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.seg--sizes button.is-active small { color: inherit; }
+.pdp__msg { display: grid; gap: 6px; margin-top: 4px; }
+.pdp__msg small { font-size: 12.5px; }
+.pdesc { margin-top: var(--section-y-tight); max-width: 780px; }
+.pdesc__title { font-size: 24px; margin-bottom: 12px; }
+.pdesc .ptab-panel { padding: 0; border: 0; color: var(--ink-2); font-size: 16px; }
+
+/* Ingredients & allergens (dashboard "nutrition") */
+.tn__grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .7fr); gap: var(--gap); }
+.tn__block { padding: var(--s-5); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); }
+.tn__h { font-size: 18px; margin-bottom: var(--s-3); }
+.tn__layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tn__layers li { display: flex; align-items: center; gap: 12px; }
+.tn__n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--brand-50); color: var(--brand-text); font-weight: 700; font-size: 12.5px; }
+.tn__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tn__chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--warn-bg); color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.tn__note { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.tn__kcal b { display: block; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 48px; line-height: 1; color: var(--brand-text); margin-bottom: 6px; }
+.tn__kcal span { color: var(--muted); font-size: 14px; }
+@media (max-width: 900px) { .tn__grid { grid-template-columns: 1fr; } }
+
+/* Checkout: no payment method left, points earned */
+.pay-none { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin: 12px 0 14px; border-radius: var(--r); background: var(--warn-bg); font-size: 14px; }
+.pay-none .i { flex: none; margin-top: 2px; }
+.earn-note { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; color: var(--ink-2); }
+.earn-note .i { color: var(--accent-text); }
+[data-co-meter]:not(:empty) { margin: 14px 0 4px; }
+
+/* Home: flash sale band */
+.flash-band__head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--gap); flex-wrap: wrap; margin-bottom: var(--head-gap); }
+.flash-band h2 { font-size: calc(clamp(26px, 2.7vw, 38px) * var(--display-scale, 1)); margin-top: 12px; }
+.flash-band__head p { margin-top: 6px; }
+.flash-band__timer { display: grid; gap: 10px; justify-items: start; }
+.flash-band__timer small { font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* Top bar: phones show the announcement even during a flash sale; with it off, the bar goes */
+@media (max-width: 767px) {
+  html[data-ly-flash="on"] body .topbar__promo { display: flex; }
+  html[data-f-announcement="off"] .topbar { display: none; }
+}
+
+/* WhatsApp chat (dashboard "whatsapp") */
+.wa-fab { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 18px 0 14px; border-radius: 999px; background: var(--whatsapp); color: var(--on-whatsapp); font-weight: 700; font-size: 14px; box-shadow: var(--shadow-lg); transition: transform .2s var(--ease), bottom .25s var(--ease); }
+.wa-fab svg { width: 26px; height: 26px; }
+.wa-fab:hover { transform: translateY(-2px); }
+.wa-fab:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 767px) {
+  .wa-fab { width: 52px; padding: 0; justify-content: center; }
+  .wa-fab__label { display: none; }
+  body.sticky-buy-on .wa-fab { bottom: 84px; }
+}
+body[data-page="checkout"] .wa-fab, body[data-page="payment"] .wa-fab { display: none; }
+
+/* A page whose feature is switched off in the dashboard */
+.gate { max-width: 580px; margin: 0 auto; text-align: center; display: grid; justify-items: center; gap: 10px; padding: var(--s-8) 0; }
+.gate .eyebrow { margin-bottom: 0; }
+.gate__icon { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-50); color: var(--brand-text); margin-bottom: 6px; }
+.gate h1 { font-size: calc(clamp(28px, 3.4vw, 40px) * var(--display-scale, 1)); }
+.gate__ctas { justify-content: center; margin-top: 14px; }
+
+/* Promo tiles on light artwork: the same paper wash as the hero, ink copy */
+.promo-band .promo-tile--light:not(.is-art)::after { background: linear-gradient(90deg, color-mix(in srgb, var(--paper) 88%, transparent) 0%, color-mix(in srgb, var(--paper) 55%, transparent) 40%, transparent 66%); }
+.promo-band .promo-tile--light:not(.is-art) .promo-tile__body { color: var(--ink); text-shadow: none; }
+.promo-band .promo-tile--light:not(.is-art) .promo-tile__body h3 { color: var(--heading); }
+@media (max-width: 767px) { .promo-band .promo-tile--light:not(.is-art)::after { background: linear-gradient(0deg, color-mix(in srgb, var(--paper) 92%, transparent), transparent 75%); } }
+
+
+
+/* =====================================================================
+   TORTA PREMIUM · bright pâtisserie layer
+   Palette: strawberry (actions) · mango (accents) · blueberry (prices) · plum ink,
+   blush surfaces, and one pop colour per flavour (--tone) that pages and cards pick up.
+   ===================================================================== */
+:root:not([data-theme="dark"]) {
+  --paper: #FFFFFF; --surface: #FFF3F6; --surface-2: #FFE6EE; --line: #F5DDE5; --line-strong: #EBC3D1;
+  --ink: #2A1030; --ink-2: #5B3A60; --muted: #7C6680; --price: #5B3BE0;
+  --pop-strawberry: #FF4F81; --pop-mango: #FFB21E; --pop-mint: #2FC79A; --pop-sky: #4DA8FF; --pop-lilac: #9B7BFF; --pop-tangerine: #FF7A3D;
+  --shadow: 0 10px 28px -10px rgba(122, 20, 72, .22); --shadow-lg: 0 28px 56px -18px rgba(122, 20, 72, .3);
+}
+:root { --heading: var(--ink); --sub: var(--ink-2); --photo-bg: #FFFFFF; }
+body { background: var(--paper); }
+h1, h2, .h1, .h2 { letter-spacing: -.02em; }
+
+/* ---------- product cards: the dessert sits on its own flavour tint ---------- */
+.pcard { --tone: var(--pop-strawberry); }
+.pcard .pcard__media, .pcard .ph--photo:has(> img[src*="/img/products/"]) { background: color-mix(in srgb, var(--tone) 14%, #fff); }
+.pcard .ph--photo > img[src*="/img/products/"] { mix-blend-mode: multiply; transition: transform .5s cubic-bezier(.2, .9, .25, 1.3); }
+.pcard:hover .ph--photo > img[src*="/img/products/"] { transform: scale(1.07) rotate(-2.5deg) translateY(-4px); }
+.pcard:hover .pcard__media { background: color-mix(in srgb, var(--tone) 24%, #fff); }
+.pcard .pcard__media { transition: background-color .35s ease; border-radius: var(--r-lg); overflow: hidden; }
+.pcard__name { color: var(--ink); }
+
+/* ---------- flavour colour on the product page ---------- */
+.tp-toned .gallery__main .ph--photo, .tp-toned .gallery__thumbs .ph--photo { background: color-mix(in srgb, var(--tone) 16%, #fff) !important; }
+.tp-toned .gallery .ph--photo > img[src*="/img/products/"] { mix-blend-mode: multiply; }
+.tp-toned .gallery__main .ph--photo { transition: transform .6s cubic-bezier(.2, .9, .25, 1.2); }
+.tp-toned .pdp__title, .tp-toned h1 { color: var(--ink); }
+
+/* ---------- category tiles in their counter colour ---------- */
+.tp-cat { --tint: color-mix(in srgb, var(--tone) 16%, #fff); }
+.cats-tiles .tp-cat, .cats-grid .tp-cat { background: var(--tint) !important; }
+.tp-cat img[src*="/img/products/"] { mix-blend-mode: multiply; transition: transform .5s cubic-bezier(.2, .9, .25, 1.3); }
+.tp-cat:hover img[src*="/img/products/"] { transform: scale(1.06) rotate(2deg); }
+
+/* ---------- hero: simple photo banner slider ---------- */
+.tp-hero { position: relative; overflow: clip; color: var(--ink); }
+.tp-hero__track { position: relative; height: clamp(440px, 46vw, 680px); }
+.tp-slide { position: absolute; inset: 0; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity .7s ease, visibility 0s .7s; }
+.tp-slide.is-on { opacity: 1; visibility: visible; transition: opacity .7s ease; }
+.tp-slide__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% center; }
+.tp-slide.is-on .tp-slide__img { animation: tpZoom 7s ease-out both; }
+.tp-slide__copy { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.tp-slide__copy > * { max-width: min(30ch, 40%); }
+.tp-slide__kicker { font: 600 clamp(22px, 2vw, 30px)/1 var(--font-eyebrow); color: var(--ink); }
+.tp-slide__title { font-family: var(--font-display); font-weight: 800; font-size: clamp(40px, 5vw, 76px); line-height: .96; letter-spacing: -.03em; margin: 12px 0 16px; color: var(--ink); text-wrap: balance; max-width: 12ch; }
+.tp-slide__text { font-size: clamp(15px, 1.2vw, 18px); line-height: 1.55; color: color-mix(in srgb, var(--ink) 85%, transparent); max-width: 34ch; }
+.tp-slide__cta { margin-top: 26px; background: var(--ink); color: #fff; height: 54px; padding: 0 28px; border-radius: 999px; font-weight: 700; display: inline-flex; align-items: center; border: 0; }
+.tp-slide__cta:hover { background: #fff; color: var(--ink); }
+.tp-slide.is-on .tp-slide__copy > * { animation: tpRise .6s ease both; }
+.tp-slide.is-on .tp-slide__copy > :nth-child(2) { animation-delay: .08s } .tp-slide.is-on .tp-slide__copy > :nth-child(3) { animation-delay: .16s } .tp-slide.is-on .tp-slide__copy > :nth-child(4) { animation-delay: .24s }
+.tp-hero__nav { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; align-items: center; gap: 10px; }
+.tp-hero__arrow { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .85); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.tp-hero__arrow:hover { background: #fff; }
+.tp-hero__dots { display: flex; gap: 8px; }
+.tp-hero__dots button { width: 10px; height: 10px; border-radius: 99px; border: 0; padding: 0; background: rgba(42, 16, 48, .28); cursor: pointer; transition: width .3s ease, background-color .3s ease; }
+.tp-hero__dots button[aria-selected="true"] { width: 30px; background: var(--ink); }
+@keyframes tpZoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes tpRise { from { transform: translateY(14px); opacity: 0; } }
+@media (max-width: 767px) {
+  .tp-hero__track { height: auto; display: grid; }
+  .tp-slide { position: relative; grid-area: 1 / 1; }
+  .tp-slide__img { position: relative; height: auto; aspect-ratio: 4 / 3; object-position: 78% center; }
+  .tp-slide__copy { padding-top: 22px; padding-bottom: 84px; }
+  .tp-slide__copy > * { max-width: none; }
+  .tp-hero__nav { bottom: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .tp-slide, .tp-slide__img, .tp-slide__copy > * { animation: none !important; transition: none !important; } }

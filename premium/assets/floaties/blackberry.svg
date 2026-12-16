@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 124">
+  <defs>
+    <radialGradient id="d" cx="35%" cy="30%" r="70%">
+      <stop offset="0" stop-color="#7b3a86"/>
+      <stop offset=".6" stop-color="#3e1347"/>
+      <stop offset="1" stop-color="#1d0722"/>
+    </radialGradient>
+  </defs>
+  <g>
+    <circle cx="55" cy="40" r="13" fill="url(#d)"/><circle cx="33" cy="48" r="13" fill="url(#d)"/><circle cx="77" cy="48" r="13" fill="url(#d)"/>
+    <circle cx="22" cy="68" r="13" fill="url(#d)"/><circle cx="44" cy="64" r="13" fill="url(#d)"/><circle cx="66" cy="64" r="13" fill="url(#d)"/><circle cx="88" cy="68" r="13" fill="url(#d)"/>
+    <circle cx="30" cy="88" r="13" fill="url(#d)"/><circle cx="54" cy="86" r="13" fill="url(#d)"/><circle cx="78" cy="88" r="13" fill="url(#d)"/>
+    <circle cx="42" cy="106" r="12" fill="url(#d)"/><circle cx="66" cy="106" r="12" fill="url(#d)"/>
+  </g>
+  <g fill="#fff" fill-opacity=".7">
+    <circle cx="51" cy="35" r="3"/><circle cx="29" cy="43" r="3"/><circle cx="73" cy="43" r="3"/><circle cx="18" cy="63" r="3"/><circle cx="40" cy="59" r="3"/>
+    <circle cx="62" cy="59" r="3"/><circle cx="84" cy="63" r="3"/><circle cx="26" cy="83" r="3"/><circle cx="50" cy="81" r="3"/><circle cx="74" cy="83" r="3"/>
+    <circle cx="38" cy="101" r="2.6"/><circle cx="62" cy="101" r="2.6"/>
+  </g>
+  <path d="M55 28c-6-6-16-6-22-2 7 0 12 2 16 6M55 28c5-7 15-9 22-5-7 1-12 3-15 7M55 28V8" fill="none" stroke="#3f8a35" stroke-width="5" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>Torta art gallery</title>
+<style>body{margin:0;background:#F6EEE4;font:12px system-ui}.g{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:8px}.c{background:var(--t);border-radius:12px;padding:4px;text-align:center}.c svg{width:100%;height:auto;display:block}</style>
+<div class="g" id="g"></div>
+<script src="../shared/torta-art.js"></script><script src="../shared/torta-data.js"></script>
+<script>g.innerHTML=TortaData.PRODUCTS.map(p=>`<div class="c" style="--t:${p.tone}">${TortaArt.render(p.art)}<b>${p.id}</b> ${p.name}</div>`).join("")</script>

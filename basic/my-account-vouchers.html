@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vouchers — Torta Pâtisserie</title>
+  <meta name="description" content="Torta is a Cairo pâtisserie: layered cakes, dessert jars, fresh-baked biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.">
+  <meta name="theme-color" content="#E0195A">
+  <link rel="icon" href="../shared/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400..700&family=Cairo:wght@400;500;600;700&display=swap">
+  <script src="../shared/torta-data.js"></script>
+  <script src="../shared/torta-control.js" data-design="basic" data-page="account"></script>
+  <script src="assets/theme.js"></script>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/torta-glue.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/store-media.js"></script>
+</head>
+<body data-page="account" data-account="vouchers">
+<div id="site-header"></div>
+<main>
+<div data-account-main>
+  <div class="acct__title"><h1>Vouchers</h1><button type="button" class="btn btn--pop" data-open-voucher="add"><span data-i="plus" class="i-18"></span>Add voucher</button></div>
+
+<div class="seg seg--lg" data-v-tabs><button type="button" class="is-active" data-f="active">Available <span data-v-n="active"></span></button><button type="button" data-f="used">Used &amp; expired <span data-v-n="used"></span></button></div>
+<p class="muted acct__lead">Apply a voucher and its amount goes straight to your wallet.</p>
+<div class="grid g-2" data-vouchers></div>
+
+</div>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>
