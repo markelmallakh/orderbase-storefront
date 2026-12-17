@@ -12,7 +12,8 @@
  *   promo tiles, auth art          → promo-1..3 (rotating)
  *   other content placeholders     → brand images, then banners
  */
-(function () {
+// Starts once torta-live.js has the admin's catalogue (and the shopper's account)
+TortaLive.ready(function () {
   "use strict";
   var S = window.OB_STORE;
   if (!S) return;
@@ -191,4 +192,4 @@
     queued = true;
     requestAnimationFrame(function () { queued = false; brush(document); fill(document); });
   }).observe(document.body, { childList: true, subtree: true });
-})();
+});

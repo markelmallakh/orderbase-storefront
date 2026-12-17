@@ -5,7 +5,8 @@
    - flavour colour on product pages and category tiles
    Everything reads the live catalogue (window.OB), so dashboard changes show here too.
    ===================================================================== */
-(function () {
+// Starts once torta-live.js has the admin's catalogue (and the shopper's account)
+TortaLive.ready(function () {
   "use strict";
   var D = window.TortaData, OB = window.OB;
   if (!D || !OB) return;
@@ -190,4 +191,4 @@
   }
   function boot() { journey(); hero(); productTone(); catCards(); catTones(); setTimeout(function () { catCards(); catTones(); }, 400); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
-})();
+});

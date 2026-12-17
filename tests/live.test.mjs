@@ -1,0 +1,154 @@
+// node --test tests/
+// shared/torta-live.js: the admin's answers become the TortaData the designs read.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+const SRC = readFileSync(new URL('../shared/torta-live.js', import.meta.url), 'utf8');
+
+const API = {
+  'public/store': {
+    data: {
+      name: 'Torta', tagLine: 'Baked every morning', currency: 'EGP',
+      delivery: { fee: 60, freeAbove: 1500 },
+      announcement: { text: '10% off with TORTA10', couponCode: 'TORTA10' },
+      contacts: { phone: '19000' },
+    },
+  },
+  'public/categories': { data: [{ id: 1, slug: 'cakes', name: 'Cakes', description: 'Whole cakes', image: 'https://m/c.jpg', subcategories: [{ name: 'Classic' }] }] },
+  'public/products?perPage=100': {
+    data: [
+      {
+        id: 44, sku: 'TORTA-C02', slug: 'red-velvet', name: 'Red velvet', price: 450, oldPrice: null,
+        category: { slug: 'cakes' }, subcategory: { name: 'Classic' }, inStock: false, flashSaleId: 9,
+        image: 'https://m/rv.jpg', cutout: '', rating: null, reviewCount: 0,
+        sizes: [{ id: 7, label: 'Small', price: 450 }, { id: 8, label: 'Large', price: 900 }],
+      },
+    ],
+  },
+  'public/branches': {
+    data: [{ id: 3, name: 'Zamalek', city: 'Cairo', area: 'Zamalek', address: '26th of July St', weeklyHours: null, pickup: true, delivery: false, openNow: true }],
+  },
+  'public/banners': { data: [{ spot: 'hero_slider', banners: [{ image: 'https://m/hero-1.jpg', title: 'Cakes', link: { type: 'category', value: 'cakes' } }] }] },
+  'public/flash-sale': { data: null },
+};
+
+function load(responses = API, token = null) {
+  const store = new Map(token ? [['ob-torta-token', token]] : []);
+  const calls = [];
+  const document = {
+    currentScript: { src: 'https://shop.test/torta-store/standard/../shared/torta-live.js' },
+    readyState: 'complete',
+    documentElement: { classList: { add() {}, remove() {} } },
+    body: null,
+    head: { appendChild() {} },
+    createElement: () => ({}),
+    addEventListener() {},
+  };
+  const window = {
+    TortaData: {
+      PRODUCTS: [{ id: 'c02', tone: 'rose', art: { kind: 'cake' }, layers: ['sponge'] }],
+      CATEGORIES: [{ slug: 'cakes', tone: 'pink', tint: '#fee' }],
+      BANNERS: [{ src: 'img/hero-1.jpg', tone: 'dark', alt: 'A cake' }],
+    },
+  };
+  const ctx = {
+    window, document, location: { href: 'https://shop.test/torta-store/standard/index.html', pathname: '/torta-store/standard/index.html', search: '' },
+    URL, URLSearchParams, JSON, Promise, Date, Math, RegExp, String, setTimeout, clearTimeout, console,
+    matchMedia: () => ({ matches: false }),
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
+    sessionStorage: { getItem: () => '{}', setItem() {} },
+    DOMParser: class { parseFromString(h) { return { body: { textContent: String(h).replace(/<[^>]+>/g, ' ') } }; } },
+    fetch: async (url, init) => {
+      const path = url.replace('https://shop.test/torta-store/api/', '');
+      calls.push({ path, init });
+      if (!(path in responses)) return { ok: false, status: 404, json: async () => ({ message: 'Not found' }) };
+      const r = responses[path];
+      if (r instanceof Error) return Promise.reject(r);
+      if (r.status) return { ok: false, status: r.status, json: async () => ({ message: 'Refused' }) };
+      return { ok: true, status: 200, json: async () => r };
+    },
+  };
+  vm.runInNewContext(SRC, ctx);
+  return { window, calls, ready: new Promise((res) => window.TortaLive.ready(res)) };
+}
+
+test('a product keeps its design art and takes the admin\'s facts, keyed by the SKU\'s tail', async () => {
+  const { window, ready } = load();
+  await ready;
+  const [p] = window.TortaData.PRODUCTS;
+  assert.equal(p.id, 'c02');
+  assert.equal(p.apiId, 44);
+  assert.equal(p.price, 450);
+  assert.equal(p.soldOut, true);
+  assert.equal(p.flash, true);
+  assert.deepEqual(p.art, { kind: 'cake' });
+  assert.deepEqual([...p.sizes], ['Small', 'Large']);
+  assert.deepEqual([...p.sizeX], [1, 2]);
+  assert.deepEqual([...p.sizeIds], [7, 8]);
+});
+
+test('the store, categories, branches and banners are the admin\'s', async () => {
+  const { window, ready } = load();
+  await ready;
+  const D = window.TortaData;
+  assert.equal(D.CONFIG.deliveryFee, 60);
+  assert.equal(D.CONFIG.freeShippingAt, 1500);
+  assert.match(D.CONFIG.announcement, /<b>TORTA10<\/b>/);
+  assert.equal(D.CATEGORIES[0].tone, 'pink');
+  assert.equal(D.CATEGORIES[0].line, 'Whole cakes');
+  assert.equal(D.BRANCHES.Cairo.Zamalek[0].id, 3);
+  assert.equal(D.BRANCHES.Cairo.Zamalek[0].pickup, true);
+  assert.equal(D.BANNERS[0].link, 'shop.html?cat=cakes');
+  assert.equal(D.BANNERS[0].tone, 'dark');
+});
+
+test('a shop that cannot be reached never starts the page', async () => {
+  const { window } = load({ ...API, 'public/store': new Error('offline') });
+  let started = false;
+  window.TortaLive.ready(() => { started = true; });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(started, false);
+});
+
+test('a token the API refuses leaves a signed-out visitor, not a broken page', async () => {
+  const refused = { status: 401 };
+  const shop = ['me', 'me/addresses', 'me/favourites', 'me/wallet', 'me/points', 'me/vouchers', 'me/orders?page=1'];
+  const { window, ready } = load({ ...API, ...Object.fromEntries(shop.map((p) => ['shop/' + p, refused])) }, 'expired');
+  await ready;
+  assert.equal(window.TortaLive.signedIn(), false);
+});
+
+test('an admin order reads as the account pages expect', async () => {
+  const { window, ready } = load();
+  await ready;
+  const v = window.TortaLive.orderView({
+    id: 12, number: 'TRT-1012', statusLabel: 'Preparing', stage: 1, steps: ['Placed', 'Preparing', 'On the way', 'Delivered'],
+    placedAt: '2026-12-17T10:00:00Z', paymentMethod: 'card', paymentStatus: 'paid', deliveryType: 'delivery',
+    address: { street: '9 Road', area: 'Maadi', city: 'Cairo' }, subtotal: 900, shippingFee: 60, discount: 90, total: 870,
+    items: [{ productId: 44, sku: 'TORTA-C02', quantity: 2, name: 'Red velvet', image: 'x', unitPrice: 450, total: 900 }],
+  });
+  assert.equal(v.id, 'TRT-1012');
+  assert.equal(v.step, 1);
+  assert.equal(v.payment, 'Card · paid');
+  assert.equal(v.items[0][0], 'c02');
+  assert.equal(v.totals.total, 870);
+  assert.equal(v.ship, 'Delivery — 9 Road, Maadi, Cairo');
+});
+
+test('a basket line carries the admin\'s product, size and cake message', async () => {
+  const { window, ready } = load();
+  await ready;
+  const line = window.TortaLive.lineOf({ id: 'c02', qty: 2, v: 'Large · Message: Happy birthday' });
+  assert.equal(line.productId, 44);
+  assert.equal(line.variationId, 8);
+  assert.equal(line.quantity, 2);
+  assert.equal(line.note, 'Cake message: "Happy birthday"');
+});
+
+test('a sized product added without a size is sold in its first size', async () => {
+  const { window, ready } = load();
+  await ready;
+  assert.equal(window.TortaLive.lineOf({ id: 'c02', qty: 1, v: '' }).variationId, 7);
+});

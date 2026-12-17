@@ -1,8 +1,8 @@
 /*
  * store.js — Torta Pâtisserie (OrderBase Basic design).
- * Builds window.OB_STORE from the shared demo data (../shared/torta-data.js) and the
- * dashboard's control layer (../shared/torta-control.js), so prices, sold-out flags, hidden
- * products, the flash sale, delivery fees and the announcement all follow the dashboard.
+ * Builds window.OB_STORE from TortaData once ../shared/torta-live.js has filled it from the
+ * Orderbase admin: prices, sold-out flags, the flash sale, delivery fees and the announcement
+ * are the admin's. The demo control layer (../shared/torta-control.js) only switches features.
  * app.js reads OB_STORE before it renders anything; store-media.js puts the images in.
  *   config      brand, logo, currency, delivery fee, contact (merged into app.js CONFIG)
  *   categories  [{ slug, name, icon, subs, menu, img, line }]
@@ -14,9 +14,10 @@
  * Every image comes from TortaData (paths there are relative to shared/); nothing here names a file.
  * Missing images fall back: category → its first product photo; banners → product photos.
  */
-(function () {
+// Starts once torta-live.js has the admin's catalogue (and the shopper's account)
+TortaLive.ready(function () {
   "use strict";
-  var D = window.TortaData, C = window.TortaCtl;
+  var D = window.TortaData;
   if (!D) return;
   var SHARED = "../shared/";
   // TortaData paths are relative to shared/ ("img/products/c01.jpg"); absolute URLs pass through
@@ -27,8 +28,8 @@
     return /^(https?:|data:|\/|\.\.\/)/.test(x) ? x : SHARED + x;
   }
   function srcs(a) { return (a || []).map(src).filter(Boolean); }
-  var cfg = C ? C.config() : D.CONFIG;
-  var list = C ? C.products() : D.PRODUCTS;
+  var cfg = D.CONFIG;
+  var list = D.PRODUCTS;
   var ICONS = { cakes: "star", jars: "sparkle", biscuits: "box", petits: "heart", gifts: "gift" };
   var catName = {};
   D.CATEGORIES.forEach(function (c) { catName[c.slug] = c.name; });
@@ -42,9 +43,10 @@
       desc: p.desc, short: p.short, allergens: p.allergens || [], kcal: p.kcal || 0, layers: p.layers || [],
       soldOut: !!p.soldOut, flash: !!p.flash, featured: !!p.featured,
       img: img || images[0] || "", images: images,
-      tone: p.tone || "", cutout: p.cleanCut ? src(p.cutout) : ""
+      tone: p.tone || "", cutout: p.cleanCut ? src(p.cutout) : "",
+      apiId: p.apiId, sku: p.sku, art: p.art
     };
-    if (p.sizes) { q.sizes = p.sizes.slice(); q.sizeX = (p.sizeX || []).slice(); }
+    if (p.sizes) { q.sizes = p.sizes.slice(); q.sizeX = (p.sizeX || []).slice(); q.sizeIds = (p.sizeIds || []).slice(); }
     return q;
   });
   // Featured products (dashboard) lead every list
@@ -78,7 +80,7 @@
   Object.keys(D.BRANCHES).forEach(function (city) {
     branches[city] = {};
     Object.keys(D.BRANCHES[city]).forEach(function (area) {
-      branches[city][area] = D.BRANCHES[city][area].map(function (b) { return { name: b.name, addr: b.addr, hours: b.hours, type: "branch" }; });
+      branches[city][area] = D.BRANCHES[city][area].map(function (b) { return { id: b.id, name: b.name, addr: b.addr, hours: b.hours, phone: b.phone, lat: b.lat, lng: b.lng, pickup: b.pickup, delivery: b.delivery, openNow: b.openNow, type: "branch" }; });
     });
   });
 
@@ -95,8 +97,8 @@
       phone: cfg.phone,
       email: cfg.email,
       whatsapp: cfg.whatsapp,
-      walletStart: 250,
-      pointsStart: 1240,
+      walletStart: 0,
+      pointsStart: 0,
       pointsPerCurrency: 10,
       askLocation: true
     },
@@ -115,4 +117,4 @@
     pageImages: { contact: brandImages[0] || banners[0] || "" },
     catName: catName
   };
-})();
+});

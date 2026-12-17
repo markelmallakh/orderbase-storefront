@@ -10,7 +10,8 @@
    through assets/store.js; ../shared/torta-control.js (window.TortaCtl) switches features.
    Page gates, blog articles, store copy and live updates live in assets/torta-glue.js.
    ===================================================================== */
-(function () {
+// Starts once torta-live.js has the admin's catalogue (and the shopper's account)
+TortaLive.ready(function () {
   "use strict";
 
   /* ================================================================
@@ -39,8 +40,6 @@
     SWEET50: { type: "amount", value: 50 },
     BIRTHDAY20: { type: "percent", value: 20 }
   };
-  // Wallet top-up vouchers (redeemed on the wallet page)
-  var WALLET_VOUCHERS = { GIFT100: 100, GIFT250: 250, GIFT500: 500 };
 
   var CATEGORIES = [
     { slug: "new", name: "New Arrivals", icon: "sparkle", subs: ["This week", "Back in stock", "Limited drops", "Coming soon"] },
@@ -127,37 +126,32 @@
   var SLOTS = ["10:00 AM – 12:00 PM", "12:00 PM – 2:00 PM", "2:00 PM – 4:00 PM", "4:00 PM – 6:00 PM", "6:00 PM – 8:00 PM", "8:00 PM – 10:00 PM"];
 
   var ORDER_STATUSES = ["Placed", "Preparing", "On the way", "Delivered"];
-  var ORDERS = [
-    { id: "100245", date: "Nov 24, 2026", status: "On the way", step: 2, items: [["p01", 1, "Medium"], ["p04", 2, ""]], payment: "Cash on delivery", ship: "Deliver to address" },
-    { id: "100231", date: "Nov 12, 2026", status: "Delivered", step: 3, items: [["p03", 1, "12 pcs"]], payment: "Credit card •••• 4242", ship: "Deliver to address" },
-    { id: "100198", date: "Oct 30, 2026", status: "Delivered", step: 3, items: [["p10", 1, "Large"], ["p09", 3, ""], ["p12", 1, ""]], payment: "Wallet + card", ship: "Pickup from store" },
-    { id: "100170", date: "Oct 02, 2026", status: "Cancelled", step: -1, items: [["p06", 1, ""]], payment: "Cash on delivery", ship: "Deliver to address" },
-    { id: "100142", date: "Sep 18, 2026", status: "Delivered", step: 3, items: [["p14", 2, "Small"]], payment: "Credit card •••• 4242", ship: "Deliver to address" }
-  ];
-  // Vouchers are wallet credit: applying one adds its amount to the wallet (demo codes to add: TORTA150, SWEET100)
-  var ADDABLE_VOUCHERS = {
-    TORTA150: { title: "Wallet credit", value: 150, until: "Mar 31, 2027" },
-    SWEET100: { title: "Wallet credit", value: 100, until: "Feb 28, 2027" }
-  };
-  var VOUCHERS = [
-    { code: "WELCOME100", title: "Welcome gift", value: 100, until: "Dec 31, 2026", used: false },
-    { code: "BDAY250", title: "Birthday treat", value: 250, until: "Jan 15, 2027", used: false },
-    { code: "SILVER75", title: "Silver member reward", value: 75, until: "Feb 01, 2027", used: false },
-    { code: "SUMMER50", title: "Summer credit", value: 50, until: "Aug 31, 2026", used: true }
-  ];
+  // The shopper's own orders, vouchers, tiers and details come from the Orderbase admin
+  // (shared/torta-live.js); a visitor who is not signed in has none.
+  var LIVE = window.TortaLive, ACCT = LIVE.account;
+  var ORDERS = ACCT.orders || [];
+  function shortDate(iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : ""; }
+  // Vouchers are wallet credit the shop sent this shopper (Loyalty → Vouchers in the admin)
   function voucherList() {
-    var applied = load("applied-vouchers", []);
-    return load("added-vouchers", []).map(function (c) { var v = ADDABLE_VOUCHERS[c]; return v ? { code: c, title: v.title, value: v.value, until: v.until, used: false, fresh: true } : null; }).filter(Boolean).concat(VOUCHERS.map(function (v) { return Object.assign({}, v); }))
-      .map(function (v) { if (applied.indexOf(v.code) > -1) v.used = true; return v; });
+    return (ACCT.vouchers || []).map(function (v) {
+      return { code: v.code, title: "Wallet credit", value: v.amount, until: shortDate(v.expiresAt), used: v.status !== "available", status: v.status };
+    });
   }
   function activeVouchers() { return voucherList().filter(function (v) { return !v.used; }).length; }
-  var TIERS = [
-    { name: "Bronze", from: 0, perk: "1 point per 1 EGP" },
-    { name: "Silver", from: 1000, perk: "1.25× points" },
-    { name: "Gold", from: 2500, perk: "1.5× points + free delivery" },
-    { name: "Platinum", from: 5000, perk: "2× points + gifts" }
-  ];
-  var USER = { first: "Nour", last: "Hassan", email: "nour.hassan@example.com", phone: "1000000000", birthday: "1995-01-01" };
+  var TIERS = ((ACCT.points && ACCT.points.tiers) || []).map(function (t) {
+    var per = Math.round(100 / t.currencyPerPoint) / 100;
+    return { name: t.name, from: t.minPoints, perk: per + " point" + (per === 1 ? "" : "s") + " per 1 " + CONFIG.currency };
+  });
+  // Points earned on a spend, at the shopper's tier (a visitor's: the first): spend ÷ the tier's
+  // currencyPerPoint, as the admin earns them (docs/api/loyalty.md, "Earning")
+  function earnOn(amount) {
+    var tiers = (ACCT.points && ACCT.points.tiers) || (window.TortaData.LOYALTY && window.TortaData.LOYALTY.tiers) || [];
+    var t = (ACCT.points && ACCT.points.tier) || tiers[0];
+    return t && t.currencyPerPoint ? Math.floor(amount / t.currencyPerPoint) : 0;
+  }
+  if (!TIERS.length) TIERS = [{ name: "Member", from: 0, perk: "" }];
+  var ME = ACCT.me;
+  var USER = ME ? { first: ME.name || "", last: ME.lastName || "", email: ME.email || "", phone: ME.phone || "", birthday: ME.birthdate || "", gender: ME.gender || "" } : { first: "", last: "", email: "", phone: "", birthday: "", gender: "" };
 
   /* ---- Store data: assets/store.js (OrderBase Generator) ---- */
   // Demo content (orders, demo cart, favourites, thank-you page) only ever uses products with real photos,
@@ -175,15 +169,6 @@
       var withImg = PRODUCTS.filter(function (p) { return p.img; }), by = {}, cats = [];
       (withImg.length ? withImg : PRODUCTS).forEach(function (p) { if (!by[p.cat]) { by[p.cat] = []; cats.push(p.cat); } by[p.cat].push(p); });
       for (var r = 0; SHOWCASE.length < (withImg.length || PRODUCTS.length); r++) cats.forEach(function (c) { if (by[c][r]) SHOWCASE.push(by[c][r]); });
-      // Demo orders point at the template's products: re-point them at this store's photo products
-      var n = 0;
-      ORDERS.forEach(function (o) {
-        o.items.forEach(function (it) {
-          var p = SHOWCASE[(6 + n++) % SHOWCASE.length];
-          it[0] = p.id;
-          it[2] = p.sizes ? p.sizes[0] : "";
-        });
-      });
     }
   })();
 
@@ -204,32 +189,31 @@
     mem[key] = val;
     try { localStorage.setItem("ob-torta-" + key, JSON.stringify(val)); } catch (e) {}
   }
+  // The basket lives in the browser until checkout, and is fed to the admin's Open carts on every
+  // change. Everything else is the shopper's account in the admin (shared/torta-live.js).
   var Store = {
-    cart: function () { return load("cart", function () { return SHOWCASE.slice(0, 2).map(function (p) { return { id: p.id, qty: 1, v: [p.sizes && p.sizes[0], p.colors && p.colors[0].name].filter(Boolean).join(" · ") }; }); }); },
-    setCart: function (c) { persist("cart", c); emit("cart"); },
-    favs: function () { return load("favs", SHOWCASE.slice(2, 6).map(function (p) { return p.id; })); },
+    cart: function () { return load("cart", []); },
+    setCart: function (c) { persist("cart", c); emit("cart"); LIVE.feedCart(c); },
+    favs: function () { return LIVE.signedIn() ? ACCT.favourites.slice() : load("favs", []); },
     viewed: function () { return load("viewed", []); },
-    setFavs: function (f) { persist("favs", f); emit("favs"); },
-    wallet: function () { return load("wallet", CONFIG.walletStart); },
-    setWallet: function (w) { persist("wallet", Math.max(0, Math.round(w * 100) / 100)); emit("wallet"); },
+    setFavs: function (f) {
+      if (!LIVE.signedIn()) { persist("favs", f); emit("favs"); return; }
+      var before = ACCT.favourites.slice();
+      ACCT.favourites = f.slice();
+      emit("favs");
+      var add = f.filter(function (id) { return before.indexOf(id) < 0; }), drop = before.filter(function (id) { return f.indexOf(id) < 0; });
+      Promise.all(add.map(function (id) { return LIVE.api("PUT", "shop/me/favourites/" + byId(id).apiId); })
+        .concat(drop.map(function (id) { var pr = byId(id); return pr ? LIVE.api("DELETE", "shop/me/favourites/" + pr.apiId) : null; })))
+        .catch(function (e) { ACCT.favourites = before; emit("favs"); toast(e.message, "error"); });
+    },
+    wallet: function () { return ACCT.wallet ? ACCT.wallet.balance : 0; },
     walletTx: function () {
-      return load("wallet-tx", [
-        { t: "Refund — Order #100170", a: 240, d: "Oct 03, 2026" },
-        { t: "Paid — Order #100198", a: -300, d: "Oct 30, 2026" },
-        { t: "Voucher GIFT250 redeemed", a: 250, d: "Sep 10, 2026" },
-        { t: "Points converted", a: 60, d: "Aug 22, 2026" }
-      ]);
+      return ((ACCT.wallet && ACCT.wallet.history) || []).map(function (h) {
+        return { t: h.reason || (h.orderId ? "Order #" + h.orderId : h.type.charAt(0).toUpperCase() + h.type.slice(1)), a: h.amount, d: shortDate(h.date) };
+      });
     },
-    addTx: function (t, a) { var l = Store.walletTx(); l.unshift({ t: t, a: a, d: today() }); persist("wallet-tx", l); },
-    points: function () { return load("points", CONFIG.pointsStart); },
-    setPoints: function (p) { persist("points", Math.max(0, Math.round(p))); emit("points"); },
-    addresses: function () {
-      return load("addresses", [
-        { id: "a1", label: "Home", name: "Nour Hassan", phone: "1000000000", city: "Cairo", area: "New Cairo", district: "Fifth Settlement", lat: 30.0283, lng: 31.4086, street: "90th Street North, near Point 90 Mall", building: "12", floor: "3", apt: "8", type: "apartment", def: true },
-        { id: "a2", label: "Work", name: "Nour Hassan", phone: "1000000000", city: "Giza", area: "Sheikh Zayed", district: "District 2", lat: 30.0512, lng: 30.9718, street: "Business park, Tower B", building: "B", floor: "5", apt: "502", type: "office", def: false }
-      ]);
-    },
-    setAddresses: function (a) { persist("addresses", a); emit("addresses"); },
+    points: function () { return ACCT.points ? ACCT.points.points : 0; },
+    addresses: function () { return ACCT.addresses || []; },
     lastOrder: function () { return load("last-order", null); },
     setLastOrder: function (o) { persist("last-order", o); },
     pendingOrder: function () { return load("pending-order", null); },
@@ -839,7 +823,7 @@
       '<nav class="msheet__nav" aria-label="Shop"><ul class="msheet__cats">' +
       catNav().map(function (n, k) { return '<li data-mi style="--i:' + (k + 2) + '"><a href="' + n[0] + '">' + n[1] + icon("arrow", "i-18") + "</a></li>"; }).join("") + "</ul>" +
       '<ul class="msheet__pages">' + INFO_NAV.concat([["my-account-orders.html", "Track my order", "accounts"]]).map(function (n, k) { return '<li data-mi style="--i:' + (k + 13) + '"' + feat(n[2]) + '><a href="' + n[0] + '">' + n[1] + "</a></li>"; }).join("") + "</ul></nav>" +
-      '<div class="msheet__auth" data-feat="accounts" data-mi style="--i:19"><a class="btn btn--primary btn--block btn--lg" href="login.html">Log in</a><a class="btn btn--secondary btn--block btn--lg" href="register.html">Create account</a></div>' +
+      '<div class="msheet__auth" data-feat="accounts" data-mi style="--i:19">' + (LIVE.signedIn() ? '<a class="btn btn--primary btn--block btn--lg" href="my-account.html">My account</a><a class="btn btn--secondary btn--block btn--lg" href="login.html" data-sign-out>Log out</a>' : '<a class="btn btn--primary btn--block btn--lg" href="login.html">Log in</a><a class="btn btn--secondary btn--block btn--lg" href="register.html">Create account</a>') + '</div>' +
       '<a class="msheet__lang" href="#" data-lang-switch lang="ar" dir="rtl" hreflang="ar" data-mi style="--i:20" aria-label="Switch to Arabic">العربية</a>' +
       "</div></aside>" +
       // Search
@@ -878,7 +862,8 @@
     if (!a || !window.TortaMap) return null;
     var z = TortaMap.zoneFor(a);
     if (!z) return null;
-    return { lat: a.lat != null ? +a.lat : z.lat, lng: a.lng != null ? +a.lng : z.lng, city: z.city, area: z.area, district: z.district, fee: z.fee, zone: z.id, street: a.road || "" };
+    // The fee is the admin's: the checkout quote reads it from the pin (null until it has)
+    return { lat: a.lat != null ? +a.lat : z.lat, lng: a.lng != null ? +a.lng : z.lng, city: z.city, area: z.area, district: z.district, fee: null, zone: z.id, street: a.road || "" };
   }
   // The header location counts only once it was set on the map (it then has coordinates)
   function mapLocation() { var v = load("location", null); return v && v.lat != null ? locFromSaved(v) && Object.assign(locFromSaved(v), { street: v.street || "" }) : null; }
@@ -892,7 +877,7 @@
     }
     card.className = "locard";
     card.innerHTML = '<span class="locard__ico">' + icon("pin", "i-22") + '</span><div class="locard__body"><b>' + esc(loc.district + ", " + loc.area) + "</b><small>" + esc(loc.street || loc.city) + "</small>" +
-      '<span class="locard__fee">' + icon("truck", "i-16") + "We deliver here · " + money(loc.fee) + " delivery</span></div>" +
+      '<span class="locard__fee">' + icon("truck", "i-16") + "We deliver here" + (loc.fee != null ? " · " + money(loc.fee) + " delivery" : "") + "</span></div>" +
       '<button type="button" class="locard__btn" data-loc-map>Change on map</button>';
   }
   // Wires a location card: opens the map, then hands the confirmed pin to onPick
@@ -1060,6 +1045,7 @@
       if (f.dataset.redirect) setTimeout(function () { location.href = f.dataset.redirect; }, 450);
     });
 
+    document.addEventListener("click", function (e) { if (e.target.closest("[data-sign-out]")) LIVE.signOut(); });
     // Favourites (delegated)
     document.addEventListener("click", function (e) {
       var b = e.target.closest("[data-fav]");
@@ -1163,8 +1149,9 @@
   // Crossing the threshold (not landing on a page already above it) plays a short celebration:
   // the meter turns festive, the icon pops and a burst of confetti comes off it.
   var shipWasFree = null;
-  function shipMeterHTML(sub) {
-    var left = CONFIG.freeShippingAt - sub, pct = Math.min(100, (sub / CONFIG.freeShippingAt) * 100), done = left <= 0;
+  // freeNow: the checkout quote already gives free delivery (an offer below the store's threshold)
+  function shipMeterHTML(sub, freeNow) {
+    var left = CONFIG.freeShippingAt - sub, pct = freeNow ? 100 : Math.min(100, (sub / CONFIG.freeShippingAt) * 100), done = freeNow || left <= 0;
     var celebrate = false;   // Basic (free) template: no celebration effect
     setTimeout(function () { shipWasFree = done; if (celebrate) shipConfetti(); }, 0);
     return '<div class="ship-meter' + (done ? " is-done" : "") + (celebrate ? " is-celebrate" : "") + '" role="status" data-feat="freeShipBar">' +
@@ -1974,7 +1961,7 @@
     $$("[data-p-name]").forEach(function (el) { el.textContent = p.name; });
     $("[data-p-cat]").textContent = catName(p.cat);
     $("[data-p-cat]").href = "shop.html?cat=" + p.cat;
-    $("[data-p-rating]").innerHTML = icon("star") + p.rating.toFixed(1) + " · " + p.reviews + " reviews";
+    $("[data-p-rating]").innerHTML = p.reviews ? icon("star") + p.rating.toFixed(1) + " · " + p.reviews + " review" + (p.reviews > 1 ? "s" : "") : "No reviews yet";
     var desc = $("[data-p-short]"); if (desc) desc.textContent = p.short || p.desc || "";
     $("[data-p-fav]").dataset.fav = p.id;
     if (p.badge) { var b = $("[data-p-badge]"); b.textContent = p.badge; b.className = "pill " + badgeClass(p.badge); b.hidden = false; }
@@ -1984,7 +1971,6 @@
       if (fl && p.flash) { $("[data-flash-label]", fBox).textContent = fl.percent + "% off " + fl.catName.toLowerCase(); }
       else fBox.remove();
     }
-    var mult = { Bronze: 1, Silver: 1.25, Gold: 1.5, Platinum: 2 }[tierOf().cur.name] || 1;
     var shareBtn = $("[data-p-share]");
     if (shareBtn) shareBtn.addEventListener("click", function () {
       var data = { title: p.name, text: p.name + " at " + CONFIG.brand, url: location.href };
@@ -2046,7 +2032,7 @@
       var now = unitPrice(p, sel.size), was = unitOld(p, sel.size);
       $("[data-p-price]").innerHTML = was ? '<span class="price--sale">' + money(now) + '</span><span class="price__old" style="font-size:18px">' + money(was) + '</span><span class="pill pill--error">Save ' + Math.round((1 - now / was) * 100) + "%</span>" : money(now);
       $$("[data-sticky-price]").forEach(function (el) { el.textContent = money(now); });
-      $$("[data-p-points]").forEach(function (el) { el.textContent = Math.round(now * mult).toLocaleString(); });
+      $$("[data-p-points]").forEach(function (el) { el.textContent = earnOn(now).toLocaleString(); });
     }
     opts.addEventListener("click", function (e) {
       var c = e.target.closest("[data-color]"), s = e.target.closest("[data-size]");
@@ -2125,12 +2111,13 @@
       $("[data-cart-empty]").hidden = !!lines.length;
       $("[data-cart-empty]").innerHTML = emptyCartHTML();
       list.innerHTML = lines.map(function (l, i) { return lineHTML(l, i, true); }).join("");
-      var delivery = sub >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee;
+      // Delivery is priced at checkout by the admin's quote, from where it goes
+      var delivery = 0;
       var saved = lines.reduce(function (s, l) { return s + (l.old ? (l.old - l.price) * l.qty : 0); }, 0);
       $("[data-cart-meter]").innerHTML = shipMeterHTML(sub);
       sum.innerHTML = '<div><span>Subtotal (' + cartCount() + ' items)</span><span>' + money(sub) + "</span></div>" +
         (saved ? '<div><span>You save</span><span class="neg">− ' + money(saved) + "</span></div>" : "") +
-        "<div><span>Delivery</span><span>" + (delivery ? money(delivery) : '<b class="text-success">Free</b>') + "</span></div>" +
+        "<div><span>Delivery</span><span>" + (sub >= CONFIG.freeShippingAt ? '<b class="text-success">Free</b>' : '<span class="muted">At checkout</span>') + "</span></div>" +
         '<div class="grand"><span>Total<small>Including VAT</small></span><span>' + money(sub + delivery) + "</span></div>";
     }
     on("cart", paint);
@@ -2142,6 +2129,12 @@
   Pages.checkout = function () {
     var form = $("[data-checkout-form]");
     var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false };
+    // A signed-in shopper's details are their account's; a guest types their own
+    if (LIVE.signedIn()) {
+      ["first", "last", "email"].forEach(function (k, i) { if (form.elements[k]) form.elements[k].value = [USER.first, USER.last, USER.email][i]; });
+      if (form.elements.phone) form.elements.phone.value = String(USER.phone || "").replace(/\D/g, "").replace(/^0/, "");
+      var login = $('a[href="login.html"]', form); if (login) login.hidden = true;
+    }
 
     // ---- Summary: lines + ONE owner of money math ----
     function renderLines() {
@@ -2154,36 +2147,51 @@
       }).join("");
       $("[data-summary-count]").textContent = "(" + cartCount() + ")";
     }
-    function promoDiscountFor(sub) {
-      if (!state.promo || !on_("promo")) return 0;
-      var c = PROMO_CODES[state.promo];
-      return c.type === "percent" ? Math.round(sub * c.value) / 100 : Math.min(c.value, sub);
+    // ONE owner of the money: the admin's checkout quote (coupons, the zone's fee, free delivery,
+    // offers). Until it answers, the summary shows the catalogue subtotal and nothing else.
+    var quote = null, quoteSeq = 0, quoteTimer = null;
+    function deliveryOf() {
+      if (selected("shiptype") === "pickup") return state.branchId ? { type: "pickup", branchId: state.branchId } : null;
+      return delivLoc ? { type: "delivery", lat: delivLoc.lat, lng: delivLoc.lng } : null;
     }
-    function deliveryFee(sub) {
-      var ship = selected("shiptype");
-      if (ship === "pickup") return 0;
-      if (sub >= CONFIG.freeShippingAt) return 0;
-      return delivLoc ? delivLoc.fee : 0;   // the fee of the zone the pin is in (none until the pin is set)
+    function requestQuote(then) {
+      clearTimeout(quoteTimer);
+      quoteTimer = setTimeout(function () {
+        var d = deliveryOf(), lines = Store.cart().map(LIVE.lineOf).filter(Boolean), seq = ++quoteSeq;
+        if (!d || !lines.length) { quote = null; paintSummary(); if (then) then(null); return; }
+        var body = { channel: "web", delivery: d, lines: lines.map(function (l) { return { productId: l.productId, variationId: l.variationId, quantity: l.quantity }; }) };
+        if (state.promo) body.couponCode = state.promo;
+        $("[data-summary-total]").classList.add("is-busy");
+        LIVE.api("POST", "checkout/quote", body).then(function (r) {
+          if (seq !== quoteSeq) return;
+          quote = r.data; state.quoteError = null; paintSummary(); if (then) then(quote);
+        }, function (e) {
+          if (seq !== quoteSeq) return;
+          quote = null; state.quoteError = e.message; paintSummary(); if (then) then(null, e);
+        });
+      }, then ? 0 : 250);
     }
-    function syncSummary() {
-      var sub = cartSubtotal();
-      var delivery = deliveryFee(sub);
-      var discount = promoDiscountFor(sub);
-      var afterPromo = Math.max(0, sub + delivery - discount);
+    function syncSummary() { paintSummary(); requestQuote(); }
+    function paintSummary() {
+      var sub = quote ? quote.subtotal : cartSubtotal();
+      var delivery = quote ? quote.shippingFee : 0;
+      var discount = quote ? quote.discount : 0;
       var walletBal = Store.wallet();
-      var walletUsed = state.walletApplied ? Math.min(walletBal, afterPromo) : 0;
-      var total = Math.max(0, afterPromo - walletUsed);
+      var walletUsed = 0;
+      var total = quote ? quote.total : sub;
+      $("[data-summary-total]").classList.remove("is-busy");
+      if (delivLoc) delivLoc.fee = quote && selected("shiptype") !== "pickup" ? quote.shippingFee : null;
       $("[data-summary-sub]").textContent = money(sub);
-      $("[data-summary-delivery]").innerHTML = selected("shiptype") !== "pickup" && !delivLoc && sub < CONFIG.freeShippingAt ? '<span class="muted">Pin your location</span>' : delivery ? money(delivery) : '<b class="text-success">Free</b>';
+      $("[data-summary-delivery]").innerHTML = selected("shiptype") === "pickup" ? '<b class="text-success">Free</b>' : !delivLoc ? '<span class="muted">Pin your location</span>' : !quote ? '<span class="muted">' + (state.quoteError ? esc(state.quoteError) : "Working it out…") + "</span>" : delivery ? money(delivery) : '<b class="text-success">Free</b>';
       $("[data-summary-discount-row]").hidden = !discount;
       $("[data-summary-discount]").textContent = "− " + money(discount);
       $("[data-summary-wallet-row]").hidden = !walletUsed;
       $("[data-summary-wallet]").textContent = "− " + money(walletUsed);
       $("[data-summary-total]").textContent = money(total);
-      $$("[data-earn-points]").forEach(function (el) { el.textContent = Math.floor(total).toLocaleString(); });
-      var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub);
+      $$("[data-earn-points]").forEach(function (el) { el.textContent = earnOn(total).toLocaleString(); });
+      var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub, !!(quote && quote.shippingFee === 0 && quote.shippingSaved > 0));
       $$("[data-wallet-balance]").forEach(function (el) { el.textContent = money(walletBal); });
-      state.totals = { sub: sub, delivery: delivery, discount: discount, walletUsed: walletUsed, total: total };
+      state.totals = { sub: sub, delivery: delivery, discount: discount, walletUsed: walletUsed, total: total, priced: !!quote };
       if ($("[data-cta-label]")) syncCta();
     }
 
@@ -2225,7 +2233,11 @@
 
     // ---- Delivery location: set on the map. The pin decides the area and the fee ----
     var blk = $("[data-address-block]"), locCard = $("[data-loc-card]", blk), delivLoc = null;
-    function setDelivLoc(loc) { delivLoc = loc; paintLocCard(locCard, loc); mirrorAddress(); syncSummary(); }
+    function setDelivLoc(loc) {
+      delivLoc = loc; paintLocCard(locCard, loc); mirrorAddress(); syncSummary();
+      state.districtId = null;
+      if (loc) LIVE.placesFor(loc).then(function (id) { if (delivLoc === loc) state.districtId = id; });
+    }
     bindLocCard(locCard, function () { return delivLoc; }, function (loc) {
       setDelivLoc(loc);
       var st = $('[name="street"]', blk); if (st) st.value = loc.street || "";
@@ -2239,7 +2251,7 @@
       var z = locFromSaved(a);
       return '<button type="button" class="addr-opt' + (a.def ? " is-active" : "") + '" data-addr="' + i + '"><span class="addr-opt__icon">' + icon(a.type === "office" || a.label === "Work" ? "briefcase" : "homeSolid", "i-18") + '</span>' +
         '<span class="addr-opt__body"><span class="addr-opt__title">' + esc(a.label) + (a.def ? '<span class="addr-opt__def">Default</span>' : "") + '</span>' +
-        '<span class="addr-opt__line">' + esc(line1) + '</span><span class="addr-opt__line">' + esc([a.district, a.area, a.city].filter(Boolean).join(", ")) + (z ? " · " + money(z.fee) + " delivery" : " · outside delivery") + '</span></span><span class="addr-opt__radio"></span></button>';
+        '<span class="addr-opt__line">' + esc(line1) + '</span><span class="addr-opt__line">' + esc([a.district, a.area, a.city].filter(Boolean).join(", ")) + (z ? "" : " · outside delivery") + '</span></span><span class="addr-opt__radio"></span></button>';
     }).join("") + '<button type="button" class="addr-opt addr-opt--new" data-addr="new"><span class="addr-opt__icon">' + icon("plus", "i-18") + '</span><span class="addr-opt__body"><span class="addr-opt__title">Add new address</span></span></button>';
     function fillAddress(a, isNew) {
       $('[name="street"]', blk).value = isNew ? "" : a.street || "";
@@ -2256,10 +2268,11 @@
       var isNew = b.dataset.addr === "new", lbl = $("[data-addr-label]");
       $("[data-addr-form]").hidden = !isNew;
       if (isNew) { $("input", lbl).value = ""; }
+      state.addressId = isNew ? null : Store.addresses()[+b.dataset.addr].id;
       fillAddress(isNew ? {} : Store.addresses()[+b.dataset.addr], isNew);
     });
     var def = Store.addresses().filter(function (a) { return a.def; })[0];
-    if (def) fillAddress(def);
+    if (def) { state.addressId = def.id; fillAddress(def); }
     else { $("[data-addr-form]").hidden = false; var nb = $('[data-addr="new"]', chips); if (nb) nb.classList.add("is-active"); fillAddress({}, true); }
 
     // ---- Store picker ----
@@ -2267,7 +2280,7 @@
     // Pickup is only possible at our own branches: retailers are left out of the picker
     var PICK_TREE = {};
     Object.keys(STORE_TREE).forEach(function (c) { Object.keys(STORE_TREE[c]).forEach(function (a) {
-      var own = STORE_TREE[c][a].filter(function (s) { return s.type !== "retailer"; });
+      var own = STORE_TREE[c][a].filter(function (s) { return s.type !== "retailer" && s.pickup !== false; });
       if (own.length) { PICK_TREE[c] = PICK_TREE[c] || {}; PICK_TREE[c][a] = own; }
     }); });
     spCity.innerHTML = Object.keys(PICK_TREE).map(function (c) { return "<option>" + c + "</option>"; }).join("");
@@ -2289,7 +2302,7 @@
       pickedStore = PICK_TREE[spCity.value][spArea.value][+b.dataset.spStore];
       spConfirm.disabled = false;
     });
-    spConfirm.addEventListener("click", function () { if (!pickedStore) return; setMeta("pickup", pickedStore.name.replace("Branch Name — ", "") + " branch"); state.storeName = pickedStore.name; closeOverlay(); });
+    spConfirm.addEventListener("click", function () { if (!pickedStore) return; setMeta("pickup", pickedStore.name.replace("Branch Name — ", "") + " branch"); state.storeName = pickedStore.name; state.branchId = pickedStore.id; closeOverlay(); syncSummary(); });
     spAreas();
 
     // ---- Schedule picker ----
@@ -2320,7 +2333,7 @@
       $$("[data-slot]", slotsEl).forEach(function (x) { x.classList.toggle("is-selected", x === b); });
       schConfirm.disabled = false;
     });
-    schConfirm.addEventListener("click", function () { if (!pickSlot) return; setMeta("later", days[pickDay].label + (pickDay > 1 ? " " + days[pickDay].sub : "") + " | " + pickSlot); closeOverlay(); });
+    schConfirm.addEventListener("click", function () { if (!pickSlot) return; state.slot = slotTimes(days[pickDay].off, SLOTS.indexOf(pickSlot)); setMeta("later", days[pickDay].label + (pickDay > 1 ? " " + days[pickDay].sub : "") + " | " + pickSlot); closeOverlay(); });
     var prev = $("[data-days-prev]", sch), next = $("[data-days-next]", sch);
     function arrows() { prev.disabled = strip.scrollLeft <= 2; next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2; }
     prev.addEventListener("click", function () { strip.scrollBy({ left: -strip.clientWidth }); });
@@ -2357,16 +2370,25 @@
     function applyPromo() {
       if (state.promo) { state.promo = null; promo.classList.remove("is-applied"); pInput.disabled = false; pInput.value = ""; pBtn.textContent = "Apply"; pMsg.hidden = true; syncSummary(); return; }
       var code = pInput.value.trim().toUpperCase();
-      if (!PROMO_CODES[code]) {
+      var refuse = function (msg) {
+        state.promo = null;
         promo.classList.remove("shake"); void promo.offsetWidth; promo.classList.add("shake");
-        pMsg.hidden = false; pMsg.className = "promo__msg text-error"; pMsg.innerHTML = code ? "“" + esc(code) + "” isn’t a valid code. Try <b>" + Object.keys(PROMO_CODES)[0] + "</b>." : "Enter a promo code first.";
-        return;
-      }
+        pMsg.hidden = false; pMsg.className = "promo__msg text-error"; pMsg.innerHTML = msg;
+      };
+      if (!code) return refuse("Enter a promo code first.");
+      if (!deliveryOf()) return refuse(selected("shiptype") === "pickup" ? "Choose the branch you’ll collect from first." : "Pin your delivery location first, so we can price the order.");
       state.promo = code;
-      promo.classList.add("is-applied"); pInput.value = code; pInput.disabled = true; pBtn.textContent = "Remove";
-      syncSummary();
-      pMsg.hidden = false; pMsg.className = "promo__msg text-success"; pMsg.textContent = "Code applied — you save " + money(state.totals.discount) + ".";
-      var r = pBtn.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
+      pBtn.disabled = true;
+      requestQuote(function (q, err) {
+        pBtn.disabled = false;
+        var c = q && q.coupon;
+        if (!q) return refuse(esc(err ? err.message : "We couldn’t check that code."));
+        if (!c) return refuse("“" + esc(code) + "” isn’t a valid code.");
+        if (!c.met || !c.applied) { var why = c.reason || "This code doesn’t apply to this order."; refuse(esc(why)); requestQuote(); return; }
+        promo.classList.add("is-applied"); pInput.value = code; pInput.disabled = true; pBtn.textContent = "Remove";
+        pMsg.hidden = false; pMsg.className = "promo__msg text-success"; pMsg.textContent = "Code applied — you save " + money(q.discount) + ".";
+        var r = pBtn.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
+      });
     }
     // Phones: tapping the promo box opens a bottom sheet with the field, instead of typing inline in the summary
     var promoDirect = false;
@@ -2374,7 +2396,7 @@
       if (promoDirect || !isPhone() || state.promo) return;
       e.preventDefault(); e.stopImmediatePropagation(); pInput.blur();
       openSheet("Promo code", '<p class="muted sheet-lead">Enter your code and we’ll take it off your total.</p>' +
-        '<div class="promo__box sheet-field">' + icon("tag", "i-20") + '<input class="input" placeholder="e.g. ' + Object.keys(PROMO_CODES)[0] + '" data-ps-input autocapitalize="characters" autocomplete="off" autocorrect="off" aria-label="Promo code"></div>' +
+        '<div class="promo__box sheet-field">' + icon("tag", "i-20") + '<input class="input" placeholder="e.g. ' + (Object.keys(PROMO_CODES)[0] || "TORTA10") + '" data-ps-input autocapitalize="characters" autocomplete="off" autocorrect="off" aria-label="Promo code"></div>' +
         '<p class="promo__msg text-error" data-ps-msg hidden></p>' +
         '<button type="button" class="btn btn--primary btn--lg btn--block" data-ps-apply>Apply code</button>', function (body) {
         var inp = $("[data-ps-input]", body), msg = $("[data-ps-msg]", body);
@@ -2420,8 +2442,12 @@
     paintNote();
 
     // ---- Wallet ----
+    // Orders cannot be paid from the wallet yet (the checkout API has no wallet payment): the
+    // option stays off and says so rather than taking a balance nobody will charge.
+    var wRow = $("[data-wallet-toggle]").closest("[data-feat]") || $("[data-wallet-toggle]").closest("label");
+    if (wRow) wRow.hidden = true;
     $("[data-wallet-toggle]").addEventListener("change", function (e) {
-      if (e.target.checked && Store.wallet() <= 0) { e.target.checked = false; toast("Your wallet is empty — top it up with a voucher", "error"); return; }
+      if (e.target.checked) { e.target.checked = false; toast("Paying with your wallet isn’t available yet", "error"); return; }
       state.walletApplied = e.target.checked; syncSummary();
     });
 
@@ -2445,6 +2471,8 @@
       }
     }
     function validate() {
+      if (selected("shiptype") === "pickup" && !state.branchId) { toast("Choose the branch you’ll collect from", "error"); return false; }
+      if (selected("shiptype") !== "pickup" && delivLoc && !state.addressId && !state.districtId) { toast("We don’t deliver to that pin yet — move it or choose pickup", "error"); return false; }
       if (selected("shiptype") !== "pickup" && !delivLoc) {
         toast("Set your delivery location on the map", "error");
         if (locCard && !locCard.closest("[hidden]")) { locCard.classList.add("is-error"); locCard.scrollIntoView({ block: "center", behavior: "smooth" }); }
@@ -2466,13 +2494,13 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!validate()) return;
-      syncSummary();
       var t = state.totals, ship = selected("shiptype"), pay = selected("payment");
+      if (!t || !t.priced) { toast(state.quoteError || "We’re still pricing your order — try again in a moment", "error"); requestQuote(); return; }
       var order = {
-        id: String(100246 + Math.floor(Math.random() * 800)), totals: t, method: pay, gift: state.gift, promo: state.promo,
+        body: orderBody(ship, pay), totals: t, method: pay, gift: state.gift, promo: state.promo,
         ship: ship === "pickup" ? "Pickup — " + $('[data-opt-meta="pickup"]').textContent : "Delivery — " + $('[data-opt-meta="deliver"]').textContent,
         when: selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
-        lines: Store.cart(), email: $('[name="email"]').value
+        lines: Store.cart(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
       };
       var btn = $("[data-checkout-submit]");
       btn.disabled = true;
@@ -2483,8 +2511,40 @@
         return;
       }
       $("[data-cta-label]").textContent = "Placing order…";
-      setTimeout(function () { completeOrder(order); }, 650);
+      placeOrder(order).catch(function (err) { btn.disabled = false; syncCta(); toast(err.message, "error"); });
     });
+    // What the admin is sent: lines (with the cake message), who, where, when, how they pay
+    function orderBody(ship, pay) {
+      var el = form.elements, val = function (n) { return el[n] ? String(el[n].value || "").trim() : ""; };
+      var body = {
+        channel: "web", paymentMethod: pay, deliveryType: ship === "pickup" ? "pickup" : "delivery",
+        lines: Store.cart().map(function (l) {
+          var x = LIVE.lineOf(l); if (!x) return null;
+          var m = /(?:^| · )Message: (.*)$/.exec(l.v || "");
+          var line = { productId: x.productId, variationId: x.variationId, quantity: x.quantity };
+          if (m) line.cakeMessage = m[1];
+          return line;
+        }).filter(Boolean)
+      };
+      if (state.promo) body.couponCode = state.promo;
+      if (noteText) body.note = noteText;
+      if (!LIVE.signedIn()) {
+        body.guest = { name: val("first"), lastName: val("last") || undefined, phone: "0" + val("phone").replace(/\D/g, "").replace(/^0/, ""), email: val("email") };
+      }
+      if (ship === "pickup") {
+        body.branchId = state.branchId;
+        body.pickupAt = new Date(Date.now() + 60 * 60e3).toISOString();
+      } else {
+        var saved = state.addressId && LIVE.signedIn() ? state.addressId : null;
+        if (saved) body.addressId = saved;
+        else body.address = { districtId: state.districtId, street: val("street") || delivLoc.street || delivLoc.district, buildingNumber: val("building") || undefined, floor: val("floor") || undefined, apartmentNumber: val("apt") || undefined, lat: delivLoc.lat, lng: delivLoc.lng };
+        if (selected("date") !== "asap" && state.slot) body.deliverySlot = state.slot;
+      }
+      if (state.gift) {
+        body.gift = { recipient: { name: val("recipient"), phone: "0" + val("recipient_phone").replace(/\D/g, "").replace(/^0/, "") }, message: val("gift_message") || undefined };
+      }
+      return body;
+    }
 
     renderLines();
     on("cart", function () { renderLines(); syncSummary(); });
@@ -2497,39 +2557,43 @@
     var firstPay = $('[data-optgroup="payment"] .optrow:not(.is-disabled)');
     select("payment", firstPay ? firstPay.dataset.opt : null);
     // Neither cash nor card: the wallet is the only way left, so it's switched on for the shopper
-    if (!firstPay && on_("wallet") && Store.wallet() > 0) { state.walletApplied = true; $("[data-wallet-toggle]").checked = true; }
+
     syncSummary();
     syncCta();
   };
 
-  // Finalises an order (used by checkout for COD/transfer and by the card page after paying):
-  // deducts wallet, awards points, stores it for the thank-you page and empties the cart.
+  // Places the order in the admin (checkout for cash, the card page after its form): the answer
+  // is the admin's order, kept for the thank-you page; the basket empties and starts afresh.
   var PAY_LABELS = { cod: "Cash on delivery", card: "Credit / debit card", instapay: "Mobile wallet" };
-  function completeOrder(o) {
-    var t = o.totals, label = PAY_LABELS[o.method] || "Card";
-    if (o.method === "card" && o.cardLast4) label = "Card •••• " + o.cardLast4;
-    if (t.walletUsed) {
-      Store.setWallet(Store.wallet() - t.walletUsed);
-      Store.addTx("Paid — Order #" + o.id, -t.walletUsed);
-      label = t.total ? label + " + wallet" : "Wallet";
-    }
-    o.payment = label;
-    Store.setPoints(Store.points() + Math.floor(t.total));
-    o.placedAt = Date.now();
-    Store.setLastOrder(o);
-    Store.setPendingOrder(null);
-    Store.setCart([]);
-    location.href = "thank-you.html";
+  // A day offset and slot index → the slot's two hours as ISO times (slots start at 10:00, two hours each)
+  function slotTimes(dayOff, i) {
+    var start = new Date(); start.setDate(start.getDate() + dayOff); start.setHours(10 + i * 2, 0, 0, 0);
+    return { start: start.toISOString(), end: new Date(start.getTime() + 2 * 3600e3).toISOString() };
+  }
+  function placeOrder(o) {
+    return LIVE.api("POST", "checkout/orders", o.body).then(function (r) {
+      var placed = LIVE.orderView(r.data);
+      placed.lines = o.lines; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
+      if (o.method === "card" && o.cardLast4) placed.payment = "Card •••• " + o.cardLast4 + (r.data.paymentStatus === "paid" ? " · paid" : "");
+      else placed.payment = PAY_LABELS[o.method] || placed.payment;
+      Store.setLastOrder(placed);
+      Store.setPendingOrder(null);
+      LIVE.newCartRef();
+      persist("cart", []);
+      return LIVE.attribute(r.data.id).then(function () { location.href = "thank-you.html"; });
+    });
   }
 
   Pages.payment = function () {
     var o = Store.pendingOrder();
     if (!o || !o.lines || !o.lines.length) { location.replace("checkout.html"); return; }
     var t = o.totals;
-    // Dummy hosted payment page (MPGS-style): merchant, amount and order reference only
+    // A simulated hosted payment page (MPGS-style): no gateway, nothing is charged, and the card
+    // number never leaves this page. The admin records the order as paid by card with a demo note.
     $("[data-pay-label]").textContent = "Pay " + money(t.total);
     $("[data-gw-amount]").textContent = money(t.total);
-    $("[data-gw-order]").textContent = "#" + o.id;
+    // The admin numbers the order when it is placed, after this page
+    $("[data-gw-order]").textContent = "Numbered when paid";
     $("[data-gw-merchant]").textContent = CONFIG.brand;
     $("[data-gw-logo]").innerHTML = CONFIG.logo ? '<img src="' + CONFIG.logo + '" alt="">' : esc(CONFIG.brand[0]);
     document.title = "Secure payment — " + CONFIG.brand;
@@ -2568,8 +2632,15 @@
       var veil = $("[data-gw-3ds]"), step = $("[data-gw-step]");
       veil.hidden = false;
       setTimeout(function () { step.textContent = "Verifying with 3-D Secure…"; }, 900);
-      setTimeout(function () { step.textContent = "Payment approved · returning to " + CONFIG.brand + "…"; veil.classList.add("is-ok"); }, 1900);
-      setTimeout(function () { completeOrder(o); }, 2700);
+      setTimeout(function () { step.textContent = "Placing your order with " + CONFIG.brand + "…"; }, 1600);
+      // The prototype simulates the card (no gateway): the admin marks the order paid by card
+      setTimeout(function () {
+        placeOrder(o).catch(function (err) {
+          veil.hidden = true; veil.classList.remove("is-ok"); btn.disabled = false;
+          $("[data-pay-label]").textContent = "Pay " + money(t.total);
+          toast(err.message, "error");
+        });
+      }, 1900);
     });
   };
 
@@ -2592,9 +2663,7 @@
 
   Pages.thankyou = function () {
     var o = Store.lastOrder();
-    if (!o) {
-      o = { id: "100245", totals: { sub: 1250, delivery: 0, discount: 125, walletUsed: 0, total: 1125 }, payment: "Cash on delivery", ship: "Delivery — New Cairo, Fifth Settlement", when: "Instant delivery", lines: [{ id: (SHOWCASE[0] || PRODUCTS[0]).id, qty: 1, v: "" }], email: USER.email };
-    }
+    if (!o) { location.replace("my-account-orders.html"); return; }
     if (o.when === "As soon" + " as possible") o.when = "Instant delivery"; // orders saved before the rename
     $$("[data-ty-id]").forEach(function (el) { el.textContent = "#" + o.id; });
     $("[data-ty-email]").textContent = o.email || USER.email;
@@ -2607,73 +2676,46 @@
     $("[data-ty-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(t.sub) + "</span></div><div><span>Delivery</span><span>" + (t.delivery ? money(t.delivery) : "Free") + "</span></div>" +
       (t.discount ? '<div><span>Discount</span><span class="neg">− ' + money(t.discount) + "</span></div>" : "") +
       (t.walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(t.walletUsed) + "</span></div>" : "") +
-      '<div class="grand"><span>Total paid</span><span>' + money(t.total) + "</span></div>";
-    $("[data-ty-points]").textContent = Math.floor(t.total);
+      '<div class="grand"><span>' + (o.raw && o.raw.paymentStatus === "paid" ? "Total paid" : "Total to pay") + '</span><span>' + money(t.total) + "</span></div>";
+    $("[data-ty-points]").textContent = earnOn(t.total - t.delivery);
+    var tyPts = $("[data-ty-points]").closest("[data-feat]"); if (tyPts && !LIVE.signedIn()) tyPts.hidden = true;
     printReceipt(o);
     fillShelves();
   };
 
   /* ---------- AUTH ---------- */
   Pages.auth = function () {
-    // Passwordless (OrderBase): number → 6-digit code → account. Any 6 digits verify in this demo.
-    $$("[data-otp-flow]").forEach(function (flow) {
-      var stepPhone = $('[data-otp-step="phone"]', flow), stepCode = $('[data-otp-step="code"]', flow);
-      var phone = $("[data-otp-phone]", flow), cc = $("[data-otp-cc]", flow), boxes = $$("[data-otp-box]", flow), wrap = $("[data-otp-boxes]", flow);
-      var verify = $("[data-otp-verify]", flow), resend = $("[data-otp-resend]", flow), err = $("[data-otp-error]", flow), ticker = null;
-      var digits = function (v) { return String(v || "").replace(/\D/g, ""); };
-      var code = function () { return boxes.map(function (b) { return b.value; }).join(""); };
-      var show = function (step) { stepPhone.hidden = step !== "phone"; stepCode.hidden = step !== "code"; (step === "code" ? stepCode : stepPhone).classList.add("is-in"); };
-      var sync = function () { verify.disabled = code().length !== boxes.length; };
-      var countdown = function () {
-        var left = 30; clearInterval(ticker);
-        var tick = function () { resend.disabled = left > 0; resend.textContent = left > 0 ? "Resend code in 0:" + String(left).padStart(2, "0") : "Resend code"; if (left-- <= 0) clearInterval(ticker); };
-        tick(); ticker = setInterval(tick, 1000);
-      };
-      var fail = function (msg, el) { err.textContent = msg; err.hidden = false; if (el) el.focus(); };
-      phone.addEventListener("input", function () { phone.value = phone.value.replace(/[^\d ]/g, ""); err.hidden = true; });
-      $("[data-otp-send]", flow).addEventListener("click", function () {
-        var bad = $$("input[required], select[required]", stepPhone).filter(function (x) { return x !== phone && !x.checkValidity(); })[0];
-        if (bad) { bad.reportValidity(); return; }
-        if (digits(phone.value).length < 9) return fail("Enter a valid mobile number.", phone);
+    // Email and password (the admin's shopper accounts, docs/api/shopper-accounts.md)
+    var next = function () { var n = param("next"); return n && /^[\w.-]+\.html(\?[^#]*)?$/.test(n) ? n : "my-account.html"; };
+    var busy = function (btn, on, label) { if (!btn) return; btn.disabled = on; if (label) btn.textContent = label; };
+    $$("[data-auth-form]").forEach(function (form) {
+      var kind = form.dataset.authForm, err = $("[data-auth-error]", form), btn = $("[data-auth-submit]", form), label = btn ? btn.textContent : "";
+      var fail = function (msg) { err.textContent = msg; err.hidden = false; busy(btn, false, label); };
+      if (kind === "reset" && !param("token")) fail("This page needs the link from your email. Ask for a new one below.");
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
         err.hidden = true;
-        $("[data-otp-target]", flow).textContent = (cc ? cc.value : "+20") + " " + phone.value.trim();
-        boxes.forEach(function (b) { b.value = ""; b.classList.remove("is-filled"); });
-        show("code"); countdown(); sync();
-        toast("We sent a 6-digit code to your phone");
-        setTimeout(function () { boxes[0].focus(); }, 60);
-      });
-      boxes.forEach(function (box, i) {
-        box.addEventListener("input", function () {
-          box.value = digits(box.value).slice(-1);
-          box.classList.toggle("is-filled", !!box.value);
-          wrap.classList.remove("is-error");
-          if (box.value && boxes[i + 1]) boxes[i + 1].focus();
-          sync();
-          if (code().length === boxes.length) verify.click();
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        var el = form.elements, v = function (n) { return el[n] ? String(el[n].value || "").trim() : ""; };
+        busy(btn, true, "One moment…");
+        var call;
+        if (kind === "login") call = LIVE.api("POST", "shop/auth/login", { email: v("email"), password: el.password.value }).then(LIVE.signIn).then(function () { location.href = next(); });
+        else if (kind === "register") {
+          if (el["password-confirm"] && el["password-confirm"].value !== el.password.value) return fail("The two passwords don’t match.");
+          var g = form.querySelector('[name="gender"]:checked');
+          var mon = el["dob-month"] ? el["dob-month"].selectedIndex : 0;
+          var dob = v("dob-year") && mon && v("dob-day") ? v("dob-year") + "-" + String(mon).padStart(2, "0") + "-" + String(v("dob-day")).padStart(2, "0") : undefined;
+          call = LIVE.api("POST", "shop/auth/register", { name: v("first-name"), lastName: v("last-name") || undefined, email: v("email"), phone: v("phone").replace(/\D/g, "").replace(/^(?!0)/, "0"), password: el.password.value, birthdate: dob })
+            .then(LIVE.signIn).then(function () { if (g) return LIVE.api("PATCH", "shop/me", { gender: g.value }).catch(function () {}); }).then(function () { location.href = next(); });
+        } else if (kind === "forgot") call = LIVE.api("POST", "shop/auth/forgot-password", { email: v("email"), returnPath: location.pathname.replace(/^.*?(\/(standard|premium)\/)/, "/$2/").replace(/[^/]*$/, "reset-password.html") }).then(function () {
+          form.hidden = true; var done = $("[data-auth-done]"); if (done) done.hidden = false;
         });
-        box.addEventListener("keydown", function (e) {
-          if (e.key === "Backspace" && !box.value && boxes[i - 1]) { boxes[i - 1].value = ""; boxes[i - 1].classList.remove("is-filled"); boxes[i - 1].focus(); sync(); e.preventDefault(); }
-          if (e.key === "ArrowLeft" && boxes[i - 1]) boxes[i - 1].focus();
-          if (e.key === "ArrowRight" && boxes[i + 1]) boxes[i + 1].focus();
-        });
-        box.addEventListener("paste", function (e) {
-          var t = digits((e.clipboardData || window.clipboardData).getData("text")).slice(0, boxes.length);
-          if (!t) return; e.preventDefault();
-          boxes.forEach(function (b, k) { b.value = t[k] || ""; b.classList.toggle("is-filled", !!b.value); });
-          (boxes[Math.min(t.length, boxes.length - 1)]).focus(); sync();
-          if (code().length === boxes.length) verify.click();
-        });
+        else if (kind === "reset") {
+          if (el["password-confirm"] && el["password-confirm"].value !== el.password.value) return fail("The two passwords don’t match.");
+          call = LIVE.api("POST", "shop/auth/reset-password", { token: param("token"), password: el.password.value }).then(function () { toast("Password updated — please log in"); setTimeout(function () { location.href = "login.html"; }, 600); });
+        }
+        call.then(null, function (er) { fail(er.message); });
       });
-      resend.addEventListener("click", function () { if (!resend.disabled) { countdown(); toast("A new code is on its way"); } });
-      $("[data-otp-back]", flow).addEventListener("click", function () { clearInterval(ticker); show("phone"); phone.focus(); });
-      verify.addEventListener("click", function () {
-        if (code().length !== boxes.length || verify.classList.contains("is-done")) return;
-        clearInterval(ticker);
-        verify.classList.add("is-done"); verify.textContent = "Verified ✓";
-        wrap.classList.add("is-ok");
-        setTimeout(function () { location.href = flow.dataset.otpRedirect || "my-account.html"; }, 700);
-      });
-      show("phone"); sync();
     });
     // Register extras: birthday selects, gender chips
     var dd = $("[data-dob-day]"), dy = $("[data-dob-year]");
@@ -2737,12 +2779,12 @@
     ["vouchers", "my-account-vouchers.html", "Vouchers", "ticket", "vouchers"],
     ["profile", "my-account-profile.html", "Profile & security", "profile"]
   ];
-  function orderTotal(o) { return o.items.reduce(function (s, it) { var p = byId(it[0]); return s + (p ? unitPrice(p, it[2]) * it[1] : 0); }, 0); }
-  function statusPill(s) { var c = s === "Delivered" ? "pill--success" : s === "Cancelled" ? "pill--error" : "pill--brand"; return '<span class="pill ' + c + '">' + s + "</span>"; }
+  function orderTotal(o) { return o.totals ? o.totals.sub : 0; }
+  function statusPill(s) { var c = s === "Delivered" || s === "Collected" ? "pill--success" : s === "Cancelled" || s === "Refunded" ? "pill--error" : "pill--brand"; return '<span class="pill ' + c + '">' + s + "</span>"; }
   function orderRowHTML(o) {
     var count = o.items.reduce(function (s, it) { return s + it[1]; }, 0);
     return '<div class="order-row"><div><b>Order #' + o.id + "</b><small>" + o.date + '</small></div><div class="order-thumbs hide-sm">' + o.items.slice(0, 3).map(function (it) { var p = byId(it[0]); return p && p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" }); }).join("") +
-      '</div><div class="hide-sm"><b>' + money(orderTotal(o) + (orderTotal(o) >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee)) + "</b><small>" + count + " item" + (count > 1 ? "s" : "") + "</small></div>" + statusPill(o.status) + '<a class="btn btn--secondary btn--sm" href="my-account-order.html?id=' + o.id + '">Details</a></div>';
+      '</div><div class="hide-sm"><b>' + money(o.totals.total) + "</b><small>" + count + " item" + (count > 1 ? "s" : "") + "</small></div>" + statusPill(o.status) + '<a class="btn btn--secondary btn--sm" href="my-account-order.html?id=' + o.id + '">Details</a></div>';
   }
   function renderAccountShell() {
     var sec = document.body.dataset.account;
@@ -2757,7 +2799,7 @@
     var tr = tierOf();
     wrap.innerHTML = '<aside class="acct__side"><div class="acct__user"><span class="avatar">' + initials() + "</span><div><b>" + USER.first + " " + USER.last + "</b><small>" + USER.email + '</small><span data-feat="points">' + tierBadge(tr.cur) + '</span></div></div>' +
       '<a class="acct__club" href="my-account-points.html" data-feat="points"><span class="mcard__bar"><span data-tier-bar style="width:' + tr.pct + '%"></span></span><small data-tier-next-short>' + tierNextShort(tr) + '</small></a>' +
-      '<nav class="acct__nav">' + nav + '<hr><a href="login.html" class="acct__logout">' + icon("logout", "i-18") + "Log out</a></nav></aside>";
+      '<nav class="acct__nav">' + nav + '<hr><a href="login.html" class="acct__logout" data-sign-out>' + icon("logout", "i-18") + "Log out</a></nav></aside>";
     var tabs = '<nav class="acct-tabs" aria-label="Account sections">' + ACCT_NAV.map(function (n) { return '<a class="chip' + (n[0] === sec ? " is-active" : "") + '" href="' + n[1] + '" data-nav="' + n[0] + '"' + feat(n[4]) + ">" + icon(n[3], "i-16") + n[2] + navExtra(n[0]) + "</a>"; }).join("") + "</nav>";
     main.parentNode.insertBefore(wrap, main);
     main.insertAdjacentHTML("afterbegin", tabs);
@@ -2771,7 +2813,7 @@
   }
   var ACCT_EYEBROW = { dashboard: "Welcome back", orders: "Your treats", order: "Order details", addresses: "Deliver to", favorites: "Saved for later", wallet: "Your balance", points: "Torta Club", vouchers: "Save more", profile: "Your details" };
   // Tiers follow the points a shopper has earned, so redeeming never drops them a tier
-  function lifetimePts() { return Math.max(Store.points(), load("points-life", CONFIG.pointsStart)); }
+  function lifetimePts() { return ACCT.points ? ACCT.points.lifetimePoints || ACCT.points.points : 0; }
   function tierOf(pts) {
     if (pts === undefined) pts = lifetimePts();
     var cur = TIERS[0], nxt = null;
@@ -2850,20 +2892,16 @@
     $$('[data-open-voucher="wallet"]').forEach(function (btn) {
       btn.addEventListener("click", function () {
         voucherModal("wallet", function (code) {
-          var used = load("used-vouchers", []);
-          if (!WALLET_VOUCHERS[code]) return "Invalid voucher. Try GIFT100";
-          if (used.indexOf(code) > -1) return "This voucher was already redeemed";
-          used.push(code); persist("used-vouchers", used);
-          var from = Store.wallet(), to = from + WALLET_VOUCHERS[code];
-          Store.setWallet(to);
-          Store.addTx("Voucher " + code + " redeemed", WALLET_VOUCHERS[code]);
-          if (after) after();
-          // wait for the popup to leave so the balance is on screen when it counts
-          setTimeout(function () {
-            creditWallet(from, to);
-            var hero = $(".wallet-hero, .wcard"); if (hero) { var r = hero.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 40); }
-            toast(money(WALLET_VOUCHERS[code]) + " added to your wallet");
-          }, 280);
+          var from = Store.wallet();
+          return LIVE.api("POST", "shop/me/vouchers/redeem", { code: code }).then(LIVE.reloadAccount).then(function () {
+            var to = Store.wallet();
+            if (after) after();
+            setTimeout(function () {
+              creditWallet(from, to);
+              var hero = $(".wallet-hero, .wcard"); if (hero) { var r = hero.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 40); }
+              toast(money(to - from) + " added to your wallet");
+            }, 280);
+          });
         });
       });
     });
@@ -2892,6 +2930,7 @@
   }
 
   Pages.account = function () {
+    if (!LIVE.signedIn()) { location.replace("login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() + location.search)); return; }
     renderAccountShell();
     var sec = document.body.dataset.account;
     $$("[data-user-first]").forEach(function (el) { el.textContent = USER.first; });
@@ -2924,29 +2963,36 @@
     orders: function () {
       var list = $("[data-orders-list]"), tabs = $("[data-order-tabs]");
       function paint(f) {
-        var l = ORDERS.filter(function (o) { return f === "all" || (f === "active" ? o.step >= 0 && o.step < 3 : o.status.toLowerCase() === f); });
+        var l = ORDERS.filter(function (o) { return f === "all" || (f === "active" ? o.step >= 0 && o.step < 3 : f === "delivered" ? o.step === 3 : f === "cancelled" ? o.step < 0 : o.status.toLowerCase() === f); });
         list.innerHTML = l.length ? l.map(orderRowHTML).join("") : '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>No orders here</h3><a class="btn btn--primary" href="shop.html">Start shopping</a></div>';
       }
       tabs.addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; $$("[data-f]", tabs).forEach(function (x) { x.classList.toggle("is-active", x === b); }); paint(b.dataset.f); });
       paint("all");
     },
     order: function () {
-      var o = ORDERS.filter(function (x) { return x.id === param("id"); })[0] || ORDERS[0];
+      var o = ORDERS.filter(function (x) { return x.id === param("id"); })[0];
+      if (!o) {
+        // An order further back than the first page, or one just placed: ask for it by its number
+        LIVE.api("GET", "shop/me/orders/" + encodeURIComponent(param("id") || "")).then(function (r) { ORDERS.push(LIVE.orderView(r.data)); AccountSections.order(); },
+          function (e) { $("[data-o-lines]").innerHTML = '<p class="muted">' + esc(e.status === 404 ? "We couldn’t find that order on your account." : e.message) + "</p>"; });
+        return;
+      }
       $$("[data-o-id]").forEach(function (el) { el.textContent = "#" + o.id; });
       $("[data-o-date]").textContent = "Placed on " + o.date;
       $("[data-o-status]").innerHTML = statusPill(o.status);
-      $("[data-o-track]").innerHTML = o.step < 0 ? '<div class="info-card" style="background:var(--error-bg)">' + icon("close") + "<div><b>This order was cancelled</b><p class=\"muted\" style=\"font-size:14px\">The amount was refunded to your wallet.</p></div></div>" : trackHTML(o);
-      var sub = orderTotal(o), del = sub >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee;
+      $("[data-o-track]").innerHTML = o.step < 0 ? '<div class="info-card" style="background:var(--error-bg)">' + icon("close") + "<div><b>This order was " + esc(o.status.toLowerCase()) + '</b><p class="muted" style="font-size:14px">Contact us if you have a question about it.</p></div></div>' : trackHTML(o);
+      var tt = o.totals;
       $("[data-o-lines]").innerHTML = o.items.map(function (it) {
-        var p = byId(it[0]); if (!p) return "";
+        var p = byId(it[0]) || { id: it[0], name: it[3].name, img: it[3].image };
         return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" })) + '<div><a class="line__name" href="product.html?id=' + p.id + '">' + esc(p.name) + '</a><div class="line__meta" style="margin-bottom:0">' + (it[2] ? '<span class="vtag">' + esc(it[2]) + "</span>" : "") + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(unitPrice(p, it[2])) + ' each</span></div></div><span class="price">' + money(unitPrice(p, it[2]) * it[1]) + "</span></div>";
       }).join("");
-      $("[data-o-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(sub) + "</span></div><div><span>Delivery</span><span>" + (del ? money(del) : "Free") + '</span></div><div class="grand"><span>Total</span><span>' + money(sub + del) + "</span></div>";
+      $("[data-o-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(tt.sub) + "</span></div>" + (tt.discount ? '<div><span>Discount</span><span class="neg">− ' + money(tt.discount) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (tt.delivery ? money(tt.delivery) : "Free") + '</span></div><div class="grand"><span>Total</span><span>' + money(tt.total) + "</span></div>";
       $("[data-o-payment]").textContent = o.payment;
       $("[data-o-ship]").textContent = o.ship;
-      $("[data-o-cancel]").hidden = !(o.step >= 0 && o.step < 2);
-      $("[data-o-reorder]").addEventListener("click", function () { o.items.forEach(function (it) { addToCart(it[0], it[1], it[2], true); }); toast("Items added to your cart"); openOverlay("cart"); });
-      $("[data-o-cancel]").addEventListener("click", function () { if (confirm("Cancel order #" + o.id + "? The amount will be refunded to your wallet.")) { o.status = "Cancelled"; o.step = -1; AccountSections.order(); toast("Order cancelled"); } });
+      // Cancelling is the shop's call (Contact us): the account has no cancel of its own
+      $("[data-o-cancel]").hidden = true;
+      $("[data-o-reorder]").addEventListener("click", function () { o.items.forEach(function (it) { if (byId(it[0])) addToCart(it[0], it[1], it[2], true); }); toast("Items added to your cart"); openOverlay("cart"); });
+
     },
     addresses: function () {
       var grid = $("[data-addr-grid]"), modal = $('[data-modal="address"]'), form = $("form", modal), editing = null;
@@ -2971,8 +3017,12 @@
           setMloc(locFromSaved(a));
           form.elements.def.checked = a.def;
           openOverlay("address");
-        } else if ((t = e.target.closest("[data-default]"))) { list.forEach(function (a, i) { a.def = i === +t.dataset.default; }); Store.setAddresses(list); paint(); toast("Default address updated"); }
-        else if ((t = e.target.closest("[data-del]"))) { if (confirm("Delete this address?")) { var wasDef = list[+t.dataset.del].def; list.splice(+t.dataset.del, 1); if (wasDef && list[0]) list[0].def = true; Store.setAddresses(list); paint(); toast("Address deleted"); } }
+        } else if ((t = e.target.closest("[data-default]"))) {
+          LIVE.api("PATCH", "shop/me/addresses/" + list[+t.dataset.default].id, { isDefault: true }).then(LIVE.reloadAccount).then(function () { paint(); toast("Default address updated"); }, function (err) { toast(err.message, "error"); });
+        }
+        else if ((t = e.target.closest("[data-del]"))) {
+          if (confirm("Delete this address?")) LIVE.api("DELETE", "shop/me/addresses/" + list[+t.dataset.del].id).then(LIVE.reloadAccount).then(function () { paint(); toast("Address deleted"); }, function (err) { toast(err.message, "error"); });
+        }
       });
       form.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -2980,9 +3030,15 @@
         if (!form.checkValidity()) { form.reportValidity(); return; }
         var list = Store.addresses(), el = form.elements;
         var a = { id: editing != null ? list[editing].id : "a" + Date.now(), label: el.label.value, name: el.name.value, phone: el.phone.value, city: mloc.city, area: mloc.area, district: mloc.district, lat: mloc.lat, lng: mloc.lng, road: mloc.street, street: el.street.value, building: el.building.value, floor: el.floor.value, apt: el.apt.value, type: el.label.value.toLowerCase() === "work" ? "office" : "apartment", def: el.def.checked || !list.length };
-        if (a.def) list.forEach(function (x) { x.def = false; });
-        if (editing != null) list[editing] = a; else list.push(a);
-        Store.setAddresses(list); paint(); closeOverlay(); toast(editing != null ? "Address updated" : "Address added");
+        var btn = $("button[type=submit], button:not([type])", form); if (btn) btn.disabled = true;
+        LIVE.placesFor(mloc).then(function (districtId) {
+          if (!districtId) throw new Error("We don’t deliver to that pin yet. Move it onto your building.");
+          var body = LIVE.addressToApi(a, districtId);
+          return editing != null ? LIVE.api("PATCH", "shop/me/addresses/" + list[editing].id, body) : LIVE.api("POST", "shop/me/addresses", body);
+        }).then(LIVE.reloadAccount).then(function () {
+          if (btn) btn.disabled = false;
+          paint(); closeOverlay(); toast(editing != null ? "Address updated" : "Address added");
+        }, function (err) { if (btn) btn.disabled = false; toast(err.message, "error"); });
       });
       paint();
     },
@@ -3041,29 +3097,15 @@
         sync(); openOverlay("redeem");
         setTimeout(function () { inp.focus(); inp.select(); }, 80);
       }
-      $("[data-redeem-open]").addEventListener("click", openRedeem);
+      // Turning points into wallet credit happens at the shop for now: the account has no
+      // conversion of its own, so the button is not offered.
+      $("[data-redeem-open]").hidden = true;
       inp.addEventListener("input", function () { var n = parse(); inp.value = n ? n.toLocaleString() : ""; sync(); });
       $("[data-rd-all]", modal).addEventListener("click", function () { inp.value = maxPts().toLocaleString(); sync(); inp.focus(); });
       $("[data-redeem-form]").addEventListener("submit", function (e) { e.preventDefault(); confirmBtn.click(); });
-      confirmBtn.addEventListener("click", function () {
-        var n = sync(); if (!n) return;
-        var val = n / rate, oldPts = Store.points(), oldWallet = Store.wallet();
-        // Basic (free) template: redeem simply updates the balances, no animation
-        persist("points-life", lifetimePts());
-        Store.setPoints(oldPts - n);
-        Store.setWallet(oldWallet + val);
-        Store.addTx(n.toLocaleString() + " points redeemed", val);
-        closeOverlay(); paint();
-        $$("[data-points-amt], [data-side-points]").forEach(function (el) { el.textContent = (oldPts - n).toLocaleString(); });
-        $$("[data-wallet-amt]").forEach(function (el) { el.textContent = money(oldWallet + val); });
-        $$("[data-side-wallet]").forEach(function (el) { el.textContent = money(oldWallet + val); });
-        toast(money(val) + " added to your wallet");
-      });
-      $("[data-points-history]").innerHTML = [
-        { t: "Order #100231", a: 1250, d: "Nov 12, 2026", i: "box" }, { t: "Order #100198", a: 1890, d: "Oct 30, 2026", i: "box" }, { t: "Redeemed to wallet", a: -600, d: "Aug 22, 2026", i: "wallet" }, { t: "Birthday treat", a: 200, d: "Jan 01, 2026", i: "gift" }
-      ].map(function (x) { return '<div class="tx"><span class="tx__icon ' + (x.a > 0 ? "tx__icon--in" : "tx__icon--out") + '">' + icon(x.i, "i-20") + '</span><div class="tx__body">' + x.t + "<small>" + x.d + '</small></div><span class="tx__amt ' + (x.a > 0 ? "text-success" : "text-error") + '">' + (x.a > 0 ? "+ " : "− ") + Math.abs(x.a).toLocaleString() + " points</span></div>"; }).join("");
+      $("[data-points-history]").innerHTML = ORDERS.filter(function (o) { return o.step === 3; }).slice(0, 8).map(function (o) { return { t: "Order #" + o.id, a: Math.floor(o.totals.total), d: o.date, i: "box" }; }).map(function (x) { return '<div class="tx"><span class="tx__icon ' + (x.a > 0 ? "tx__icon--in" : "tx__icon--out") + '">' + icon(x.i, "i-20") + '</span><div class="tx__body">' + x.t + "<small>" + x.d + '</small></div><span class="tx__amt ' + (x.a > 0 ? "text-success" : "text-error") + '">' + (x.a > 0 ? "+ " : "− ") + Math.abs(x.a).toLocaleString() + " points</span></div>"; }).join("");
       paint();
-      if (location.hash === "#redeem") setTimeout(openRedeem, 350);
+
     },
     vouchers: function () {
       var vf = "active", vtabs = $("[data-v-tabs]");
@@ -3086,12 +3128,15 @@
           cm = $('[data-modal="voucher-apply"]');
           $("[data-va-ok]", cm).addEventListener("click", function () {
             var v = pending; if (!v) return;
-            var applied = load("applied-vouchers", []); if (applied.indexOf(v.code) < 0) applied.push(v.code); persist("applied-vouchers", applied);
-            var from = Store.wallet(), to = from + v.value;
-            Store.setWallet(to); Store.addTx("Voucher " + v.code + " applied", v.value);
+            var okBtn = this, from = Store.wallet();
+            okBtn.disabled = true;
+            LIVE.api("POST", "shop/me/vouchers/redeem", { code: v.code }).then(LIVE.reloadAccount).then(function () {
+            okBtn.disabled = false;
+            var to = Store.wallet();
             var r = this.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
             closeOverlay(); paint();
-            setTimeout(function () { spotlightWallet("Voucher added to your wallet", money(v.value) + " is ready to use at checkout.", function () { creditWallet(from, to); flashNav("wallet"); }); }, 380);
+            setTimeout(function () { spotlightWallet("Voucher added to your wallet", money(v.value) + " is in your wallet.", function () { creditWallet(from, to); flashNav("wallet"); }); }, 380);
+            }, function (err) { okBtn.disabled = false; toast(err.message, "error"); });
           });
         }
         $("[data-va-amt]", cm).textContent = money(v.value);
@@ -3102,22 +3147,22 @@
         var b = e.target.closest("[data-apply]"); if (!b) return;
         var v = voucherList().filter(function (x) { return x.code === b.dataset.apply; })[0]; if (v && !v.used) confirmApply(v);
       });
+      // Vouchers are sent by the shop; there is no code to add from here
       var add = $('[data-open-voucher="add"]');
-      if (add) add.addEventListener("click", function () {
-        voucherModal("add", function (code) {
-          var mine = load("added-vouchers", []);
-          if (mine.indexOf(code) > -1 || VOUCHERS.some(function (v) { return v.code === code; })) return "This voucher is already in your account";
-          if (!ADDABLE_VOUCHERS[code]) return "Invalid voucher. Try TORTA150";
-          mine.unshift(code); persist("added-vouchers", mine);
-          vf = "active"; $$("[data-f]", vtabs).forEach(function (x) { x.classList.toggle("is-active", x.dataset.f === "active"); });
-          paint(); toast("Voucher " + code + " added");
-          var first = $("[data-vouchers] .voucher"); if (first) { var r = first.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 20); }
-        });
-      });
+      if (add) add.hidden = true;
     },
     profile: function () {
       var f = $("[data-profile-form]");
       f.elements.first.value = USER.first; f.elements.last.value = USER.last; f.elements.email.value = USER.email; f.elements.phone.value = USER.phone; f.elements.birthday.value = USER.birthday;
+      f.removeAttribute("data-demo-form");
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!f.checkValidity()) { f.reportValidity(); return; }
+        var el = f.elements, btn = $("button[type=submit], button:not([type])", f);
+        if (btn) btn.disabled = true;
+        LIVE.api("PATCH", "shop/me", { name: el.first.value.trim(), lastName: el.last.value.trim() || null, email: el.email.value.trim(), phone: el.phone.value.replace(/\D/g, ""), birthdate: el.birthday.value || null })
+          .then(LIVE.reloadAccount).then(function () { if (btn) btn.disabled = false; toast("Profile updated"); }, function (err) { if (btn) btn.disabled = false; toast(err.message, "error"); });
+      });
       $("[data-avatar-lg]").textContent = initials();
     }
   };
@@ -3132,7 +3177,7 @@
         '<form class="modal__body vmodal__body" novalidate><span class="vmodal__icon">' + icon("ticket", "i-40") + "</span>" +
         "<p class=\"muted\">" + (wallet ? "Got a gift card or credit voucher? Enter the code and the amount goes straight to your wallet." : "Enter a voucher code to save it to your account, then apply it to your wallet.") + "</p>" +
         '<div class="promo__box">' + icon("ticket", "i-18") + '<input class="input" required placeholder="Voucher code" aria-label="Voucher code" autocomplete="off" style="text-transform:uppercase"></div>' +
-        '<small class="muted vmodal__hint">Demo codes: ' + (wallet ? "<b>GIFT100</b>, <b>GIFT250</b>, <b>GIFT500</b>" : "<b>TORTA150</b>, <b>SWEET100</b>") + "</small>" +
+        '<small class="muted vmodal__hint">The code is on the voucher the shop sent you.</small>' +
         '<div class="row vmodal__actions"><button type="button" class="btn btn--secondary" data-close>Cancel</button><button class="btn btn--primary">' + (wallet ? "Apply" : "Add voucher") + "</button></div></form></div>");
       m = $('[data-modal="' + key + '"]');
       $("form", m).addEventListener("submit", function (e) {
@@ -3140,20 +3185,19 @@
         var inp = $("input", m), code = inp.value.trim().toUpperCase(), box = inp.parentNode;
         var fail = function (msg) { toast(msg, "error"); box.classList.add("shake"); setTimeout(function () { box.classList.remove("shake"); }, 400); };
         if (!code) return fail("Enter a voucher code");
-        var err = onDone(code);
-        if (err) return fail(err);
-        inp.value = ""; closeOverlay();
+        var btn = $(".btn--primary", m); btn.disabled = true;
+        Promise.resolve(onDone(code)).then(function () { btn.disabled = false; inp.value = ""; closeOverlay(); }, function (err) { btn.disabled = false; fail(err.message || String(err)); });
       });
     }
     openOverlay(key);
     setTimeout(function () { var i = $("input", m); if (i) i.focus(); }, 60);
   }
   function trackHTML(o) {
-    var dates = ["10:24 AM", "10:40 AM", "11:15 AM", "—"];
-    return '<div class="track">' + ORDER_STATUSES.map(function (s, i) {
-      var cls = i < o.step || o.step === 3 ? "is-done" : i === o.step ? "is-current" : "";
+    var steps = o.steps || ORDER_STATUSES;
+    return '<div class="track">' + steps.map(function (s, i) {
+      var cls = i < o.step || o.step === steps.length - 1 ? "is-done" : i === o.step ? "is-current" : "";
       var ic = ["check", "box", "truck", "home"][i];
-      return '<div class="track__step ' + cls + '"><span class="track__dot">' + icon(cls === "is-done" ? "check" : ic) + "</span>" + s + "<small>" + (i <= o.step ? dates[i] : "Pending") + "</small></div>";
+      return '<div class="track__step ' + cls + '"><span class="track__dot">' + icon(cls === "is-done" ? "check" : ic) + "</span>" + esc(s) + "<small>" + (i < o.step || o.step === steps.length - 1 ? "Done" : i === o.step ? "Now" : "Pending") + "</small></div>";
     }).join("") + "</div>";
   }
   function txHTML(x) {
@@ -3401,6 +3445,17 @@
       cForm.addEventListener("change", function (e) { if (e.target.name === "topic") syncTopic(); });
       cForm.addEventListener("reset", function () { setTimeout(syncTopic, 0); });
       syncTopic();
+      cForm.removeAttribute("data-demo-form");
+      cForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!cForm.checkValidity()) { cForm.reportValidity(); return; }
+        var el = cForm.elements, v = function (n) { return el[n] && !el[n].disabled ? String(el[n].value || "").trim() : ""; };
+        var topic = (cForm.querySelector('[name="topic"]:checked') || {}).value || "general";
+        var extra = v("order-number") ? "Order: " + v("order-number") + "\n" : v("company") ? "Company: " + v("company") + "\n" : "";
+        var btn = $("button[type=submit], button:not([type])", cForm); if (btn) btn.disabled = true;
+        LIVE.api("POST", "forms/contact", { name: [v("first-name"), v("last-name")].filter(Boolean).join(" "), email: v("email"), phone: v("phone") || undefined, message: "[" + topic + "] " + extra + v("message"), lang: document.documentElement.lang === "ar" ? "ar" : "en" })
+          .then(function () { if (btn) btn.disabled = false; cForm.reset(); toast("Message sent — we’ll be in touch soon"); }, function (err) { if (btn) btn.disabled = false; toast(err.message, "error"); });
+      });
     }
     // Contact page: "Visit us" shows the first own branch from the store list
     var cAddr = $("[data-contact-address]");
@@ -3427,4 +3482,4 @@
     if ("MutationObserver" in window) new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.matches("select.select")) enhanceSelect(n); else enhanceSelects(n); } }); }); }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
-})();
+});

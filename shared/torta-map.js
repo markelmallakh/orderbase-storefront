@@ -10,13 +10,16 @@
    window.TortaMap.open({ start, note, title, cta, onConfirm(loc) })
      start: { lat, lng } or { district } (optional)
      loc:   { lat, lng, city, area, district, fee, zone, street }
+     On the live store (torta-live.js) fee is null: the admin's checkout quote
+     prices delivery from the pin, and these circles only name the area.
    window.TortaMap.zoneAt(lat, lng)   → { zone, km } | { zone: null, nearest, km }
    window.TortaMap.zoneFor(location)  → the zone of a saved location
    ===================================================================== */
 (function () {
   "use strict";
 
-  /* Delivery zones: centre, radius (km) and fee. Each matches a City → Area → District
+  var LIVE = function () { return !!(window.TortaData && window.TortaData.LIVE); };
+  /* Delivery zones: centre, radius (km) and fee (the fee is the demo's; see LIVE above). Each matches a City → Area → District
      the storefront already uses. A pin outside every circle is outside delivery. */
   var ZONES = [
     { city: "Cairo", area: "New Cairo", district: "Fifth Settlement", lat: 30.0080, lng: 31.4280, km: 3.6, fee: 45 },
@@ -138,7 +141,7 @@
   }
   function showSuggestions() {
     var r = results();
-    r.innerHTML = '<p class="tmap__rh">Areas we deliver to</p>' + ZONES.map(function (z) { return resultRow(z.lat, z.lng, z.district, z.area + ", " + z.city + " · " + money(z.fee)); }).join("");
+    r.innerHTML = '<p class="tmap__rh">Areas we deliver to</p>' + ZONES.map(function (z) { return resultRow(z.lat, z.lng, z.district, z.area + ", " + z.city + (LIVE() ? "" : " · " + money(z.fee))); }).join("");
     r.hidden = false;
   }
   function search() {
@@ -185,7 +188,7 @@
       return;
     }
     var z = r.zone;
-    picked = { lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6), city: z.city, area: z.area, district: z.district, fee: z.fee, zone: z.id, street: "" };
+    picked = { lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6), city: z.city, area: z.area, district: z.district, fee: LIVE() ? null : z.fee, zone: z.id, street: "" };
     ok.disabled = false;
     paintOk("Finding the street…");
     clearTimeout(revTimer);
@@ -203,7 +206,7 @@
   function paintOk(street) {
     if (!picked) return;
     status("ok", "<b>We deliver here · " + esc(picked.district) + ", " + esc(picked.area) + "</b><small>" + esc(street) + "</small>" +
-      '<span class="tmap__fee">' + I.truck + "Delivery " + money(picked.fee) + " · within 1 hour</span>");
+      '<span class="tmap__fee">' + I.truck + (picked.fee != null ? "Delivery " + money(picked.fee) + " · " : "") + "within 1 hour</span>");
   }
 
   function open(o) {

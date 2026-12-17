@@ -1,0 +1,6 @@
+{
+  "_": "Demo shopper accounts on the prototype store (orderbase.mitchdesigns.com/torta-store), made for the wave 6 checks. Test data only: no real person. tools/ is in .assetsignore, so this file is never served.",
+  "shoppers": [
+    { "name": "Demo Shopper", "email": "demo.shopper+wave6@torta.test", "password": "TortaDemo-d02aea!", "phone": "01000000606" }
+  ]
+}

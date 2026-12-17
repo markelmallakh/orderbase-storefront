@@ -1,0 +1,378 @@
+/* =====================================================================
+   torta-live.js — Torta reads the Orderbase admin (FRD wave 6)
+   Loaded in <head> right after torta-data.js, before torta-control.js.
+
+   torta-data.js still holds what the admin has no home for: each product's
+   `art` recipe, its `tone` and layer names, the category colours and the
+   banner copy (docs/api/storefront.md §7, "Design data … keep them in the
+   storefront keyed by sku"). Everything a shopper is told as fact — names,
+   prices, sizes, stock, categories, branches, delivery fee, announcement,
+   banners — is replaced here by what the admin says, before any page script
+   reads TortaData.
+
+   Every call goes to the store's own origin, /torta-store/api/*: the worker
+   (worker/api.mjs) forwards it to the API and adds the storefront key on
+   the checkout's calls, so the key never reaches the browser.
+
+   The page scripts (store.js, torta-glue.js, app.js, store-media.js,
+   torta-premium.js) start inside TortaLive.ready(fn): fn runs once the
+   catalogue — and, for a signed-in shopper, their account — has arrived.
+   Until then the page shows a loading veil; if the shop cannot be reached
+   it says so with a retry, and nothing pretends to have loaded.
+
+   API: window.TortaLive
+     ready(fn) · api(method, path, body) · signedIn() · signIn(res) · signOut()
+     account  { me, addresses, favourites, wallet, points, vouchers, orders }
+     reloadAccount() · placesFor(loc) · orderView(apiOrder) · feedCart(cart)
+     addressFromApi(a) · addressToApi(a, districtId)
+   ===================================================================== */
+(function () {
+  "use strict";
+  var D = window.TortaData;
+  var me = document.currentScript;
+  var API = new URL("../api/", me ? me.src : location.href).href;
+  var TOKEN = "ob-torta-token";
+  var CART_REF = "ob-torta-cart-ref";
+  var LANDING = "ob-torta-landing";
+
+  /* ---------------- HTTP ---------------- */
+  function token() { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } }
+  function api(method, path, body) {
+    var headers = { accept: "application/json" }, t = token();
+    if (t) headers.authorization = "Bearer " + t;
+    if (body !== undefined) headers["content-type"] = "application/json";
+    return fetch(API + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
+      .then(function (res) {
+        if (res.status === 204) return null;
+        return res.json().catch(function () { return {}; }).then(function (json) {
+          if (res.ok) return json;
+          // A token the API no longer accepts (expired, account on hold) ends the session here too
+          if (res.status === 401 && t) clearSession();
+          var err = new Error(json.message || "Something went wrong. Please try again.");
+          err.status = res.status;
+          throw err;
+        });
+      }, function () {
+        var err = new Error("We couldn’t reach the shop. Check your connection and try again.");
+        err.status = 0;
+        throw err;
+      });
+  }
+  var get = function (path) { return api("GET", path); };
+
+  /* ---------------- session ---------------- */
+  var account = { me: null, addresses: [], favourites: [], wallet: null, points: null, vouchers: [], orders: [] };
+  function signedIn() { return !!token() && !!account.me; }
+  function clearSession() {
+    try { localStorage.removeItem(TOKEN); } catch (e) {}
+    account.me = null;
+  }
+  function signIn(res) {
+    try { localStorage.setItem(TOKEN, res.data.token); } catch (e) {}
+    account.me = res.data.customer;
+    return reloadAccount();
+  }
+  function signOut() { clearSession(); }
+
+  /* ---------------- products ---------------- */
+  var DESIGN = {}, CAT_DESIGN = {}, BANNER_DESIGN = {};
+  (D.PRODUCTS || []).forEach(function (p) { DESIGN[p.id] = p; });
+  (D.CATEGORIES || []).forEach(function (c) { CAT_DESIGN[c.slug] = c; });
+  (D.BANNERS || []).forEach(function (b) { BANNER_DESIGN[String(b.src).split("/").pop()] = b; });
+  // The storefront's id is the SKU's tail: TORTA-C02 → c02 (docs/api/storefront.md §7)
+  function storeId(sku, fallback) { return sku && /^TORTA-/i.test(sku) ? sku.slice(6).toLowerCase() : String(fallback); }
+  function plain(html) {
+    if (!html) return "";
+    var doc = new DOMParser().parseFromString(String(html), "text/html");
+    return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function product(a) {
+    var id = storeId(a.sku, a.slug || a.id), d = DESIGN[id] || {};
+    var q = {
+      id: id, apiId: a.id, sku: a.sku, slug: a.slug, name: a.name,
+      cat: a.category ? a.category.slug : "", sub: a.subcategory ? a.subcategory.name : "",
+      price: a.price, old: a.oldPrice || 0, rating: a.rating || 0, reviews: a.reviewCount || 0,
+      badge: a.badge ? a.badge.name : "", short: a.short || "", desc: "", allergens: [], kcal: 0,
+      tone: d.tone || "", art: d.art, layers: d.layers || [],
+      img: a.image || "", cutout: a.cutout || "", cleanCut: !!a.cutout,
+      soldOut: !a.inStock, flash: !!a.flashSaleId
+    };
+    if (a.sizes && a.sizes.length) {
+      q.sizes = a.sizes.map(function (s) { return s.label; });
+      q.sizeIds = a.sizes.map(function (s) { return s.id; });
+      q.sizeX = a.sizes.map(function (s) { return a.price ? s.price / a.price : 1; });
+    }
+    return q;
+  }
+  function withDetail(q, a) {
+    q.desc = plain(a.description) || q.short;
+    q.allergens = a.allergenStatus === "declared" ? (a.allergens || []).map(function (x) { return x.name; }) : [];
+    q.kcal = a.kcal || 0;
+    return q;
+  }
+  // A line added without a size (a shop card's quick add) is the first size: the one whose price
+  // the card showed. The admin refuses a sized product with no size at all.
+  function sizeId(p, v) {
+    if (!p.sizes) return null;
+    for (var i = 0; v && i < p.sizes.length; i++) if (v === p.sizes[i] || v.indexOf(p.sizes[i] + " · ") === 0) return p.sizeIds[i];
+    return p.sizeIds[0];
+  }
+
+  /* ---------------- branches ---------------- */
+  function hoursToday(b) {
+    var day = b.weeklyHours && b.weeklyHours[new Date().getDay()];
+    if (!b.weeklyHours) return "";
+    if (!day || !day.length) return "Closed today";
+    return day.map(function (w) { return w.opensAt + " – " + w.closesAt; }).join(", ");
+  }
+  function branchTree(list) {
+    var tree = {};
+    list.forEach(function (b) {
+      var city = b.city || "Other", area = b.area || b.city || "Other";
+      tree[city] = tree[city] || {};
+      (tree[city][area] = tree[city][area] || []).push({
+        id: b.id, name: b.name, addr: b.address || "", hours: hoursToday(b), phone: b.phone || "",
+        lat: b.latitude, lng: b.longitude, pickup: !!b.pickup, delivery: !!b.delivery, openNow: !!b.openNow, type: "branch"
+      });
+    });
+    return tree;
+  }
+
+  /* ---------------- banners ---------------- */
+  function linkOf(l) {
+    if (!l || !l.value) return "";
+    if (l.type === "category") return "shop.html?cat=" + encodeURIComponent(l.value);
+    if (l.type === "product") return "product.html?id=" + encodeURIComponent(storeId(l.value, l.value));
+    return String(l.value);
+  }
+  function banners(spots) {
+    var out = [];
+    spots.forEach(function (spot) {
+      var kind = spot.spot === "hero_slider" ? "hero" : "promo";
+      spot.banners.forEach(function (b) {
+        var d = BANNER_DESIGN[String(b.image).split("/").pop()] || {};
+        out.push({ src: b.image, kind: kind, tone: d.tone, link: linkOf(b.link) || d.link || "", alt: d.alt || b.title || "", title: b.title || d.title || "", text: d.text || "" });
+      });
+    });
+    return out;
+  }
+
+  /* ---------------- catalogue into TortaData ---------------- */
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function applyCatalogue(r) {
+    var store = r.store.data;
+    var ann = store.announcement || {}, code = ann.couponCode;
+    var text = esc(ann.text || "");
+    if (code) text = text.replace(new RegExp(code.replace(/[^A-Za-z0-9]/g, ""), "g"), "<b>" + esc(code) + "</b>");
+    D.CONFIG = {
+      brand: store.name, tagline: store.tagLine || "", currency: store.currency || "EGP",
+      deliveryFee: store.delivery ? store.delivery.fee : 0,
+      freeShippingAt: store.delivery && store.delivery.freeAbove != null ? store.delivery.freeAbove : Infinity,
+      announcement: text,
+      phone: (store.contacts || {}).phone || "", email: (store.contacts || {}).email || "", whatsapp: (store.contacts || {}).whatsapp || ""
+    };
+    // Codes are checked by the checkout quote; this only names the one the announcement offers
+    D.PROMO_CODES = {};
+    if (code) D.PROMO_CODES[code] = {};
+    D.CATEGORIES = r.categories.data.map(function (c) {
+      var d = CAT_DESIGN[c.slug] || {};
+      return { slug: c.slug, id: c.id, name: c.name, line: c.description || d.line || "", tone: d.tone || "", tint: d.tint || "", img: c.image || d.img || "", subs: (c.subcategories || []).map(function (s) { return s.name; }) };
+    });
+    D.PRODUCTS = r.products.data.map(product);
+    D.BRANCHES = branchTree(r.branches.data);
+    var live = banners(r.banners.data || []);
+    if (live.length) D.BANNERS = live;
+    D.FLASH = r.flash.data;
+    if (r.detail) {
+      var id = storeId(r.detail.data.sku, r.detail.data.slug);
+      D.PRODUCTS.forEach(function (p) { if (p.id === id) withDetail(p, r.detail.data); });
+      D.REVIEWS = (r.detail.data.reviews || []).map(function (x) { return { name: x.author, text: x.comment || x.title || "", rating: x.rating, product: id }; });
+    }
+    D.LIVE = true;
+  }
+
+  function productParam() {
+    if (!/\/product\.html$/.test(location.pathname)) return null;
+    var id = new URLSearchParams(location.search).get("id");
+    return id ? (/^[a-z]\d{2}$/i.test(id) ? "TORTA-" + id.toUpperCase() : id) : null;
+  }
+  function loadCatalogue() {
+    var detail = productParam();
+    return Promise.all([
+      get("public/store"), get("public/categories"), get("public/products?perPage=100"),
+      get("public/branches"), get("public/banners"), get("public/flash-sale"),
+      detail ? get("public/products/" + encodeURIComponent(detail)).catch(function (e) { if (e.status === 404) return null; throw e; }) : null,
+      // The earn rate a visitor is told; without it the store still sells, it just names no points
+      get("loyalty").catch(function () { return null; })
+    ]).then(function (x) {
+      applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
+      D.LOYALTY = x[7] ? x[7].data : null;
+    });
+  }
+
+  /* ---------------- the shopper's account ---------------- */
+  function addressFromApi(a) {
+    var who = account.me ? [account.me.name, account.me.lastName].filter(Boolean).join(" ") : "";
+    return {
+      id: a.id, label: a.name || "Address", name: who, phone: a.phone || (account.me && account.me.phone) || "",
+      city: a.city ? a.city.name : "", area: a.area ? a.area.name : "", district: a.district ? a.district.name : "",
+      districtId: a.district ? a.district.id : null,
+      lat: a.latitude, lng: a.longitude, road: a.street || "", street: a.street || "",
+      building: a.buildingNumber || "", floor: a.floor || "", apt: a.apartmentNumber || "",
+      type: String(a.name || "").toLowerCase() === "work" ? "office" : "apartment", def: !!a.isDefault
+    };
+  }
+  function addressToApi(a, districtId) {
+    return {
+      name: a.label, districtId: districtId, latitude: a.lat, longitude: a.lng, street: a.street || a.road || "",
+      buildingType: a.type === "office" ? "office" : "apartment", buildingNumber: a.building || "",
+      floor: a.floor || "", apartmentNumber: a.apt || "", phone: a.phone || "", isDefault: !!a.def
+    };
+  }
+  var PAY = { cod: "Cash on delivery", card: "Card" };
+  function day(iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : ""; }
+  function orderView(o) {
+    var byApi = {};
+    (D.PRODUCTS || []).forEach(function (p) { byApi[p.apiId] = p; });
+    var addr = o.address ? [o.address.street, o.address.area, o.address.city].filter(Boolean).join(", ") : "";
+    var payment = PAY[o.paymentMethod] || o.paymentMethod || "";
+    if (o.paymentMethod === "card" && o.paymentStatus === "paid") payment = "Card · paid";
+    return {
+      id: o.number || String(o.id), apiId: o.id, date: day(o.placedAt), status: o.statusLabel, step: o.stage == null ? -1 : o.stage,
+      steps: o.steps, cancelled: o.stage == null,
+      items: (o.items || []).map(function (it) {
+        var p = byApi[it.productId];
+        return [p ? p.id : storeId(it.sku, it.productId), it.quantity, "", { name: it.name, image: it.image, unitPrice: it.unitPrice, total: it.total }];
+      }),
+      payment: payment,
+      ship: o.deliveryType === "pickup" ? "Pickup — " + (o.branchName || "branch") + (o.pickupCode ? " · code " + o.pickupCode : "") : "Delivery — " + addr,
+      when: o.slotStart ? o.slotStart + (o.slotEnd ? " – " + o.slotEnd.slice(-5) : "") : "As soon as possible",
+      totals: { sub: o.subtotal, delivery: o.shippingFee, discount: o.discount, walletUsed: 0, total: o.total },
+      raw: o
+    };
+  }
+  function reloadAccount() {
+    if (!token()) return Promise.resolve();
+    return Promise.all([
+      get("shop/me"), get("shop/me/addresses"), get("shop/me/favourites"),
+      get("shop/me/wallet"), get("shop/me/points"), get("shop/me/vouchers"), get("shop/me/orders?page=1")
+    ]).then(function (x) {
+      account.me = x[0].data;
+      account.addresses = x[1].data.map(addressFromApi);
+      account.favourites = x[2].data.map(function (f) { return storeId(f.sku, f.productId); });
+      account.wallet = x[3].data;
+      account.points = x[4].data;
+      account.vouchers = x[5].data;
+      account.orders = x[6].data.map(orderView);
+    }, function (e) {
+      // A token that stopped working is a signed-out visitor, not a broken shop
+      if (e.status === 401) { clearSession(); return; }
+      throw e;
+    });
+  }
+
+  /* ---------------- places: a map pin → the admin's district ---------------- */
+  var places = null;
+  function loadPlaces() { return places || (places = get("public/places").then(function (r) { return r.data; })); }
+  function same(a, b) { return String(a || "").toLowerCase().replace(/[^a-z0-9]/g, "") === String(b || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  // The map names a city, area and district; the admin's districts are its own list. The district
+  // of the same name wins, else the area's first: the fee is the pin's either way (the quote reads
+  // the pin), the district only files the address.
+  function placesFor(loc) {
+    return loadPlaces().then(function (cities) {
+      var city = cities.filter(function (c) { return same(c.name, loc.city); })[0];
+      var area = city && city.areas.filter(function (a) { return same(a.name, loc.area); })[0];
+      if (!area || !area.districts.length) return null;
+      var dist = area.districts.filter(function (d) { return same(d.name, loc.district); })[0] || area.districts[0];
+      return dist.id;
+    });
+  }
+
+  /* ---------------- the basket feed (Open carts) ---------------- */
+  function cartRef() {
+    var r = null;
+    try { r = localStorage.getItem(CART_REF); } catch (e) {}
+    if (!r) {
+      r = "TRT-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+      try { localStorage.setItem(CART_REF, r); } catch (e) {}
+    }
+    return r;
+  }
+  function newCartRef() { try { localStorage.removeItem(CART_REF); } catch (e) {} }
+  var feedTimer = null, guestContact = null;
+  function lineOf(l) {
+    var p = (D.PRODUCTS || []).filter(function (x) { return x.id === l.id; })[0];
+    if (!p) return null;
+    var msg = /(?:^| · )Message: (.*)$/.exec(l.v || "");
+    return { productId: p.apiId, variationId: sizeId(p, l.v), quantity: l.qty, note: msg ? "Cake message: \"" + msg[1] + "\"" : null };
+  }
+  function feedCart(cart, contact) {
+    if (contact) guestContact = contact;
+    clearTimeout(feedTimer);
+    var lines = (cart || []).map(lineOf).filter(Boolean);
+    if (!lines.length) return;
+    feedTimer = setTimeout(function () {
+      var body = { channel: "web", device: matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop", lines: lines };
+      if (guestContact && !signedIn()) body.guest = guestContact;
+      api("PUT", "carts/" + cartRef(), body).catch(function (e) {
+        // The basket became an order elsewhere (another tab): carry on under a new reference
+        if (e.status === 409) { newCartRef(); feedCart(cart); }
+      });
+    }, 1200);
+  }
+
+  /* ---------------- ad attribution ---------------- */
+  try {
+    if (!sessionStorage.getItem(LANDING)) sessionStorage.setItem(LANDING, JSON.stringify({ landingPage: location.href, referrer: document.referrer || null }));
+  } catch (e) {}
+  function attribute(orderId) {
+    var seen = null;
+    try { seen = JSON.parse(sessionStorage.getItem(LANDING) || "null"); } catch (e) {}
+    if (!seen) return Promise.resolve();
+    var body = { orderId: orderId, landingPage: seen.landingPage };
+    if (seen.referrer) body.referrer = seen.referrer;
+    return api("POST", "attribution", body).catch(function () { /* attribution never blocks a thank-you page */ });
+  }
+
+  /* ---------------- the gate ---------------- */
+  var queue = [], done = false;
+  function run() { done = true; veil(false); queue.splice(0).forEach(function (fn) { fn(); }); }
+  function ready(fn) { if (done) fn(); else queue.push(fn); }
+  // The veil is CSS on <html>: this script runs in <head>, before there is a body to put a spinner in
+  var veilCss = document.createElement("style");
+  veilCss.textContent = "html.tl-loading body{visibility:hidden}" +
+    "html.tl-loading::after{content:'';position:fixed;top:50%;left:50%;width:28px;height:28px;margin:-14px;border-radius:50%;border:3px solid #B3122B;border-right-color:transparent;animation:tlspin .8s linear infinite}" +
+    "@keyframes tlspin{to{transform:rotate(360deg)}}" +
+    "#tl-veil{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#fff);color:var(--text,#222);font:500 15px/1.5 system-ui,sans-serif;text-align:center;padding:24px;visibility:visible}";
+  (document.head || document.documentElement).appendChild(veilCss);
+  function veil(on, err) {
+    var html = document.documentElement;
+    if (!on) { html.classList.remove("tl-loading"); return; }
+    html.classList.add("tl-loading");
+    if (!err) return;
+    // The shop could not be reached: say so where the page would be, with a way to try again
+    var show = function () {
+      html.classList.remove("tl-loading");
+      var v = document.createElement("div");
+      v.id = "tl-veil";
+      v.setAttribute("role", "alert");
+      v.innerHTML = '<div><p style="margin:0 0 12px">' + esc(err.message) + '</p><button type="button" style="font:inherit;padding:10px 22px;border-radius:999px;border:0;background:var(--brand,#B3122B);color:#fff;cursor:pointer">Try again</button></div>';
+      v.querySelector("button").addEventListener("click", function () { location.reload(); });
+      document.body.appendChild(v);
+    };
+    if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  }
+  veil(true);
+  loadCatalogue()
+    .then(reloadAccount)
+    .then(function () {
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+    }, function (e) { veil(true, e); });
+
+  window.TortaLive = {
+    ready: ready, api: api, account: account, signedIn: signedIn, signIn: signIn, signOut: signOut,
+    reloadAccount: reloadAccount, placesFor: placesFor, orderView: orderView, feedCart: feedCart,
+    newCartRef: newCartRef, cartRef: cartRef, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
+    addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId
+  };
+})();
