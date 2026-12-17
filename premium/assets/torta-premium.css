@@ -266,9 +266,9 @@ html[data-ly-card] .pcard__foot .pw__add:hover, html[data-ly-card] .pcard__foot 
 html[data-ly-card] .pcard__foot .pw__add .i, html[data-ly-card] .pcard__foot .pw--go .i { width: 20px; height: 20px; }
 html[data-ly-card] .pcard__foot .pw__counter { height: 44px; padding: 0 5px; border-radius: 14px; background: #2A1030; color: #fff; box-shadow: none; }
 html[data-ly-card] .pcard__foot .pw__qty { color: #fff; font-weight: 700; }
-html[data-ly-card] .pcard__foot .pw__inc { width: 32px; height: 32px; border-radius: 10px !important; background: rgba(255, 255, 255, .16) !important; color: #fff !important; }
+html[data-ly-card] .pcard__foot .pw__inc { width: 32px; height: 32px; border-radius: 50% !important; background: rgba(255, 255, 255, .16) !important; color: #fff !important; }
 html[data-ly-card] .pcard__foot .pw__inc:hover { background: rgba(255, 255, 255, .28) !important; }
-html[data-ly-card] .pcard__foot .pw__dec, html[data-ly-card] .pcard__foot .pw__dec[data-icon="trash"] { width: 32px; height: 32px; border-radius: 10px !important; color: rgba(255, 255, 255, .8) !important; }
+html[data-ly-card] .pcard__foot .pw__dec, html[data-ly-card] .pcard__foot .pw__dec[data-icon="trash"] { width: 32px; height: 32px; border-radius: 50% !important; color: rgba(255, 255, 255, .8) !important; }
 html[data-ly-card] .pcard__foot .pw__dec:hover, html[data-ly-card] .pcard__foot .pw__dec[data-icon="trash"]:hover { background: rgba(255, 255, 255, .14); color: #fff !important; }
 html[data-ly-card] .pcard__foot .pcard__soldout { position: static; }
 @media (max-width: 599px) {
