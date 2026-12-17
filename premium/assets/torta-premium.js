@@ -56,7 +56,7 @@
         '<div class="tp-slide__copy"><span class="tp-slide__kicker">' + esc(s.kicker) + "</span>" +
         (k ? "<h2" : "<h1") + ' class="tp-slide__title">' + esc(s.title) + (k ? "</h2>" : "</h1>") +
         '<p class="tp-slide__text">' + esc(s.text) + "</p>" +
-        '<div class="tp-slide__ctas"><a class="tp-btn" href="shop.html?cat=' + s.cat + '">' + esc(s.cta) + '</a><a class="tp-link" href="shop.html">See all desserts</a></div></div>' +
+        '<div class="tp-slide__ctas"><a class="tp-btn" href="shop.html?cat=' + s.cat + '">' + esc(s.cta) + '</a></div></div>' +
         '<div class="tp-stage"><span class="tp-stage__disc" aria-hidden="true"></span>' +
         s.items.map(function (p, n) { return item(p, n, k); }).join("") + "</div></div>";
     }).join("") + "</div>" +
