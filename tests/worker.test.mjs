@@ -1,4 +1,4 @@
-// node --test tests/worker.test.mjs
+// node --test tests/
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handle } from '../worker/handler.mjs';
@@ -56,9 +56,9 @@ test('a folder with its slash serves its index.html', async () => {
   assert.equal((await get('/torta-store/premium/', env)).status, 200);
 });
 
-test('the reserved api path answers 404 until the proxy is built', async () => {
+test('the api path never reaches the files (tests/api.test.mjs has the proxy)', async () => {
   const env = assets(['/api/products']);
-  assert.equal((await get('/torta-store/api/products', env)).status, 404);
+  assert.notEqual((await get('/torta-store/api/products', env)).status, 200);
   assert.deepEqual(env.asked, []);
 });
 

@@ -1,17 +1,21 @@
 // The Torta storefront at https://orderbase.mitchdesigns.com/torta-store/.
 //
-// Static files only, on the mock data in shared/torta-data.js. The zone sends
-// every other path on orderbase.mitchdesigns.com to mitchdesigns.com; this
-// worker answers for /torta-store* alone (wrangler.jsonc `routes`).
+// The repository's static files, and under /torta-store/api/* a proxy to the
+// Orderbase prototype API (api.mjs), so the browser only ever talks to its
+// own origin and the storefront key never reaches it. The zone sends every
+// other path on orderbase.mitchdesigns.com to mitchdesigns.com; this worker
+// answers for /torta-store* alone (wrangler.jsonc `routes`).
 //
 // The files are uploaded from the repository root as they are, so the URL
 // prefix is stripped here before asking the assets binding. `html_handling:
 // "none"` stops the binding from redirecting `x/index.html` to `x/` itself:
 // it would redirect to the stripped path, which is not on this route.
 
+import { proxy } from './api.mjs';
+
 const PREFIX = '/torta-store';
 
-/** @param {Request} request @param {{ ASSETS: { fetch: typeof fetch } }} env */
+/** @param {Request} request @param {{ ASSETS: { fetch: typeof fetch }, API_BASE?: string, API_COUNTRY?: string, STOREFRONT_API_KEY?: string }} env */
 export async function handle(request, env) {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -24,10 +28,9 @@ export async function handle(request, env) {
 
   let path = pathname.slice(PREFIX.length);
 
-  // Reserved: a later wave proxies /torta-store/api/* to the storefront API
-  // with STOREFRONT_API_KEY, so the key never reaches the browser. Not built
-  // yet; until then nothing is served under it.
-  if (path === '/api' || path.startsWith('/api/')) return notFound();
+  if (path === '/api' || path.startsWith('/api/')) {
+    return proxy(request, env, path.slice('/api'.length), url.search);
+  }
 
   // `standard` → `standard/`, for the same relative-link reason as the root.
   const last = path.slice(path.lastIndexOf('/') + 1);
