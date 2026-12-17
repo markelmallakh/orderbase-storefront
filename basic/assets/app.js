@@ -2228,7 +2228,7 @@
     function setDelivLoc(loc) { delivLoc = loc; paintLocCard(locCard, loc); mirrorAddress(); syncSummary(); }
     bindLocCard(locCard, function () { return delivLoc; }, function (loc) {
       setDelivLoc(loc);
-      var st = $('[name="street"]', blk); if (st && !st.value && loc.street) st.value = loc.street;
+      var st = $('[name="street"]', blk); if (st) st.value = loc.street || "";
       var b = $('[name="building"]', blk); if (b && !b.value) setTimeout(function () { b.focus(); }, 80);
     });
     function mirrorAddress() { setMeta("deliver", delivLoc ? delivLoc.district + ", " + delivLoc.area : "Set your location on the map", !delivLoc); }
@@ -2952,7 +2952,7 @@
       var grid = $("[data-addr-grid]"), modal = $('[data-modal="address"]'), form = $("form", modal), editing = null;
       var mcard = $("[data-loc-card]", modal), mloc = null;
       function setMloc(loc) { mloc = loc; paintLocCard(mcard, loc); }
-      bindLocCard(mcard, function () { return mloc; }, function (loc) { setMloc(loc); if (!form.elements.street.value && loc.street) form.elements.street.value = loc.street; });
+      bindLocCard(mcard, function () { return mloc; }, function (loc) { setMloc(loc); form.elements.street.value = loc.street || ""; });
       function paint() {
         var list = Store.addresses();
         grid.innerHTML = list.map(function (a, i) {

@@ -36,7 +36,7 @@
       <label class="field"><span class="field__label">Phone</span><div class="phone"><span class="phone__code">🇪🇬 +20</span><input class="input" name="phone" type="tel" required pattern="[0-9]{10}" title="10 digits" placeholder="1000000000"></div></label>
       <div class="field"><span class="field__label">Delivery location</span><div data-loc-card></div><p class="loc-why"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>The pin on the map sets your delivery area and fee. To deliver somewhere else, move the pin.</p></div>
       <div class="form-row form-row--3"><label class="field"><span class="field__label">Building no.</span><input class="input" name="building" required></label><label class="field"><span class="field__label">Floor</span><input class="input" name="floor"></label><label class="field"><span class="field__label">Apartment</span><input class="input" name="apt"></label></div>
-      <label class="field"><span class="field__label">Street &amp; landmark <span class="field__opt">(optional)</span></span><input class="input" name="street" placeholder="Filled from the map. Add a landmark for the driver"></label>
+      <input type="hidden" name="street">
       <label class="check"><input type="checkbox" name="def"><span>Set as default address</span></label>
     </div>
     <div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancel</button><button class="btn btn--primary">Save address</button></div>
