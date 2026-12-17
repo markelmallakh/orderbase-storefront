@@ -289,7 +289,7 @@
   PRODUCTS.forEach(function (p) {
     p.img = "img/products/" + p.id + ".jpg";
       p.cutout = "img/cutouts/" + p.id + ".webp";
-      p.cleanCut = CLEAN.indexOf(p.id) > -1;
+      p.cleanCut = true; // every cut-out is lifted with Vision now (tools/lift-subject.swift)
     if (p.art) p.art.id = p.id;
     var layers = p.art && p.art.layers;
     p.layers = layers ? layers.map(function (l) { return l.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }) : [];

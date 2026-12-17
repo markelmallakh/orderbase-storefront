@@ -1,6 +1,6 @@
 """Turn raw generated photos into web assets.
 products/<id>.jpg  900px on white  (cards, Basic)
-cutouts/<id>.png   transparent cut-out with soft shadow kept (Premium)
+cutouts/<id>.webp  transparent cut-out of the product only (Apple Vision subject lifting, tools/lift-subject.swift)
 banners/, brand/   resized JPGs
 """
 import os, sys
@@ -61,7 +61,25 @@ def cutout(im, light=150, sat=22, step=5, hull=False):
     out = Image.fromarray(rgb, "RGB").convert("RGBA"); out.putalpha(am)
     return out
 
-# per-image tuning; white-on-white items keep small leaks, so they are not flagged as clean cut-outs
+LIFT_BIN = os.path.join(os.environ.get("TMPDIR", "/tmp"), "torta-lift-subject")
+def lifted(path):
+    """Product only, on transparent: Vision subject lifting, then white edge fringe removed."""
+    import subprocess, tempfile
+    import numpy as np
+    if not os.path.exists(LIFT_BIN):
+        subprocess.run(["swiftc", "-O", os.path.join(os.path.dirname(__file__), "lift-subject.swift"), "-o", LIFT_BIN], check=True)
+    out = tempfile.mktemp(suffix=".png")
+    subprocess.run([LIFT_BIN, path, out], check=True, capture_output=True)
+    im = np.asarray(Image.open(out).convert("RGBA")).astype(np.float32); os.remove(out)
+    rgb, a = im[..., :3], im[..., 3:] / 255.0
+    # edge pixels are a blend with the white backdrop: un-blend them so no light rim shows on colour
+    edge = (a > 0.02) & (a < 0.98)
+    fixed = np.clip((rgb - (1 - a) * 255.0) / np.maximum(a, 0.02), 0, 255)
+    rgb = np.where(edge, fixed, rgb)
+    a = np.where(a < 0.06, 0, a)  # drop stray specks
+    return Image.fromarray(np.concatenate([rgb, a * 255.0], 2).astype(np.uint8), "RGBA")
+
+# per-image tuning (old colour-based cutout, kept for reference); white-on-white items keep small leaks, so they are not flagged as clean cut-outs
 HULL = {k: {"sat": 8, "step": 3} for k in "d07".split()}
 # cut-outs judged clean on colour (used by Premium for floating / layered moments)
 CLEAN = "b01 b02 b04 b05 b06 b07 c01 c03 c04 c05 c06 c08 d01 d02 d03 d04 d05 d06 d07 d08 d09 d10 d11 g02 g03 j01 j05 j06".split()
@@ -73,8 +91,7 @@ for f in sorted(os.listdir(RAW)):
     im = Image.open(os.path.join(RAW, f)).convert("RGB")
     if k[0] in "cjbdg" and k[1:].isdigit():
         im.resize((900, 900), Image.LANCZOS).save(os.path.join(OUT, "products", k + ".jpg"), quality=84, optimize=True, progressive=True)
-        opts = HULL.get(k, {})
-        cutout(im, **opts).resize((720, 720), Image.LANCZOS).save(os.path.join(OUT, "cutouts", k + ".webp"), "WEBP", quality=84, method=5)
+        lifted(os.path.join(RAW, f)).resize((720, 720), Image.LANCZOS).save(os.path.join(OUT, "cutouts", k + ".webp"), "WEBP", quality=86, method=5)
     else:
         d = "brand" if k.startswith("brand") else "banners"
         im.thumbnail((1800, 1800), Image.LANCZOS)

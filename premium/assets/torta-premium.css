@@ -181,39 +181,22 @@ h1, h2, .h1, .h2 { letter-spacing: -.02em; }
 .tp-stage { position: relative; width: 100%; max-width: 640px; justify-self: center; aspect-ratio: 1 / .9; }
 .tp-stage__disc { position: absolute; left: 50%; top: 50%; width: 74%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; background: color-mix(in srgb, var(--tone) 20%, #fff); box-shadow: 0 0 0 clamp(18px, 2.6vw, 36px) color-mix(in srgb, var(--tone) 9%, transparent); }
 .tp-item { position: absolute; display: block; translate: calc(var(--mx, 0) * var(--d, 10px)) calc(var(--my, 0) * var(--d, 10px)); transition: translate .4s ease-out; }
-.tp-item img { display: block; width: 100%; height: auto; filter: drop-shadow(0 22px 26px rgba(42, 16, 48, .16)); }
+.tp-item img { display: block; width: 100%; height: auto; filter: drop-shadow(0 26px 22px rgba(42, 16, 48, .2)) drop-shadow(0 4px 6px rgba(42, 16, 48, .08)); }
 .tp-item--main { width: 64%; left: 18%; top: 9%; z-index: 2; --d: 18px; }
 .tp-item--back { width: 33%; left: -2%; top: 0; z-index: 1; --d: 8px; }
 .tp-item--front { width: 35%; right: -4%; bottom: 2%; z-index: 3; --d: 26px; }
 .tp-slide.is-on .tp-item img { animation: tpIn .9s cubic-bezier(.2, .9, .25, 1.15) both, tpBob 6s ease-in-out .9s infinite; }
 .tp-slide.is-on .tp-item--back img { animation-delay: .08s, 1.4s; }
 .tp-slide.is-on .tp-item--front img { animation-delay: .16s, 2.2s; }
-.tp-item:hover img { filter: drop-shadow(0 28px 30px rgba(42, 16, 48, .22)); }
+
 
 /* live price tag on the main product */
-.tp-tag { position: absolute; left: 0; bottom: 9%; z-index: 4; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 18px; row-gap: 2px; padding: 12px 12px 12px 18px; border-radius: 20px; background: rgba(255, 255, 255, .86); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 18px 40px -20px rgba(42, 16, 48, .35); }
-.tp-slide.is-on .tp-tag { animation: tpRise .6s ease .35s both; }
-.tp-tag__name { grid-column: 1; font-size: 13.5px; font-weight: 600; color: #4A3D50; max-width: 22ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tp-tag__price { grid-column: 1; font-family: var(--font-display); font-weight: 800; font-size: 21px; letter-spacing: -.02em; color: #2A1030; }
-.tp-tag__price small { font-family: var(--font-body); font-size: 12px; font-weight: 600; color: #6B5E70; letter-spacing: 0; }
-.tp-tag__add { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--brand); color: #fff; border: 0; cursor: pointer; transition: background-color .2s ease, transform .2s ease; }
-.tp-tag__add:hover { background: #2A1030; color: #fff; }
-.tp-tag__add:active { transform: scale(.94); }
 
 /* collection tabs with a fill bar that times the slide */
-.tp-tabs { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
-.tp-tabs::-webkit-scrollbar { display: none; }
-.tp-tab { position: relative; flex: none; height: 44px; padding: 0 20px; border-radius: 999px; overflow: hidden; border: 1px solid color-mix(in srgb, #2A1030 10%, transparent); background: rgba(255, 255, 255, .7); color: #4A3D50; font-weight: 600; font-size: 14.5px; cursor: pointer; transition: background-color .2s ease, color .2s ease; }
-.tp-tab:hover { color: #2A1030; background: #fff; }
-.tp-tab[aria-selected="true"] { background: #fff; color: #2A1030; border-color: color-mix(in srgb, var(--tone) 45%, transparent); }
-.tp-tab i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tone); transform: scaleX(0); transform-origin: left; }
-.tp-tab[aria-selected="true"] i { animation: tpFill 6.5s linear forwards; animation-play-state: paused; }
-.tp-hero.is-running .tp-tab[aria-selected="true"] i { animation-play-state: running; }
 
 @keyframes tpIn { from { opacity: 0; transform: translateY(36px) scale(.92); } }
 @keyframes tpBob { 50% { transform: translateY(-10px); } }
 @keyframes tpRise { from { opacity: 0; transform: translateY(14px); } }
-@keyframes tpFill { to { transform: scaleX(1); } }
 .tp-slide.is-on .tp-slide__copy > * { animation: tpRise .6s ease both; }
 .tp-slide.is-on .tp-slide__copy > :nth-child(2) { animation-delay: .06s; }
 .tp-slide.is-on .tp-slide__copy > :nth-child(3) { animation-delay: .12s; }
@@ -228,13 +211,41 @@ html.tp-has-hero .header { transition: background-color .3s ease, border-color .
   .tp-stage { order: -1; max-width: 440px; width: 100%; }
   .tp-slide__title { font-size: clamp(38px, 10vw, 52px); margin: 10px 0 12px; }
   .tp-slide__ctas { margin-top: 22px; }
-  .tp-tag { bottom: 4%; padding: 10px 10px 10px 14px; column-gap: 12px; }
-  .tp-tag__price { font-size: 18px; }
-  .tp-tag__add { width: 40px; height: 40px; }
-  .tp-tabs { margin-top: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-slide, .tp-slide *, .tp-tag, .tp-item, .tp-hero__wash { animation: none !important; transition: none !important; }
+}
+
+/* product labels: a compact name + price box under each dessert; the whole thing opens the product */
+.tp-note { position: absolute; z-index: 5; width: max-content; display: inline-flex; flex-direction: column; gap: 1px; padding: 8px 12px 9px; border-radius: 12px; background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 24px -14px rgba(42, 16, 48, .45), 0 0 0 1px rgba(42, 16, 48, .05); white-space: nowrap; text-align: left; transition: transform .25s ease, box-shadow .25s ease; }
+.tp-note::before { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; border-radius: 2px; rotate: 45deg; box-shadow: -1px -1px 0 rgba(42, 16, 48, .04); }
+.tp-note__name { font-size: 12.5px; font-weight: 600; color: #4A3D50; }
+.tp-note__price { font-family: var(--font-display); font-size: 15px; font-weight: 800; letter-spacing: -.01em; color: #2A1030; }
+.tp-note__price small { display: inline; font-family: var(--font-body); font-size: 11px; font-weight: 600; color: #6B5E70; }
+.tp-item:hover .tp-note, .tp-item:focus-visible .tp-note { transform: translateY(-3px); box-shadow: 0 14px 28px -14px rgba(42, 16, 48, .55), 0 0 0 1px color-mix(in srgb, var(--tone) 50%, transparent); }
+.tp-item:focus-visible { outline: none; }
+.tp-item:focus-visible .tp-note { outline: 2px solid #2A1030; outline-offset: 2px; }
+.tp-item--main .tp-note { left: 50%; bottom: 0; translate: -50% 0; }
+.tp-item--back .tp-note { left: 50%; bottom: -12px; translate: -50% 0; }
+.tp-item--front .tp-note { left: 50%; bottom: -18px; translate: -50% 0; }
+.tp-slide.is-on .tp-note { animation: tpRise .5s ease .45s both; }
+.tp-slide.is-on .tp-item--back .tp-note { animation-delay: .55s; }
+.tp-slide.is-on .tp-item--front .tp-note { animation-delay: .65s; }
+
+/* two arrows with the slide count between them */
+.tp-hero__nav { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.tp-arrow { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid color-mix(in srgb, #2A1030 14%, transparent); background: rgba(255, 255, 255, .8); color: #2A1030; cursor: pointer; transition: background-color .2s ease, color .2s ease, border-color .2s ease, transform .15s ease; }
+.tp-arrow:hover { background: #2A1030; border-color: #2A1030; color: #fff; }
+.tp-arrow:active { transform: scale(.94); }
+.tp-arrow:focus-visible { outline: 2px solid #2A1030; outline-offset: 3px; }
+.tp-hero__count { min-width: 44px; text-align: center; font-size: 14px; font-weight: 600; color: #6B5E70; font-variant-numeric: tabular-nums; }
+.tp-hero__count b { color: #2A1030; }
+@media (max-width: 899px) {
+  .tp-note { padding: 6px 10px 7px; border-radius: 10px; }
+  .tp-note__name { font-size: 11px; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
+  .tp-note__price { font-size: 13px; }
+  .tp-hero__nav { margin-top: 22px; }
+  .tp-arrow { width: 44px; height: 44px; }
 }
 
 /* ---------- product card: modern widget with a bold price and the add button beside it ---------- */

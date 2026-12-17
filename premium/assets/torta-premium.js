@@ -19,75 +19,77 @@
   var POP = D.POP;
 
   /* ---------------- hero: isolated desserts on the page background ---------------- */
-  // Each slide: one hero product (with a live price tag + add button) and two smaller ones around it,
-  // all transparent cut-outs floating over a soft wash of the slide colour. The header sits on top, clear.
+  // Each slide shows three products from one category as cut-outs floating over a soft wash of the
+  // slide colour, each with a small name + price label that opens its product page. Two arrows move
+  // between slides; it also advances on its own. The header sits clear on top.
   var SLIDES = [
-    { tab: "Cakes", tone: "#FF4F81", kicker: "Signature cakes", title: "Cakes that steal the table.", text: "Layered, dripped and finished by hand. Add a message and we’ll pipe it on.", link: "shop.html?cat=cakes", cta: "Shop cakes", main: "c05", back: "c03", front: "c01" },
-    { tab: "Dessert jars", tone: "#FFB21E", kicker: "Dessert jars", title: "Layers you can see.", text: "Eight dessert jars, sealed fresh every morning and ready by the spoonful.", link: "shop.html?cat=jars", cta: "Shop dessert jars", main: "j05", back: "j01", front: "j06" },
-    { tab: "Petits desserts", tone: "#9B7BFF", kicker: "Petits desserts", title: "Small bites, big finish.", text: "Macarons, éclairs and slices for the table, the office or a quiet treat.", link: "shop.html?cat=petits", cta: "Shop petits desserts", main: "d05", back: "d01", front: "d08" },
-    { tab: "Biscuits", tone: "#2FC79A", kicker: "Biscuits & cookies", title: "Baked this morning.", text: "Cookies, sablés and maamoul, boxed while they are still warm.", link: "shop.html?cat=biscuits", cta: "Shop biscuits", main: "b01", back: "b05", front: "b06" }
+    { cat: "cakes", tone: "#FF4F81", kicker: "Signature cakes", title: "Cakes that steal the table.", text: "Layered, dripped and finished by hand. Add a message and we’ll pipe it on.", cta: "Shop cakes", ids: ["c05", "c03", "c01"] },
+    { cat: "jars", tone: "#FFB21E", kicker: "Dessert jars", title: "Layers you can see.", text: "Eight dessert jars, sealed fresh every morning and ready by the spoonful.", cta: "Shop dessert jars", ids: ["j05", "j01", "j06"] },
+    { cat: "petits", tone: "#9B7BFF", kicker: "Petits desserts", title: "Small bites, big finish.", text: "Macarons, éclairs and slices for the table, the office or a quiet treat.", cta: "Shop petits desserts", ids: ["d05", "d01", "d08"] },
+    { cat: "biscuits", tone: "#2FC79A", kicker: "Biscuits & cookies", title: "Baked this morning.", text: "Cookies, sablés and maamoul, boxed while they are still warm.", cta: "Shop biscuits", ids: ["b01", "b05", "b06"] }
   ];
+  var DELAY = 6500;
   function cut(id) { return SHARED + "img/cutouts/" + id + ".webp"; }
+  // three products of the slide's category: the chosen ones first, then others from the same category
+  function pick(s) {
+    var inCat = OB.PRODUCTS.filter(function (p) { return p.cat === s.cat && !p.soldOut; });
+    var out = s.ids.map(byId).filter(function (p) { return p && p.cat === s.cat; });
+    inCat.forEach(function (p) { if (out.length < 3 && out.indexOf(p) < 0) out.push(p); });
+    return out.slice(0, 3);
+  }
   function hero() {
     var host = $("[data-tp-hero]");
     if (!host) return;
-    var list = SLIDES.filter(function (s) { return byId(s.main); });
+    var list = SLIDES.map(function (s) { s.items = pick(s); return s; }).filter(function (s) { return s.items.length; });
     if (!list.length) { host.hidden = true; return; }
     document.documentElement.classList.add("tp-has-hero");
     var i = 0, timer = null;
-    function tag(p) {
+    var ROLES = ["main", "back", "front"];
+    function item(p, n, k) {
       var variable = !!(p.sizes || p.colors);
-      return '<div class="tp-tag"><a class="tp-tag__name" href="product.html?id=' + p.id + '">' + esc(p.name) + "</a>" +
-        '<span class="tp-tag__price">' + (variable ? "<small>From</small> " : "") + esc(OB.money(p.price)) + "</span>" +
-        (variable
-          ? '<a class="tp-tag__add" href="product.html?id=' + p.id + '" aria-label="Choose a size for ' + esc(p.name) + '">' + plus() + "</a>"
-          : '<button type="button" class="tp-tag__add" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + plus() + "</button>") + "</div>";
-    }
-    function item(p, cls, k, main) {
-      return '<a class="tp-item tp-item--' + cls + '" href="product.html?id=' + p.id + '" tabindex="-1" aria-hidden="true"><img src="' + cut(p.id) + '" alt="' + (main ? esc(p.name) : "") + '"' + (k ? ' loading="lazy"' : (main ? ' fetchpriority="high"' : "")) + "></a>";
+      return '<a class="tp-item tp-item--' + ROLES[n] + '" href="product.html?id=' + p.id + '">' +
+        '<img src="' + cut(p.id) + '" alt=""' + (k ? ' loading="lazy"' : (n ? "" : ' fetchpriority="high"')) + ">" +
+        '<span class="tp-note"><span class="tp-note__name">' + esc(p.name) + '</span><span class="tp-note__price">' + (variable ? "<small>From</small> " : "") + esc(OB.money(p.price)) + "</span></span></a>";
     }
     host.innerHTML = '<div class="tp-hero__wash" aria-hidden="true"></div><div class="container tp-hero__inner"><div class="tp-hero__slides">' + list.map(function (s, k) {
-      var m = byId(s.main), bk = byId(s.back) || m, fr = byId(s.front) || m;
-      return '<div class="tp-slide' + (k ? "" : " is-on") + '" style="--tone:' + s.tone + '" role="group" aria-roledescription="slide" aria-label="' + esc(s.tab) + '"' + (k ? ' aria-hidden="true" inert' : "") + ">" +
+      return '<div class="tp-slide' + (k ? "" : " is-on") + '" style="--tone:' + s.tone + '" role="group" aria-roledescription="slide" aria-label="' + (k + 1) + " of " + list.length + ": " + esc(s.kicker) + '"' + (k ? ' aria-hidden="true" inert' : "") + ">" +
         '<div class="tp-slide__copy"><span class="tp-slide__kicker">' + esc(s.kicker) + "</span>" +
         (k ? "<h2" : "<h1") + ' class="tp-slide__title">' + esc(s.title) + (k ? "</h2>" : "</h1>") +
         '<p class="tp-slide__text">' + esc(s.text) + "</p>" +
-        '<div class="tp-slide__ctas"><a class="tp-btn" href="' + s.link + '">' + esc(s.cta) + '</a><a class="tp-link" href="shop.html">See all desserts</a></div></div>' +
+        '<div class="tp-slide__ctas"><a class="tp-btn" href="shop.html?cat=' + s.cat + '">' + esc(s.cta) + '</a><a class="tp-link" href="shop.html">See all desserts</a></div></div>' +
         '<div class="tp-stage"><span class="tp-stage__disc" aria-hidden="true"></span>' +
-        item(bk, "back", k) + item(m, "main", k, true) + item(fr, "front", k) + tag(m) + "</div></div>";
+        s.items.map(function (p, n) { return item(p, n, k); }).join("") + "</div></div>";
     }).join("") + "</div>" +
-      '<div class="tp-tabs" role="tablist" aria-label="Featured collections">' + list.map(function (s, k) {
-        return '<button type="button" role="tab" class="tp-tab" style="--tone:' + s.tone + '" data-tab="' + k + '" aria-selected="' + !k + '"><span>' + esc(s.tab) + '</span><i aria-hidden="true"></i></button>';
-      }).join("") + "</div></div>";
-    var slides = $$(".tp-slide", host), tabs = $$("[data-tab]", host);
+      (list.length > 1 ? '<div class="tp-hero__nav"><button type="button" class="tp-arrow" data-prev aria-label="Previous slide">' + chev(-1) + '</button>' +
+        '<span class="tp-hero__count" aria-live="polite"><b data-count>1</b> / ' + list.length + '</span>' +
+        '<button type="button" class="tp-arrow" data-next aria-label="Next slide">' + chev(1) + "</button></div>" : "") + "</div>";
+    var slides = $$(".tp-slide", host), count = $("[data-count]", host);
     function setTone() { host.style.setProperty("--tone", list[i].tone); }
-    function running(on) { host.classList.toggle("is-running", !!on); }
-    function restart() { if (!REDUCED && !host.matches(":hover, :focus-within")) running(true); }
     function go(k) {
       k = (k + slides.length) % slides.length; if (k === i) return;
       slides[i].classList.toggle("is-on", false); slides[i].setAttribute("aria-hidden", "true"); slides[i].inert = true;
       i = k;
       slides[i].classList.toggle("is-on", true); slides[i].removeAttribute("aria-hidden"); slides[i].inert = false;
-      tabs.forEach(function (t, n) { t.setAttribute("aria-selected", n === i); });
-      setTone(); restart();
+      if (count) count.textContent = i + 1;
+      setTone(); schedule();
     }
-    // the active tab's bar fills over 6.5s; when it ends, move on
-    host.addEventListener("animationend", function (e) { if (e.animationName === "tpFill") go(i + 1); });
-    tabs.forEach(function (t, n) {
-      t.onclick = function () { go(n); };
-      t.onkeydown = function (e) { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); go(i + (e.key === "ArrowRight" ? 1 : -1)); tabs[i].focus(); } };
-    });
-    host.addEventListener("mouseenter", function () { running(false); });
-    host.addEventListener("mouseleave", restart);
-    host.addEventListener("focusin", function () { running(false); });
-    host.addEventListener("focusout", function () { setTimeout(restart, 0); });
+    function paused() { return REDUCED || host.matches(":hover, :focus-within"); }
+    function schedule() { clearTimeout(timer); if (slides.length > 1 && !paused()) timer = setTimeout(function () { go(i + 1); }, DELAY); }
+    if (slides.length > 1) {
+      $("[data-prev]", host).onclick = function () { go(i - 1); };
+      $("[data-next]", host).onclick = function () { go(i + 1); };
+    }
+    host.addEventListener("mouseenter", function () { clearTimeout(timer); });
+    host.addEventListener("mouseleave", schedule);
+    host.addEventListener("focusin", function () { clearTimeout(timer); });
+    host.addEventListener("focusout", function () { setTimeout(schedule, 0); });
     // gentle depth on pointer move
     if (!REDUCED && matchMedia("(pointer: fine)").matches) host.addEventListener("pointermove", function (e) {
       var r = host.getBoundingClientRect();
       host.style.setProperty("--mx", ((e.clientX - r.left) / r.width - .5).toFixed(3));
       host.style.setProperty("--my", ((e.clientY - r.top) / r.height - .5).toFixed(3));
     });
-    setTone(); restart();
+    setTone(); schedule();
     // the header sits clear on top of the hero until the page scrolls
     var hdr = $(".header");
     function measure() { if (hdr) document.documentElement.style.setProperty("--tp-hdr", hdr.offsetHeight + "px"); }
@@ -96,7 +98,7 @@
     addEventListener("resize", measure); addEventListener("scroll", onScroll, { passive: true });
     if (window.ResizeObserver && hdr) new ResizeObserver(measure).observe(hdr);
   }
-  function plus() { return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'; }
+  function chev(d) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="' + (d < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7") + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
 
   /* ---------------- flavour colour on product pages ---------------- */
   function productTone() {
