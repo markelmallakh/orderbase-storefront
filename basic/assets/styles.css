@@ -4787,3 +4787,11 @@ html .cats[data-cats] .cat > span { margin-top: 10px; }
 /* Basic (free) product page: one plain delivery line instead of feature boxes */
 .pdp-deliver { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; font-size: 14.5px; color: var(--ink-2); }
 .pdp-deliver .i { color: var(--ink-2); }
+
+/* Basic (free) product details: plain tabs */
+.pdetails { margin-top: var(--section-y-tight); }
+.pdetails .ptabs { overflow-x: auto; scrollbar-width: none; }
+.pdetails .ptabs button { white-space: nowrap; font-size: 15px; }
+.pdetails .ptab-panel { max-width: none; font-size: 15.5px; }
+.pdetails .ptabs + .ptab-panel, .pdetails #faq .pfaq__list { max-width: 780px; }
+.pdetails #reviews [data-write-review] { margin-top: 16px; }

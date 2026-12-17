@@ -2056,6 +2056,11 @@
     function showTab(i) { tabs.forEach(function (t, j) { t.classList.toggle("is-active", j === i); }); $$("[data-ptab-panel]").forEach(function (pn, j) { pn.hidden = j !== i; }); }
     tabs.forEach(function (t, i) { t.addEventListener("click", function () { showTab(i); }); });
     $$("[data-ptab-link]").forEach(function (a) { a.addEventListener("click", function () { showTab(+a.dataset.ptabLink); }); });
+    // links to #nutrition / #faq / #reviews open their tab (Basic shows the details as tabs)
+    function tabFor(hash) { var pn = hash && $$("[data-ptab-panel]").filter(function (x) { return "#" + x.id === hash; })[0]; return pn ? $$("[data-ptab-panel]").indexOf(pn) : -1; }
+    function openHash(h) { var i = tabFor(h); if (i < 0) return; showTab(i); var d = $("#details"); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    document.addEventListener("click", function (e) { var a = e.target.closest('a[href^="#"]'); if (a && tabFor(a.getAttribute("href")) >= 0) { e.preventDefault(); openHash(a.getAttribute("href")); } });
+    if (location.hash) setTimeout(function () { openHash(location.hash); }, 300);
 
     // Sticky mobile buy bar
     var bar = $(".sticky-buy"), anchor = $(".pdp__buy");

@@ -106,6 +106,19 @@
     var id = new URLSearchParams(location.search).get("id"), r = raw(id) || D.PRODUCTS[0];
     document.documentElement.style.setProperty("--tone", r.tone);
     document.body.classList.add("tp-toned");
+    var pdImg = $("[data-tp-pd-img]");
+    if (pdImg) { pdImg.onerror = function () { pdImg.parentNode.hidden = true; }; pdImg.src = SHARED + "img/cutouts/" + r.id + ".webp"; pdImg.alt = r.name || ""; }
+    // what's inside: name each block; without layers the first block only repeats the description, so hide it
+    var ing = $("[data-ingredients]"), box = $(".tp-pd__inside");
+    if (ing && box) {
+      var blocks = $$(".tn__block", ing);
+      blocks.forEach(function (bl) {
+        if (bl.querySelector(".tn__layers")) bl.classList.add("tp-b-layers");
+        else if (bl.classList.contains("tn__kcal")) bl.classList.add("tp-b-kcal");
+        else if (bl.querySelector(".tn__chips, .tn__note")) bl.classList.add("tp-b-alg");
+        else { bl.hidden = true; box.classList.add("tp-pd__inside--nolayers"); }
+      });
+    }
   }
 
   /* ---------------- category tiles: each counter in its own colour ---------------- */
