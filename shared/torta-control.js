@@ -1,6 +1,6 @@
 /* =====================================================================
    Torta — OrderBase control layer
-   The dashboard writes one state object; both storefront designs read it
+   One state object (design, features, store settings); both storefront designs read it
    and react live (localStorage `storage` events + BroadcastChannel).
 
    Load it first in <head>:
@@ -62,7 +62,7 @@
     var feats = {};
     FEATURES.forEach(function (f) { feats[f.key] = true; });
     return {
-      design: "premium",
+      design: "standard",
       features: feats,
       store: { announcement: "", deliveryFee: null, freeShippingAt: null, flashCat: "jars", flashPercent: 20, flashHours: 8, flashStart: Date.now() },
       products: {},
@@ -74,9 +74,11 @@
   /* ---------------- state ---------------- */
   var mem = null;
   function read() {
-    try { var raw = localStorage.getItem(KEY); if (raw) return merge(defaults(), JSON.parse(raw)); } catch (e) {}
+    try { var raw = localStorage.getItem(KEY); if (raw) return renamed(merge(defaults(), JSON.parse(raw))); } catch (e) {}
     return mem || defaults();
   }
+  // The Standard design used to be called "basic": carry old saved settings over
+  function renamed(s) { if (s && s.design === "basic") s.design = "standard"; return s; }
   function merge(a, b) {
     for (var k in b) {
       if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") a[k] = merge(a[k], b[k]);
@@ -111,9 +113,9 @@
   }
   window.addEventListener("storage", function (e) {
     if (e.key !== KEY) return;
-    commit(e.newValue ? merge(defaults(), JSON.parse(e.newValue)) : defaults(), "remote");
+    commit(e.newValue ? renamed(merge(defaults(), JSON.parse(e.newValue))) : defaults(), "remote");
   });
-  if (chan) chan.onmessage = function (e) { if (e.data && e.data.t === "state" && JSON.stringify(e.data.s) !== JSON.stringify(state)) commit(merge(defaults(), e.data.s), "remote"); };
+  if (chan) chan.onmessage = function (e) { if (e.data && e.data.t === "state" && JSON.stringify(e.data.s) !== JSON.stringify(state)) commit(renamed(merge(defaults(), e.data.s)), "remote"); };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -192,7 +194,7 @@
 
   /* ---------------- routing between designs ---------------- */
   var ROUTES = {
-    basic: { home: "index.html", shop: "shop.html", product: "product.html", cart: "cart.html", checkout: "checkout.html", account: "my-account.html", branches: "branches.html", blog: "blog.html", other: "index.html" },
+    standard: { home: "index.html", shop: "shop.html", product: "product.html", cart: "cart.html", checkout: "checkout.html", account: "my-account.html", branches: "branches.html", blog: "blog.html", other: "index.html" },
     premium: { home: "index.html", shop: "shop.html", product: "product.html", cart: "cart.html", checkout: "checkout.html", account: "my-account.html", branches: "branches.html", blog: "blog.html", other: "index.html" }
   };
   function urlFor(design, page, params) {
@@ -207,8 +209,8 @@
   }
   // Both designs share the same pages, so switching keeps you on the same page and query
   function go(design) {
-    var m = location.pathname.match(/\/(basic|premium)\/([^\/]*)$/);
-    if (m) { location.replace(location.pathname.replace(/\/(basic|premium)\/([^\/]*)$/, "/" + design + "/" + (m[2] || "index.html")) + location.search.replace(/[?&]stay=1/, "") + location.hash); return; }
+    var m = location.pathname.match(/\/(standard|basic|premium)\/([^\/]*)$/);
+    if (m) { location.replace(location.pathname.replace(/\/(standard|basic|premium)\/([^\/]*)$/, "/" + design + "/" + (m[2] || "index.html")) + location.search.replace(/[?&]stay=1/, "") + location.hash); return; }
     location.replace(urlFor(design, PAGE || "other", currentParams()));
   }
 
@@ -226,7 +228,7 @@
       '.lb{padding:0 6px 0 10px;opacity:.65;letter-spacing:.06em;text-transform:uppercase;font-size:10px}.seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:2px}' +
       'button{all:unset;cursor:pointer;padding:8px 13px;border-radius:999px;transition:background .2s,color .2s}button[aria-pressed=true]{background:#F6EADB;color:#2A130A}button:focus-visible{outline:2px solid #C9A36A}' +
       'a{color:inherit;text-decoration:none;padding:8px 12px;border-radius:999px;opacity:.85}a:hover{background:rgba(255,255,255,.1);opacity:1}</style>' +
-      '<div class="w" role="group" aria-label="Demo design switcher"><div class="seg"><button data-d="basic">Standard</button><button data-d="premium">Premium</button></div></div>';
+      '<div class="w" role="group" aria-label="Demo design switcher"><div class="seg"><button data-d="standard">Standard</button><button data-d="premium">Premium</button></div></div>';
     sh.querySelectorAll("button").forEach(function (b) { b.onclick = function () { set({ design: b.getAttribute("data-d") }); }; });
     function sync() { bar.shadowRoot.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-d") === state.design ? "true" : "false"); }); }
     bar._sync = sync;

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Favourites — Torta Pâtisserie</title>
+  <meta name="description" content="Torta is a Cairo pâtisserie: layered cakes, dessert jars, fresh-baked biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.">
+  <meta name="theme-color" content="#E0195A">
+  <link rel="icon" href="../shared/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400..700&family=Cairo:wght@400;500;600;700&display=swap">
+  <script src="../shared/torta-data.js"></script>
+  <script src="../shared/torta-control.js" data-design="standard" data-page="account"></script>
+  <link rel="stylesheet" href="../shared/torta-map.css">
+  <script defer src="../shared/torta-map.js"></script>
+  <script src="assets/theme.js"></script>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/torta-glue.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/store-media.js"></script>
+</head>
+<body data-page="account" data-account="favorites">
+<div id="site-header"></div>
+<main>
+<div data-account-main>
+  <div class="acct__title"><h1>Favourites</h1></div>
+
+<div class="muted" data-fav-total style="margin-top:-14px"></div>
+<div class="grid g-3" data-shelf="favs" data-limit="50" data-fav-grid></div>
+<div class="empty panel" data-fav-empty hidden><div class="empty__icon"><span data-i="heart" class="i-28"></span></div><h3>No favourites yet</h3><p class="muted">Tap the heart on any product to save it here.</p><a class="btn btn--primary" href="shop.html">Browse products</a></div>
+
+</div>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>

@@ -1,65 +1,8 @@
 <!doctype html>
-<html lang="en" dir="ltr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Secure payment — Torta Pâtisserie</title>
-  <meta name="description" content="Torta is a Cairo pâtisserie: layered cakes, dessert jars, fresh-baked biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.">
-  <meta name="theme-color" content="#E0195A">
-  <link rel="icon" href="../shared/logo.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400..700&family=Cairo:wght@400;500;600;700&display=swap">
-  <script src="../shared/torta-data.js"></script>
-  <script src="../shared/torta-control.js" data-design="basic" data-page="checkout"></script>
-  <link rel="stylesheet" href="../shared/torta-map.css">
-  <script defer src="../shared/torta-map.js"></script>
-  <script src="assets/theme.js"></script>
-  <link rel="stylesheet" href="assets/styles.css">
-  <script defer src="assets/store.js"></script>
-  <script defer src="assets/torta-glue.js"></script>
-  <script defer src="assets/app.js"></script>
-  <script defer src="assets/store-media.js"></script>
-</head>
-<body data-page="payment" class="gw-body">
-<!-- Dummy hosted payment page (MPGS-style). The real gateway session replaces this page. -->
-<div class="gw-test">Test mode · no real payment is taken</div>
-<main class="gw">
-  <div class="gw__card">
-    <header class="gw__head">
-      <div class="gw__merchant"><span class="gw__mlogo" data-gw-logo></span><div><small>Pay to</small><b data-gw-merchant>Merchant</b></div></div>
-      <span class="gw__secure"><span data-i="lock" class="i-16"></span>Secure checkout</span>
-    </header>
-
-    <div class="gw__amount">
-      <small>Amount</small>
-      <b data-gw-amount>—</b>
-      <span>Order <span data-gw-order>#</span></span>
-    </div>
-
-    <form class="gw__form" data-pay-form novalidate>
-      <div class="gw__brands pay-logos"><span>VISA</span><span>MC</span><span>MEEZA</span></div>
-      <label class="gw-field"><span>Card number</span><input name="cc-number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="19" data-cc-number><em data-pc-brand>CARD</em></label>
-      <label class="gw-field"><span>Cardholder name</span><input name="cc-name" autocomplete="cc-name" placeholder="As shown on the card" data-cc-name></label>
-      <div class="gw__row">
-        <label class="gw-field"><span>Expiry date</span><input name="cc-exp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5" data-cc-exp></label>
-        <label class="gw-field"><span>Security code</span><input name="cc-csc" inputmode="numeric" autocomplete="cc-csc" placeholder="CVV" maxlength="4" data-cc-cvc></label>
-      </div>
-      <button type="button" class="gw__fill" data-gw-fill>Use test card 5123 4500 0000 0008</button>
-      <button type="submit" class="gw__pay" data-pay-submit><span data-pay-label>Pay</span></button>
-      <a class="gw__cancel" href="checkout.html">Cancel and return to the store</a>
-    </form>
-
-    <footer class="gw__foot"><span data-i="shield" class="i-16"></span>Payments are processed by the bank's payment gateway. Your card details are never shared with the store.</footer>
-  </div>
-
-  <div class="gw-3ds" data-gw-3ds hidden>
-    <div class="gw-3ds__box">
-      <div class="gw-3ds__spin"></div>
-      <b data-gw-step>Contacting your bank…</b>
-      <small>Please don't close or refresh this page.</small>
-    </div>
-  </div>
-</main>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Moved to the Standard design</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=../standard/payment.html">
+<link rel="canonical" href="../standard/payment.html">
+<script>location.replace("../standard/payment.html" + location.search + location.hash);</script>
+</head><body><p>This page moved. <a href="../standard/payment.html">Open it in the Standard design</a>.</p></body></html>
