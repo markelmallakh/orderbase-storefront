@@ -110,10 +110,12 @@
     q.kcal = a.kcal || 0;
     return q;
   }
+  // A line added without a size (a shop card's quick add) is the first size: the one whose price
+  // the card showed. The admin refuses a sized product with no size at all.
   function sizeId(p, v) {
-    if (!p.sizes || !v) return null;
-    for (var i = 0; i < p.sizes.length; i++) if (v === p.sizes[i] || v.indexOf(p.sizes[i] + " · ") === 0) return p.sizeIds[i];
-    return null;
+    if (!p.sizes) return null;
+    for (var i = 0; v && i < p.sizes.length; i++) if (v === p.sizes[i] || v.indexOf(p.sizes[i] + " · ") === 0) return p.sizeIds[i];
+    return p.sizeIds[0];
   }
 
   /* ---------------- branches ---------------- */

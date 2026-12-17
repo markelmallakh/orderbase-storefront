@@ -146,3 +146,9 @@ test('a basket line carries the admin\'s product, size and cake message', async 
   assert.equal(line.quantity, 2);
   assert.equal(line.note, 'Cake message: "Happy birthday"');
 });
+
+test('a sized product added without a size is sold in its first size', async () => {
+  const { window, ready } = load();
+  await ready;
+  assert.equal(window.TortaLive.lineOf({ id: 'c02', qty: 1, v: '' }).variationId, 7);
+});

@@ -1149,8 +1149,9 @@ TortaLive.ready(function () {
   // Crossing the threshold (not landing on a page already above it) plays a short celebration:
   // the meter turns festive, the icon pops and a burst of confetti comes off it.
   var shipWasFree = null;
-  function shipMeterHTML(sub) {
-    var left = CONFIG.freeShippingAt - sub, pct = Math.min(100, (sub / CONFIG.freeShippingAt) * 100), done = left <= 0;
+  // freeNow: the checkout quote already gives free delivery (an offer below the store's threshold)
+  function shipMeterHTML(sub, freeNow) {
+    var left = CONFIG.freeShippingAt - sub, pct = freeNow ? 100 : Math.min(100, (sub / CONFIG.freeShippingAt) * 100), done = freeNow || left <= 0;
     var celebrate = false;   // Basic (free) template: no celebration effect
     setTimeout(function () { shipWasFree = done; if (celebrate) shipConfetti(); }, 0);
     return '<div class="ship-meter' + (done ? " is-done" : "") + (celebrate ? " is-celebrate" : "") + '" role="status" data-feat="freeShipBar">' +
@@ -2110,12 +2111,13 @@ TortaLive.ready(function () {
       $("[data-cart-empty]").hidden = !!lines.length;
       $("[data-cart-empty]").innerHTML = emptyCartHTML();
       list.innerHTML = lines.map(function (l, i) { return lineHTML(l, i, true); }).join("");
-      var delivery = sub >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee;
+      // Delivery is priced at checkout by the admin's quote, from where it goes
+      var delivery = 0;
       var saved = lines.reduce(function (s, l) { return s + (l.old ? (l.old - l.price) * l.qty : 0); }, 0);
       $("[data-cart-meter]").innerHTML = shipMeterHTML(sub);
       sum.innerHTML = '<div><span>Subtotal (' + cartCount() + ' items)</span><span>' + money(sub) + "</span></div>" +
         (saved ? '<div><span>You save</span><span class="neg">− ' + money(saved) + "</span></div>" : "") +
-        "<div><span>Delivery</span><span>" + (delivery ? money(delivery) : '<b class="text-success">Free</b>') + "</span></div>" +
+        "<div><span>Delivery</span><span>" + (sub >= CONFIG.freeShippingAt ? '<b class="text-success">Free</b>' : '<span class="muted">At checkout</span>') + "</span></div>" +
         '<div class="grand"><span>Total<small>Including VAT</small></span><span>' + money(sub + delivery) + "</span></div>";
     }
     on("cart", paint);
@@ -2127,6 +2129,12 @@ TortaLive.ready(function () {
   Pages.checkout = function () {
     var form = $("[data-checkout-form]");
     var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false };
+    // A signed-in shopper's details are their account's; a guest types their own
+    if (LIVE.signedIn()) {
+      ["first", "last", "email"].forEach(function (k, i) { if (form.elements[k]) form.elements[k].value = [USER.first, USER.last, USER.email][i]; });
+      if (form.elements.phone) form.elements.phone.value = String(USER.phone || "").replace(/\D/g, "").replace(/^0/, "");
+      var login = $('a[href="login.html"]', form); if (login) login.hidden = true;
+    }
 
     // ---- Summary: lines + ONE owner of money math ----
     function renderLines() {
@@ -2181,7 +2189,7 @@ TortaLive.ready(function () {
       $("[data-summary-wallet]").textContent = "− " + money(walletUsed);
       $("[data-summary-total]").textContent = money(total);
       $$("[data-earn-points]").forEach(function (el) { el.textContent = earnOn(total).toLocaleString(); });
-      var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub);
+      var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub, !!(quote && quote.shippingFee === 0 && quote.shippingSaved > 0));
       $$("[data-wallet-balance]").forEach(function (el) { el.textContent = money(walletBal); });
       state.totals = { sub: sub, delivery: delivery, discount: discount, walletUsed: walletUsed, total: total, priced: !!quote };
       if ($("[data-cta-label]")) syncCta();
@@ -2521,7 +2529,7 @@ TortaLive.ready(function () {
       if (state.promo) body.couponCode = state.promo;
       if (noteText) body.note = noteText;
       if (!LIVE.signedIn()) {
-        body.guest = { name: val("first-name") || val("name") || val("first"), lastName: val("last-name") || val("last") || undefined, phone: val("phone").replace(/\D/g, ""), email: val("email") };
+        body.guest = { name: val("first"), lastName: val("last") || undefined, phone: "0" + val("phone").replace(/\D/g, "").replace(/^0/, ""), email: val("email") };
       }
       if (ship === "pickup") {
         body.branchId = state.branchId;
@@ -2533,7 +2541,7 @@ TortaLive.ready(function () {
         if (selected("date") !== "asap" && state.slot) body.deliverySlot = state.slot;
       }
       if (state.gift) {
-        body.gift = { recipient: { name: val("gift-name") || val("recipient-name"), phone: val("gift-phone").replace(/\D/g, "") || val("recipient-phone").replace(/\D/g, "") }, message: val("gift-message") || val("gift-note") || undefined };
+        body.gift = { recipient: { name: val("recipient"), phone: "0" + val("recipient_phone").replace(/\D/g, "").replace(/^0/, "") }, message: val("gift_message") || undefined };
       }
       return body;
     }
@@ -2580,10 +2588,12 @@ TortaLive.ready(function () {
     var o = Store.pendingOrder();
     if (!o || !o.lines || !o.lines.length) { location.replace("checkout.html"); return; }
     var t = o.totals;
-    // Dummy hosted payment page (MPGS-style): merchant, amount and order reference only
+    // A simulated hosted payment page (MPGS-style): no gateway, nothing is charged, and the card
+    // number never leaves this page. The admin records the order as paid by card with a demo note.
     $("[data-pay-label]").textContent = "Pay " + money(t.total);
     $("[data-gw-amount]").textContent = money(t.total);
-    $("[data-gw-order]").textContent = "#" + o.id;
+    // The admin numbers the order when it is placed, after this page
+    $("[data-gw-order]").textContent = "Numbered when paid";
     $("[data-gw-merchant]").textContent = CONFIG.brand;
     $("[data-gw-logo]").innerHTML = CONFIG.logo ? '<img src="' + CONFIG.logo + '" alt="">' : esc(CONFIG.brand[0]);
     document.title = "Secure payment — " + CONFIG.brand;
@@ -2666,7 +2676,7 @@ TortaLive.ready(function () {
     $("[data-ty-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(t.sub) + "</span></div><div><span>Delivery</span><span>" + (t.delivery ? money(t.delivery) : "Free") + "</span></div>" +
       (t.discount ? '<div><span>Discount</span><span class="neg">− ' + money(t.discount) + "</span></div>" : "") +
       (t.walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(t.walletUsed) + "</span></div>" : "") +
-      '<div class="grand"><span>Total paid</span><span>' + money(t.total) + "</span></div>";
+      '<div class="grand"><span>' + (o.raw && o.raw.paymentStatus === "paid" ? "Total paid" : "Total to pay") + '</span><span>' + money(t.total) + "</span></div>";
     $("[data-ty-points]").textContent = earnOn(t.total - t.delivery);
     var tyPts = $("[data-ty-points]").closest("[data-feat]"); if (tyPts && !LIVE.signedIn()) tyPts.hidden = true;
     printReceipt(o);
