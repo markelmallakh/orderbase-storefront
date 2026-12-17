@@ -25,6 +25,11 @@
     "html_handling": "none",
     "not_found_handling": "none",
   },
-  // Later wave: `wrangler secret put STOREFRONT_API_KEY` for the
-  // /torta-store/api/* proxy reserved in worker/handler.mjs.
+  // The Orderbase API that /torta-store/api/* proxies to (worker/api.mjs).
+  // The key is a secret, never here: `wrangler secret put STOREFRONT_API_KEY`,
+  // the same value as the API worker's own.
+  "vars": {
+    "API_BASE": "https://prototype-api.mitchdesigns.workers.dev",
+    "API_COUNTRY": "eg",
+  },
 }
