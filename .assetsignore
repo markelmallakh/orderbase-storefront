@@ -1,0 +1,12 @@
+# What wrangler uploads from the repository root: the site and nothing else.
+.git
+.gitignore
+.nojekyll
+.wrangler
+node_modules
+tools
+worker
+tests
+serve.js
+wrangler.jsonc
+README.md

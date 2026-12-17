@@ -1,0 +1,30 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // Mitch Designs — the login has more than one account.
+  "account_id": "c5d22100f6fcee337306f3dcf4037485",
+  "name": "torta-store",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-07-01",
+  "routes": [
+    {
+      "pattern": "orderbase.mitchdesigns.com/torta-store*",
+      "zone_name": "mitchdesigns.com",
+    },
+  ],
+  // Only the route above: a second address would be a second copy to keep
+  // the zone's redirect rule in step with.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    // The repository as it is; .assetsignore leaves out what is not the site.
+    "directory": ".",
+    "binding": "ASSETS",
+    // The worker strips /torta-store before asking for a file, so it must
+    // see every request, and the binding must not redirect on its own.
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none",
+  },
+  // Later wave: `wrangler secret put STOREFRONT_API_KEY` for the
+  // /torta-store/api/* proxy reserved in worker/handler.mjs.
+}
