@@ -301,3 +301,12 @@ html .cats-tiles.tp-cats { display: grid; grid-template-columns: repeat(5, minma
   .tp-catcard__name { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .tp-catcard__img img { transition: none; } }
+
+/* ---------------- product page: delivery promise above the callouts ---------------- */
+.tp-deliver { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 18px; border-radius: 18px; background: #F5F3F6; color: #2A1030; }
+.tp-deliver__ico { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #2A1030; color: #fff; }
+.tp-deliver__ico .i { width: 22px; height: 22px; }
+.tp-deliver__text { display: grid; gap: 1px; }
+.tp-deliver__text b { font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.tp-deliver__text small { font-size: 13px; color: rgba(42, 16, 48, .62); }
+.tp-deliver + .pfeat { margin-top: 10px; }

@@ -4783,3 +4783,7 @@ html .cats[data-cats] .cat > span { margin-top: 10px; }
   html .cats[data-cats] .cat { padding: 8px 6px 10px; font-size: 12.5px; }
   html .cats[data-cats] .cat > span { margin-top: 6px; line-height: 1.25; }
 }
+
+/* Basic (free) product page: one plain delivery line instead of feature boxes */
+.pdp-deliver { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; font-size: 14.5px; color: var(--ink-2); }
+.pdp-deliver .i { color: var(--ink-2); }
