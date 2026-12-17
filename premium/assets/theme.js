@@ -26,7 +26,7 @@
 
   // Torta Premium — bright pâtisserie theme: strawberry actions, mango accents, playful type,
   // stickers, claims marquee, scroll story and the pop hero.
-  var DEFAULT = {"preset": "brand", "brand": "#E0195A", "accent": "#FFB21E", "mode": "light", "radius": "round", "fontEn": "bricolage", "fontAr": "cairo", "fontEyebrow": "caveat", "nav": "centered", "hero": "pop", "card": "minimal", "filters": "drawer", "cats": "tiles", "about": "split", "nutrition": "table", "dots": "numbers", "flash": "off", "overlay": "on", "stickers": "on", "claims": "on", "panel": "off", "floaties": "off", "promos": "off", "features": "off", "story": "on", "brandicons": "off"};
+  var DEFAULT = {"preset": "brand", "brand": "#E0195A", "accent": "#FFB21E", "mode": "light", "radius": "round", "fontEn": "bricolage", "fontAr": "cairo", "fontEyebrow": "caveat", "nav": "centered", "hero": "pop", "card": "minimal", "filters": "drawer", "cats": "tiles", "about": "split", "nutrition": "table", "dots": "numbers", "flash": "off", "overlay": "off", "stickers": "on", "claims": "on", "panel": "off", "floaties": "off", "promos": "off", "features": "off", "story": "on", "brandicons": "off"};
   var LAYOUTS = {
     nav:     [["classic", "Classic"], ["mega", "All-products menu"], ["inline", "Inline categories"], ["centered", "Centered logo"]],
     hero:    [["full", "Full width"], ["peek", "Center + peek"], ["product", "3D product"], ["split", "Banner + 2 side"], ["stacked", "Full + 2 below"], ["pop", "Brand pop"]],

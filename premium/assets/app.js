@@ -1189,7 +1189,8 @@
   function simpleQty(id) { var i = simpleLineIndex(id); return i > -1 ? Store.cart()[i].qty : 0; }
   function priceHTML(p) {
     var whole = Math.floor(p.price), dec = (p.price - whole).toFixed(2).slice(1);
-    return '<div class="pcard__price"><span class="pcard__amt"><b>' + whole.toLocaleString("en-US") + "</b><small>" + dec + "</small><small>" + CONFIG.currency + "</small></span>" +
+    // Premium: currency as a small label, the whole number big and bold, decimals only when there are some
+    return '<div class="pcard__price"><span class="pcard__amt"><small class="pcard__cur">' + CONFIG.currency + "</small><b>" + whole.toLocaleString("en-US") + "</b>" + (dec !== ".00" ? "<small>" + dec + "</small>" : "") + "</span>" +
       (p.old ? '<s class="pcard__old">' + money(p.old) + "</s>" : "") + "</div>";
   }
   function widgetHTML(p) {
@@ -1209,16 +1210,19 @@
   function badgeClass(b) { return b === "Sale" || /^-\d+%$/.test(b) ? "pill--error" : b === "New" ? "pill--brand" : "pill--warn"; }
   function cardHTML(p) {
     var badgeCls = badgeClass(p.badge);
+    var meta = isVariable(p) ? (p.sizes ? p.sizes.length + " sizes" : p.colors.length + " colours") : catName(p.cat);
     return '<article class="pcard' + (isVariable(p) ? " pcard--variable" : "") + (p.soldOut ? " pcard--soldout" : "") + '"' + (p.tone ? ' style="--tone:' + p.tone + '"' : "") + '>' +
       '<div class="pcard__media">' +
       '<a href="product.html?id=' + p.id + '" class="pcard__img" tabindex="-1" aria-hidden="true">' + ph(false, { ar: "1 / 1" }) + "</a>" +
       '<button type="button" class="pcard__fav card__fav" data-fav="' + p.id + '" data-feat="wishlist" aria-label="Save ' + esc(p.name) + '">' + icon("heart", "i-18") + "</button>" +
       (p.badge ? '<span class="pcard__badge pill ' + badgeCls + " callout callout--" + String(p.badge).toLowerCase().replace(/[^a-z]+/g, "") + '" data-feat="badges">' + p.badge + "</span>" : "") +
-      (p.soldOut ? '<span class="pcard__soldout">Sold out</span>' : widgetHTML(p)) + "</div>" +
-      '<div class="pcard__body">' + priceHTML(p) +
+      "</div>" +
+      '<div class="pcard__body">' +
       '<a class="pcard__name" href="product.html?id=' + p.id + '">' + esc(p.name) + "</a>" +
-      (p.rating ? '<span class="pcard__rating" data-feat="reviews">' + icon("star", "i-16") + p.rating.toFixed(1) + " <small>(" + p.reviews + ")</small></span>" : "") +
-      '<span class="pcard__meta">' + (isVariable(p) ? (p.sizes ? p.sizes.length + " sizes" : p.colors.length + " colours") : catName(p.cat)) + "</span></div></article>";
+      '<span class="pcard__sub"><span class="pcard__meta">' + esc(meta) + "</span>" +
+      (p.rating ? '<span class="pcard__rating" data-feat="reviews">' + icon("star", "i-16") + p.rating.toFixed(1) + " <small>(" + p.reviews + ")</small></span>" : "") + "</span>" +
+      '<div class="pcard__foot">' + priceHTML(p) + (p.soldOut ? '<span class="pcard__soldout">Sold out</span>' : widgetHTML(p)) + "</div>" +
+      "</div></article>";
   }
   // Repaint every simple-product widget from the cart (no animation).
   function paintWidgets() {
