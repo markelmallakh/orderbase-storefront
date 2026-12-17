@@ -1024,15 +1024,33 @@ TortaLive.ready(function () {
     // Search
     var input = $("[data-search-input]");
     var results = $("[data-search-results]");
-    function runSearch() {
-      var q = input.value.trim().toLowerCase();
-      var hits = PRODUCTS.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) > -1 || catName(p.cat).toLowerCase().indexOf(q) > -1; }).slice(0, 6);
-      results.innerHTML = (q ? "" : '<p class="muted" style="font-size:12px;padding:6px 10px;text-transform:uppercase;letter-spacing:.08em">Popular right now</p>') +
-        (hits.length ? hits.map(function (p) {
-          return '<a class="search-hit" href="product.html?id=' + p.id + '">' + ph(false, { ar: "1 / 1" }) + '<span style="flex:1"><b style="font-size:14px;display:block">' + esc(p.name) + '</b><small class="muted">' + catName(p.cat) + '</small></span><span class="price">' + money(p.price) + "</span></a>";
-        }).join("") : '<div class="empty"><p class="muted">No products match “' + esc(input.value) + "”.</p></div>");
+    // The admin's search (name, short description and SKU, both languages, every word must match)
+    var searchSeq = 0, searchTimer = null;
+    function hitHTML(p) {
+      return '<a class="search-hit" href="product.html?id=' + p.id + '">' + ph(false, { ar: "1 / 1" }) + '<span style="flex:1"><b style="font-size:14px;display:block">' + esc(p.name) + '</b><small class="muted">' + catName(p.cat) + '</small></span><span class="price">' + money(p.price) + "</span></a>";
     }
-    if (input) { input.addEventListener("input", runSearch); runSearch(); }
+    function runSearch() {
+      var q = input.value.trim(), seq = ++searchSeq;
+      clearTimeout(searchTimer);
+      if (!q) { results.innerHTML = '<p class="muted" style="font-size:12px;padding:6px 10px;text-transform:uppercase;letter-spacing:.08em">Popular right now</p>' + PRODUCTS.slice(0, 6).map(hitHTML).join(""); return; }
+      results.innerHTML = '<div class="empty" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><p class="muted">Searching…</p></div>';
+      searchTimer = setTimeout(function () {
+        LIVE.search({ q: q, perPage: 6 }).then(function (r) {
+          if (seq !== searchSeq) return;
+          var hits = r.list.map(function (x) { return byId(x.id) || x; });
+          results.innerHTML = hits.length ? hits.map(hitHTML).join("") + (r.meta.total > hits.length ? '<a class="search-hit search-hit--all" href="shop.html?q=' + encodeURIComponent(q) + '"><b style="flex:1">See all ' + r.meta.total + " results</b>" + icon("arrow", "i-18") + "</a>" : "")
+            : '<div class="empty"><p class="muted">No products match “' + esc(q) + "”.</p></div>";
+        }, function (e) {
+          if (seq !== searchSeq) return;
+          results.innerHTML = '<div class="empty" role="alert"><p class="muted">' + esc(e.message) + "</p></div>";
+        });
+      }, 250);
+    }
+    if (input) {
+      input.addEventListener("input", runSearch);
+      input.addEventListener("keydown", function (e) { if (e.key === "Enter" && input.value.trim()) location.href = "shop.html?q=" + encodeURIComponent(input.value.trim()); });
+      runSearch();
+    }
 
     // Demo forms: intercept, toast, optional redirect
     document.addEventListener("submit", function (e) {
@@ -1780,29 +1798,30 @@ TortaLive.ready(function () {
   };
 
   Pages.shop = function () {
-    var cat = param("cat");
+    var cat = param("cat"), QUERY = (param("q") || "").trim();
     var grid = $("[data-shop-grid]"), countEl = $("[data-shop-count]"), sort = $("[data-sort]");
     var title = $("[data-shop-title]");
     if (cat && title) { title.textContent = catName(cat); $("[data-crumb-cat]").textContent = catName(cat); $("[data-crumb-cat]").hidden = false; }
+    if (QUERY && title) { title.textContent = "Results for “" + QUERY + "”"; document.title = title.textContent + " — " + CONFIG.brand; }
     var catBox = $("[data-filter-cats]");
     var slugify = function (t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); };
-    // Sub-categories of the open category, in catalogue order, with counts
-    var SUBS = [];
-    if (cat) PRODUCTS.forEach(function (p) {
-      if (p.cat !== cat || !p.sub) return;
-      var x = SUBS.filter(function (y) { return y.name === p.sub; })[0];
-      if (x) x.n++; else SUBS.push({ name: p.sub, slug: slugify(p.sub), n: 1 });
-    });
+    // Sub-categories of the open category, in the admin's order, with the admin's counts
+    var catObj = CATEGORIES.filter(function (c) { return c.slug === cat; })[0];
+    var SUBS = catObj ? (catObj.subList || []).filter(function (x) { return x.n; }) : [];
+    var subParam = param("sub");
+    SUBS.forEach(function (x) { if (subParam && subParam === slugify(x.name)) subParam = x.slug; });
     var subMode = SUBS.length > 1;
     document.body.classList.toggle("shop--in-cat", !!cat);
     var catBtn = $('[data-fgroup="cat"]');
     if (subMode) {
       if (catBtn) catBtn.firstChild.textContent = "Type";
-      catBox.innerHTML = SUBS.map(function (x) { return '<label class="check"><input type="checkbox" data-sub value="' + x.slug + '"' + (param("sub") === x.slug ? " checked" : "") + "><span>" + esc(x.name) + "</span><span>" + x.n + "</span></label>"; }).join("");
+      catBox.innerHTML = SUBS.map(function (x) { return '<label class="check"><input type="checkbox" data-sub value="' + x.slug + '"' + (subParam === x.slug ? " checked" : "") + "><span>" + esc(x.name) + "</span><span>" + x.n + "</span></label>"; }).join("");
     } else catBox.innerHTML = CATEGORIES.map(function (c) {
-      var n = PRODUCTS.filter(function (p) { return p.cat === c.slug; }).length;
+      var n = c.n;
       return '<label class="check"><input type="checkbox" value="' + c.slug + '"' + (c.slug === cat ? " checked" : "") + "><span>" + c.name + "</span><span>" + n + "</span></label>";
     }).join("");
+    // The admin filters by one category or subcategory at a time: ticking one unticks the others
+    catBox.addEventListener("input", function (e) { if (e.target.checked) $$("input", catBox).forEach(function (i) { if (i !== e.target) i.checked = false; }); });
     var chips = $("[data-cat-chips]");
     function paintSubChips() {
       if (!chips || !subMode) return;
@@ -1820,7 +1839,7 @@ TortaLive.ready(function () {
         var b = e.target.closest("[data-sub-chip]"); if (!b) return;
         var v = b.dataset.subChip;
         // "All" clears; any other chip toggles on/off, several can be on at once
-        $$("input[data-sub]", catBox).forEach(function (i) { if (!v) i.checked = false; else if (i.value === v) i.checked = !i.checked; });
+        $$("input[data-sub]", catBox).forEach(function (i) { i.checked = !!v && i.value === v && !i.checked; });
         apply(); counts();
       });
     } else if (chips && cat) { chips.innerHTML = ""; chips.hidden = true; }
@@ -1831,7 +1850,7 @@ TortaLive.ready(function () {
       chips.addEventListener("click", function (e) {
         var b = e.target.closest("[data-cat-chip]"); if (!b) return;
         var v = b.dataset.catChip;
-        $$("input", catBox).forEach(function (i) { if (!v) i.checked = false; else if (i.value === v) i.checked = !i.checked; });
+        $$("input", catBox).forEach(function (i) { i.checked = !!v && i.value === v && !i.checked; });
         apply(); counts();
       });
     }
@@ -1850,47 +1869,91 @@ TortaLive.ready(function () {
     }
     if (chips) { chips.addEventListener("scroll", clipChips, { passive: true }); addEventListener("resize", clipChips); setTimeout(clipChips, 60); }
     var tbar = $(".toolbar"); if (tbar) tbar.classList.toggle("toolbar--chips", !!chips && !chips.hidden);
+    // The admin searches, filters, sorts and pages (docs/api/storefront.md §3): one category or
+    // subcategory, the size and flavour values, a price range and the sort, a page at a time.
+    // "On sale only" has no filter there, so it is not offered.
+    var offersGroup = $('[data-fgroup="offers"]'); if (offersGroup) offersGroup.parentNode.hidden = true;
+    var SORTS = { featured: "featured", low: "price-asc", high: "price-desc", rating: "rating", newest: "newest" };
+    var PAGE = 12, shopQuery = {}, shopSeq = 0, shopPage = 0, shopLast = 0, shopTotal = 0, lm = $("[data-loadmore]"), loading = false;
     function apply() {
       var subs = $$("input[data-sub]:checked", catBox).map(function (i) { return i.value; });
-      var cats = subMode ? [cat] : $$("input:checked", catBox).map(function (i) { return i.value; });
-      if (cat && !subMode && !cats.length) cats = [cat];
-      var min = +$("[data-min]").value || 0, max = +$("[data-max]").value || Infinity;
-      var saleOnly = $("[data-sale-only]").checked;
-      var list = PRODUCTS.filter(function (p) { return (!cats.length || cats.indexOf(p.cat) > -1) && (!subs.length || subs.indexOf(slugify(p.sub || "")) > -1) && p.price >= min && p.price <= max && (!saleOnly || p.old); });
-      var s = sort.value;
-      list.sort(function (a, b) { return s === "low" ? a.price - b.price : s === "high" ? b.price - a.price : s === "rating" ? b.rating - a.rating : 0; });
-      // Show the first page; "Show more products" adds the next batch (only when there are more than a page)
-      shopList = list; shopShown = Math.min(PAGE, list.length);
-      grid.innerHTML = list.length ? list.slice(0, shopShown).map(cardHTML).join("") : '<div class="empty" style="grid-column:1/-1"><div class="empty__icon">' + icon("search", "i-28") + '</div><h3>No products found</h3><p class="muted">Try removing a filter.</p></div>';
-      countEl.textContent = list.length + " products";
-      paintMore();
-      paintFavs();
+      var cats = subMode ? [] : $$("input:checked", catBox).map(function (i) { return i.value; });
+      shopQuery = {
+        category: subs[0] || cats[0] || cat || "", q: QUERY,
+        values: $$(".filters input[data-val]:checked").map(function (i) { return i.value; }),
+        minPrice: $("[data-min]").value, maxPrice: $("[data-max]").value,
+        sort: SORTS[sort.value] || "featured", perPage: PAGE
+      };
+      fetchPage(1);
     }
-    // Infinite scroll: when the loader at the end of the grid comes into view, the next batch loads in
-    var PAGE = 12, shopList = [], shopShown = 0, lm = $("[data-loadmore]"), loading = false;
+    // A card the catalogue already holds is that one (the cart and favourites know it by id)
+    function known(list) { return list.map(function (x) { var p = byId(x.id); if (!p) { PRODUCTS.push(x); p = x; } return p; }); }
+    function fetchPage(page) {
+      var seq = ++shopSeq, fresh = page === 1;
+      loading = true;
+      if (fresh) { grid.setAttribute("aria-busy", "true"); grid.classList.add("is-busy"); if (!grid.children.length) grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><p class="muted">Finding products…</p></div>'; }
+      else if (lm) lm.classList.add("is-loading");
+      LIVE.search(Object.assign({ page: page }, shopQuery)).then(function (r) {
+        if (seq !== shopSeq) return;
+        var cards = known(r.list);
+        shopPage = r.meta.currentPage; shopLast = r.meta.lastPage; shopTotal = r.meta.total;
+        if (fresh) grid.innerHTML = cards.length ? cards.map(cardHTML).join("") : '<div class="empty" style="grid-column:1/-1"><div class="empty__icon">' + icon("search", "i-28") + '</div><h3>No products found</h3><p class="muted">' + (QUERY ? "Try another word, or remove a filter." : "Try removing a filter.") + "</p></div>";
+        else {
+          var tmp = document.createElement("div"); tmp.innerHTML = cards.map(cardHTML).join("");
+          Array.prototype.slice.call(tmp.children).forEach(function (c, i) { c.classList.add("is-more"); c.style.setProperty("--d", i * 40 + "ms"); grid.appendChild(c); });
+        }
+        countEl.textContent = shopTotal + " products";
+        done();
+        // still on screen (short page)? keep going
+        requestAnimationFrame(function () { if (!lm) return; var b = lm.getBoundingClientRect(); if (!lm.hidden && b.top < innerHeight + 200) loadMore(); });
+      }, function (e) {
+        if (seq !== shopSeq) return;
+        if (fresh) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1" role="alert"><div class="empty__icon">' + icon("alert", "i-28") + "</div><h3>We couldn’t load the products</h3><p class=\"muted\">" + esc(e.message) + '</p><button type="button" class="btn btn--secondary" data-shop-retry>Try again</button></div>'; countEl.textContent = ""; }
+        else toast(e.message, "error");
+        done();
+      });
+      function done() {
+        loading = false; grid.classList.remove("is-busy"); grid.removeAttribute("aria-busy"); if (lm) lm.classList.remove("is-loading");
+        hydrateIcons(grid); watchLazy(grid); paintFavs(); paintMore();
+      }
+    }
+    grid.addEventListener("click", function (e) { if (e.target.closest("[data-shop-retry]")) fetchPage(1); });
+    // Infinite scroll: when the loader at the end of the grid comes into view, the next page loads in
     function paintMore() {
       if (!lm) return;
-      lm.hidden = shopShown >= shopList.length;
-      $("[data-lm-text]", lm).textContent = "Showing " + shopShown + " of " + shopList.length + " products";
+      lm.hidden = !shopPage || shopPage >= shopLast;
+      $("[data-lm-text]", lm).textContent = "Showing " + grid.querySelectorAll(".pcard").length + " of " + shopTotal + " products";
     }
     function loadMore() {
-      if (loading || shopShown >= shopList.length) return;
-      loading = true; lm.classList.add("is-loading");
-      setTimeout(function () {
-        var next = shopList.slice(shopShown, shopShown + PAGE);
-        shopShown += next.length;
-        var tmp = document.createElement("div"); tmp.innerHTML = next.map(cardHTML).join("");
-        Array.prototype.slice.call(tmp.children).forEach(function (c, i) { c.classList.add("is-more"); c.style.setProperty("--d", i * 40 + "ms"); grid.appendChild(c); });
-        hydrateIcons(grid); watchLazy(grid); paintFavs(); paintMore();
-        loading = false; lm.classList.remove("is-loading");
-        // still on screen (short page)? keep going
-        requestAnimationFrame(function () { var r = lm.getBoundingClientRect(); if (!lm.hidden && r.top < innerHeight + 200) loadMore(); });
-      }, 550);
+      if (loading || !shopPage || shopPage >= shopLast) return;
+      fetchPage(shopPage + 1);
     }
+    // Size and flavour filters: the values the product pages in view list (there is no filter-panel
+    // endpoint), one group per option, added once they have been read
+    (function () {
+      var ids = PRODUCTS.filter(function (p) { return p.sizes && p.apiId && (!cat || p.cat === cat); }).slice(0, 16).map(function (p) { return p.apiId; });
+      var after = $('[data-fgroup="price"]');
+      if (!ids.length || !after) return;
+      LIVE.optionsOf(ids).then(function (opts) {
+        opts.filter(function (o) { return o.values.length > 1; }).reverse().forEach(function (o, k) {
+          var g = document.createElement("div");
+          g.className = "fgroup";
+          g.innerHTML = '<button type="button" class="fgroup__btn" data-fgroup="opt-' + k + '">' + esc(o.name) + icon("down", "i-16") + '</button><div class="fgroup__body">' +
+            o.values.map(function (v) { return '<label class="check"><input type="checkbox" data-val value="' + v.id + '"><span>' + esc(v.label) + "</span></label>"; }).join("") + "</div>";
+          after.parentNode.parentNode.insertBefore(g, after.parentNode.nextSibling);
+          $(".fgroup__btn", g).addEventListener("click", function (e) {
+            e.stopPropagation();
+            var open = !g.classList.contains("is-open");
+            $$(".fgroup.is-open").forEach(function (x) { x.classList.remove("is-open"); });
+            g.classList.toggle("is-open", open);
+          });
+        });
+      }, function () { /* the size filter is extra: without it the shop still searches and filters */ });
+    })();
     if (lm && "IntersectionObserver" in window) new IntersectionObserver(function (es) { if (es[0].isIntersecting) loadMore(); }, { rootMargin: "0px 0px 200px 0px" }).observe(lm);
     // Active-filter counts on the group buttons (visible in the top-bar style)
     function counts() {
-      var nCat = $$("input:checked", catBox).length, nPrice = ($("[data-min]").value ? 1 : 0) + ($("[data-max]").value ? 1 : 0), nSale = $("[data-sale-only]").checked ? 1 : 0;
+      var nCat = $$("input:checked", catBox).length, nPrice = ($("[data-min]").value ? 1 : 0) + ($("[data-max]").value ? 1 : 0), nSale = $$(".filters input[data-val]:checked").length;
       [["cat", nCat], ["price", nPrice], ["offers", nSale]].forEach(function (x) { var b = $('[data-fgroup="' + x[0] + '"]'); if (b) b.dataset.count = x[1] || ""; });
       $$(".filter-btn[data-filters-toggle] [data-fcount]").forEach(function (el) { el.remove(); });
       var nAll = nCat + nPrice + nSale - (cat && !subMode && nCat ? 1 : 0);
@@ -1903,10 +1966,10 @@ TortaLive.ready(function () {
     if (qf) {
       qf.innerHTML = (subMode ? "" : '<div class="qf__row">' + CATEGORIES.map(function (c) { return '<button type="button" class="chip" data-qf-cat="' + c.slug + '">' + icon(c.icon, "i-16") + c.name + "</button>"; }).join("") + "</div>") +
         '<div class="qf__row">' + PRICE_BUCKETS.map(function (b, i) { return '<button type="button" class="chip" data-qf-price="' + i + '">' + b[0] + "</button>"; }).join("") +
-        '<button type="button" class="chip" data-qf-sale>' + icon("tag", "i-16") + 'On sale</button><button type="button" class="link qf__clear" data-clear-filters-2>Clear all</button></div>';
+        '<button type="button" class="link qf__clear" data-clear-filters-2>Clear all</button></div>';
       qf.addEventListener("click", function (e) {
         var c = e.target.closest("[data-qf-cat]"), pr = e.target.closest("[data-qf-price]"), sa = e.target.closest("[data-qf-sale]");
-        if (c) { var box = $('input[value="' + c.dataset.qfCat + '"]', catBox); box.checked = !box.checked; }
+        if (c) { var box = $('input[value="' + c.dataset.qfCat + '"]', catBox), was = box.checked; $$("input", catBox).forEach(function (i) { i.checked = false; }); box.checked = !was; }
         if (pr) { var b = PRICE_BUCKETS[+pr.dataset.qfPrice], on = pr.classList.contains("is-active"); $("[data-min]").value = on ? "" : b[1]; $("[data-max]").value = on ? "" : b[2]; }
         if (sa) $("[data-sale-only]").checked = !$("[data-sale-only]").checked;
         if (e.target.closest("[data-clear-filters-2]")) { $("[data-clear-filters]").click(); return; }
@@ -1929,7 +1992,9 @@ TortaLive.ready(function () {
     });
     document.addEventListener("click", function (e) { if (!e.target.closest(".fgroup")) $$(".fgroup.is-open").forEach(function (x) { x.classList.remove("is-open"); }); });
     $(".filters").addEventListener("input", counts);
-    $(".filters").addEventListener("input", apply);
+    // Typing a price waits for a pause before asking the admin again
+    var applyTimer = null;
+    $(".filters").addEventListener("input", function (e) { clearTimeout(applyTimer); if (e.target.matches("[data-min], [data-max]")) applyTimer = setTimeout(apply, 450); else apply(); });
     sort.addEventListener("change", apply);
     // Phones: the sort select becomes a small button that opens a bottom sheet of options
     var sortNow = $("[data-sort-now]"), sortOpen = $("[data-sort-open]");
@@ -2097,7 +2162,10 @@ TortaLive.ready(function () {
     var bar = $(".sticky-buy"), anchor = $(".pdp__buy");
     if (bar && "IntersectionObserver" in window) new IntersectionObserver(function (en) { var v = !en[0].isIntersecting && en[0].boundingClientRect.top < 0; bar.classList.toggle("is-visible", v); document.body.classList.toggle("sticky-buy-on", v); }).observe(anchor);
 
-    $("[data-related]").dataset.shelf = p.cat;
+    // "You may also like": the products the admin chose for this one (else its subcategory's)
+    var rel = (p.related || []).filter(byId);
+    $("[data-related]").dataset.shelf = rel.length ? rel.join(",") : p.cat;
+    if (rel.length) $("[data-related]").dataset.limit = rel.length;
     $("[data-related]").dataset.exclude = p.id; // the product itself is not "also liked"
     fillShelves();
     bindRails();
@@ -3164,6 +3232,20 @@ TortaLive.ready(function () {
           .then(LIVE.reloadAccount).then(function () { if (btn) btn.disabled = false; toast("Profile updated"); }, function (err) { if (btn) btn.disabled = false; toast(err.message, "error"); });
       });
       $("[data-avatar-lg]").textContent = initials();
+      // Change password: the admin checks the current one (docs/api/shopper-accounts.md §2)
+      var pf = $("[data-password-form]");
+      if (pf) pf.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var el = pf.elements, msg = $("[data-password-msg]", pf), btn = $("button[type=submit]", pf);
+        el.confirm.setCustomValidity(el.confirm.value === el.password.value ? "" : "The two new passwords don’t match");
+        if (!pf.checkValidity()) { pf.reportValidity(); return; }
+        btn.disabled = true; msg.hidden = true;
+        LIVE.api("PUT", "shop/me/password", { currentPassword: el.current.value, password: el.password.value }).then(function () {
+          btn.disabled = false; pf.reset(); toast("Password changed");
+        }, function (err) {
+          btn.disabled = false; msg.hidden = false; msg.textContent = err.message;
+        });
+      });
     }
   };
   // One popup for both voucher flows: "wallet" tops up the balance, "add" saves a discount voucher

@@ -90,7 +90,7 @@
     var id = storeId(a.sku, a.slug || a.id), d = DESIGN[id] || {};
     var q = {
       id: id, apiId: a.id, sku: a.sku, slug: a.slug, name: a.name,
-      cat: a.category ? a.category.slug : "", sub: a.subcategory ? a.subcategory.name : "",
+      cat: a.category ? a.category.slug : "", sub: a.subcategory ? a.subcategory.name : "", subSlug: a.subcategory ? a.subcategory.slug : "",
       price: a.price, old: a.oldPrice || 0, rating: a.rating || 0, reviews: a.reviewCount || 0,
       badge: a.badge ? a.badge.name : "", short: a.short || "", desc: "", allergens: [], kcal: 0,
       tone: d.tone || "", art: d.art, layers: d.layers || [],
@@ -108,6 +108,11 @@
     q.desc = plain(a.description) || q.short;
     q.allergens = a.allergenStatus === "declared" ? (a.allergens || []).map(function (x) { return x.name; }) : [];
     q.kcal = a.kcal || 0;
+    // The four the admin chose for "You may also like" (else the same subcategory's), and the
+    // extras a shopper can add to each unit, grouped with their minimum and maximum picks
+    q.related = (a.related || []).map(function (r) { return storeId(r.sku, r.slug || r.id); });
+    q.extras = (a.extras || []).filter(function (g) { return g.extras && g.extras.length; });
+    q.options = a.options || [];
     return q;
   }
   // A line added without a size (a shop card's quick add) is the first size: the one whose price
@@ -176,7 +181,11 @@
     if (code) D.PROMO_CODES[code] = {};
     D.CATEGORIES = r.categories.data.map(function (c) {
       var d = CAT_DESIGN[c.slug] || {};
-      return { slug: c.slug, id: c.id, name: c.name, line: c.description || d.line || "", tone: d.tone || "", tint: d.tint || "", img: c.image || d.img || "", subs: (c.subcategories || []).map(function (s) { return s.name; }) };
+      return {
+        slug: c.slug, id: c.id, name: c.name, line: c.description || d.line || "", tone: d.tone || "", tint: d.tint || "", img: c.image || d.img || "",
+        subs: (c.subcategories || []).map(function (s) { return s.name; }), n: c.productCount || 0,
+        subList: (c.subcategories || []).map(function (s) { return { name: s.name, slug: s.slug, n: s.productCount || 0 }; })
+      };
     });
     D.PRODUCTS = r.products.data.map(product);
     D.BRANCHES = branchTree(r.branches.data);
@@ -208,6 +217,36 @@
       applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
       D.LOYALTY = x[7] ? x[7].data : null;
     });
+  }
+
+  /* ---------------- search and filters: the admin's own (docs/api/storefront.md §3) ---------------- */
+  // query { category, q, values: [ids], minPrice, maxPrice, sort, page, perPage } → { list, meta }.
+  // Cards come back in the store's shape; one the catalogue never loaded is mapped here.
+  function search(query) {
+    var qs = [];
+    Object.keys(query).forEach(function (k) {
+      var v = query[k];
+      if (v == null || v === "" || (Array.isArray(v) && !v.length)) return;
+      qs.push(k + "=" + encodeURIComponent(Array.isArray(v) ? v.join(",") : v));
+    });
+    return get("public/products?" + qs.join("&")).then(function (r) {
+      return { list: r.data.map(product), meta: r.meta };
+    });
+  }
+  // The size and flavour values a product page lists, merged by option name for a filter panel.
+  // There is no filter-panel endpoint, so they are read from the pages of the products given.
+  function optionsOf(apiIds) {
+    return Promise.all(apiIds.map(function (id) { return get("public/products/" + id).then(function (r) { return r.data.options || []; }); }))
+      .then(function (all) {
+        var by = {}, order = [];
+        all.forEach(function (opts) {
+          opts.forEach(function (o) {
+            if (!by[o.name]) { by[o.name] = { name: o.name, values: [], seen: {} }; order.push(o.name); }
+            o.values.forEach(function (v) { if (!by[o.name].seen[v.id]) { by[o.name].seen[v.id] = 1; by[o.name].values.push({ id: v.id, label: v.label }); } });
+          });
+        });
+        return order.map(function (n) { return { name: n, values: by[n].values }; });
+      });
   }
 
   /* ---------------- the shopper's account ---------------- */
@@ -373,6 +412,7 @@
     ready: ready, api: api, account: account, signedIn: signedIn, signIn: signIn, signOut: signOut,
     reloadAccount: reloadAccount, placesFor: placesFor, orderView: orderView, feedCart: feedCart,
     newCartRef: newCartRef, cartRef: cartRef, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
-    addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId
+    addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId,
+    search: search, optionsOf: optionsOf
   };
 })();
