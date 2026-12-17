@@ -128,12 +128,20 @@
     return c;
   }
   function flash() {
-    var s = state.store;
+    var s = state.store, D = window.TortaData;
     if (!state.features.flashSale) return null;
+    // On the live store the sale is the admin's (torta-live.js): its prices already carry the discount
+    if (D && D.LIVE) {
+      var f = D.FLASH;
+      if (!f) return null;
+      var pct = f.discount && f.discount.type === "percent_discount" ? f.discount.value : 0;
+      var first = D.PRODUCTS.filter(function (p) { return f.productIds.indexOf(p.apiId) > -1; })[0];
+      return { live: true, cat: first ? first.cat : "", catName: f.headline, percent: pct, endsAt: Date.now() + f.secondsLeft * 1000, left: f.secondsLeft * 1000, productIds: f.productIds };
+    }
     var hours = +s.flashHours || 8, start = +s.flashStart || Date.now(), period = hours * 3600e3;
     // keeps counting down; when it hits zero it quietly restarts so the demo never ends
     var left = period - ((Date.now() - start) % period);
-    var D = window.TortaData, cat = D && D.CATEGORIES.filter(function (c) { return c.slug === s.flashCat; })[0];
+    var cat = D && D.CATEGORIES.filter(function (c) { return c.slug === s.flashCat; })[0];
     return { cat: s.flashCat, catName: cat ? cat.name : s.flashCat, percent: +s.flashPercent || 20, endsAt: Date.now() + left, left: left };
   }
   /* products with the dashboard's overrides and the flash discount applied */
@@ -141,6 +149,7 @@
     opts = opts || {};
     var D = window.TortaData; if (!D) return [];
     var fl = flash();
+    if (D.LIVE) return D.PRODUCTS.map(function (p) { var q = clone(p); q.art = p.art; return q; });
     return D.PRODUCTS.map(function (p) {
       var o = state.products[p.id] || {}, q = clone(p);
       q.art = p.art; // keep reference

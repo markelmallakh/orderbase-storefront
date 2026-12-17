@@ -13,7 +13,8 @@
    Pure show/hide is CSS: torta-control.js sets data-f-<key>="on|off" on <html> and hides every
    [data-feat~="<key>"] that is off.
    ===================================================================== */
-(function () {
+// Starts once torta-live.js has the admin's catalogue (and the shopper's account)
+TortaLive.ready(function () {
   "use strict";
   var S = window.OB_STORE || {}, CFG = S.config || {}, C = window.TortaCtl;
   function $(s, r) { return (r || document).querySelector(s); }
@@ -163,7 +164,7 @@
   else { paintImages(document); blogPost(); }
   paintConfig();
   initLive();
-  if (document.readyState === "complete") restoreScroll();
+  if (document.readyState !== "loading") setTimeout(restoreScroll, 0);
   else document.addEventListener("DOMContentLoaded", restoreScroll);
   window.TortaGlue = { imgFor: imgFor, paintImages: paintImages, paintConfig: paintConfig, softReload: softReload };
-})();
+});

@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Cairo:wght@400;500;600;700&family=Caveat:wght@500;600&display=swap">
   <script src="../shared/torta-data.js"></script>
+  <script src="../shared/torta-live.js"></script>
   <script src="../shared/torta-control.js" data-design="premium" data-page="account"></script>
   <link rel="stylesheet" href="../shared/torta-map.css">
   <script defer src="../shared/torta-map.js"></script>
@@ -28,26 +29,21 @@
 <main>
 <section class="otp-page ab-pop">
   <div class="container otp-grid">
-    <div class="otp-card" data-otp-flow data-otp-redirect="my-account.html">
+    <form class="otp-card" data-auth-form="login" novalidate>
       <span class="ab-eyebrow ab-eyebrow--dark">Welcome back</span>
       <h1 class="otp-card__title">Log in</h1>
-      <p class="muted otp-card__lead">No password to remember: we'll text you a one-time code.</p>
-      <div class="otp-step" data-otp-step="phone">
-        <label class="field"><span class="field__label">Mobile number</span><div class="otp-phone"><span class="otp-phone__code">🇪🇬 +20</span><input type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="10 1234 5678" data-otp-phone required aria-label="Mobile number"></div></label>
-        <p class="otp-error" data-otp-error hidden></p>
-        <button type="button" class="btn btn--primary btn--lg btn--block" data-otp-send>Send verification code</button>
-      </div>
-      <div class="otp-step otp-step--code" data-otp-step="code" hidden>
-        <div class="otp-sent"><span class="otp-sent__icon"><span data-i="phone" class="i-28"></span></span><p>Enter the 6-digit code we sent to <b data-otp-target></b></p></div>
-        <div class="otp6" data-otp-boxes><input class="otp6__box" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 1" data-otp-box><input class="otp6__box" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2" data-otp-box><input class="otp6__box" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3" data-otp-box><input class="otp6__box" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4" data-otp-box><input class="otp6__box" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5" data-otp-box><input class="otp6__box" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6" data-otp-box></div>
-        <p class="otp-hint">Demo: any 6 digits work.</p>
-        <button type="button" class="btn btn--primary btn--lg btn--block" data-otp-verify>Verify &amp; log in</button>
-        <div class="otp-row"><button type="button" class="link otp-row__muted" data-otp-back>Change number</button><button type="button" class="link" data-otp-resend></button></div>
+      <p class="muted otp-card__lead">Sign in with your email and password.</p>
+      <div class="otp-step">
+        <label class="field"><span class="field__label">Email</span><input class="input" type="email" name="email" autocomplete="email" required placeholder="you@email.com"></label>
+        <label class="field"><span class="field__label">Password</span><span class="pass-wrap"><input class="input" type="password" name="password" required autocomplete="current-password"><button type="button" data-pass-toggle aria-label="Show password"><span data-i="eye" class="i-18"></span></button></span></label>
+        <a class="link" style="font-size:14px;justify-self:end" href="forgot-password.html">Forgot password?</a>
+        <p class="otp-error" data-auth-error hidden></p>
+        <button type="submit" class="btn btn--primary btn--lg btn--block" data-auth-submit>Log in</button>
       </div>
       <div class="divider">or continue with</div>
       <div class="otp-social"><button type="button" class="otp-social__btn" data-demo-toast="Continue with Google (demo)"><svg width="20" height="20" viewBox="0 0 23 23" fill="none" aria-hidden="true"><path d="M21.004 11.6266C21.004 10.9246 20.941 10.2496 20.824 9.60156H11.5V13.4356H16.828C16.594 14.6686 15.892 15.7126 14.839 16.4146V18.9076H18.052C19.924 17.1796 21.004 14.6416 21.004 11.6266Z" fill="#4285F4"/><path d="M11.4996 21.303C14.1726 21.303 16.4136 20.421 18.0516 18.909L14.8386 16.416C13.9566 17.01 12.8316 17.37 11.4996 17.37C8.92562 17.37 6.73862 15.633 5.95562 13.293H2.66162V15.849C4.29062 19.08 7.62962 21.303 11.4996 21.303Z" fill="#34A853"/><path d="M5.9561 13.2828C5.7581 12.6888 5.6411 12.0588 5.6411 11.4018C5.6411 10.7448 5.7581 10.1148 5.9561 9.52084V6.96484H2.6621C1.9871 8.29684 1.6001 9.79984 1.6001 11.4018C1.6001 13.0038 1.9871 14.5068 2.6621 15.8388L5.2271 13.8408L5.9561 13.2828Z" fill="#FBBC05"/><path d="M11.4996 5.442C12.9576 5.442 14.2536 5.946 15.2886 6.918L18.1236 4.083C16.4046 2.481 14.1726 1.5 11.4996 1.5C7.62962 1.5 4.29062 3.723 2.66162 6.963L5.95562 9.519C6.73862 7.179 8.92562 5.442 11.4996 5.442Z" fill="#EA4335"/></svg><span>Google</span></button><button type="button" class="otp-social__btn otp-social__btn--dark" data-demo-toast="Continue with Apple (demo)"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg><span>Apple</span></button></div>
       <p class="otp-switch">New here? <a class="link" href="register.html">Create an account</a></p>
-    </div>
+    </form>
     <aside class="otp-promo" data-feat="accounts">
       <h2>New to <span class="ab-sticker ab-sticker--pink">Torta</span>?</h2>
       <ul class="otp-perks">
