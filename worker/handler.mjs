@@ -15,8 +15,21 @@ import { proxy } from './api.mjs';
 
 const PREFIX = '/torta-store';
 
+// Torta is a demo store and must never be indexed. The host's own robots.txt
+// is mitchdesigns.com's (the zone redirects it), so the ban is a header on
+// every response, redirects and 404s included.
+const ROBOTS = 'noindex, nofollow, noarchive';
+
 /** @param {Request} request @param {{ ASSETS: { fetch: typeof fetch }, API_BASE?: string, API_COUNTRY?: string, STOREFRONT_API_KEY?: string }} env */
 export async function handle(request, env) {
+  const res = await serve(request, env);
+  const out = new Response(res.body, res);
+  out.headers.set('x-robots-tag', ROBOTS);
+  return out;
+}
+
+/** @param {Request} request @param {{ ASSETS: { fetch: typeof fetch }, API_BASE?: string, API_COUNTRY?: string, STOREFRONT_API_KEY?: string }} env */
+async function serve(request, env) {
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -30,6 +43,12 @@ export async function handle(request, env) {
 
   if (path === '/api' || path.startsWith('/api/')) {
     return proxy(request, env, path.slice('/api'.length), url.search);
+  }
+
+  if (path === '/robots.txt') {
+    return new Response('User-agent: *\nDisallow: /\n', {
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
   }
 
   // `standard` → `standard/`, for the same relative-link reason as the root.
