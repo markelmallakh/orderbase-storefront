@@ -225,8 +225,8 @@
     setPoints: function (p) { persist("points", Math.max(0, Math.round(p))); emit("points"); },
     addresses: function () {
       return load("addresses", [
-        { id: "a1", label: "Home", name: "Nour Hassan", phone: "1000000000", city: "Cairo", area: "New Cairo", district: "Fifth Settlement", street: "90th Street North, near Point 90 Mall", building: "12", floor: "3", apt: "8", type: "apartment", def: true },
-        { id: "a2", label: "Work", name: "Nour Hassan", phone: "1000000000", city: "Giza", area: "Sheikh Zayed", district: "District 2", street: "Business park, Tower B", building: "B", floor: "5", apt: "502", type: "office", def: false }
+        { id: "a1", label: "Home", name: "Nour Hassan", phone: "1000000000", city: "Cairo", area: "New Cairo", district: "Fifth Settlement", lat: 30.0283, lng: 31.4086, street: "90th Street North, near Point 90 Mall", building: "12", floor: "3", apt: "8", type: "apartment", def: true },
+        { id: "a2", label: "Work", name: "Nour Hassan", phone: "1000000000", city: "Giza", area: "Sheikh Zayed", district: "District 2", lat: 30.0512, lng: 30.9718, street: "Business park, Tower B", building: "B", floor: "5", apt: "502", type: "office", def: false }
       ]);
     },
     setAddresses: function (a) { persist("addresses", a); emit("addresses"); },
@@ -853,9 +853,9 @@
       '<div class="modal modal--welcome" data-overlay="welcome" role="dialog" aria-label="Allow location"><div class="wc">' +
       '<span class="wc__art" aria-hidden="true"><i></i><i></i>' + icon("pin", "i-28") + "</span>" +
       "<h2>Allow location for a better experience</h2>" +
-      "<p>We deliver from the branch nearest to you, and stock differs by branch. Share your location once and we’ll pick your area automatically.</p>" +
+      "<p>We deliver from the branch nearest to you, and the delivery fee depends on your area. Share your location once and we’ll set it for you.</p>" +
       '<button type="button" class="btn btn--primary btn--block btn--lg" data-wc-allow>Allow location</button>' +
-      '<button type="button" class="wc__skip" data-wc-skip>I’ll choose my area</button></div></div>' +
+      '<button type="button" class="wc__skip" data-wc-skip>Choose on the map instead</button></div></div>' +
       // Shared bottom sheet: sort options, promo code, order note… (phones)
       '<div class="modal modal--sheet asheet" data-overlay="sheet" role="dialog" aria-modal="true" aria-labelledby="asheet-title"><span class="sheet-handle" aria-hidden="true"></span>' +
       '<div class="modal__head"><h3 id="asheet-title" data-sheet-title></h3><button type="button" class="icon-btn" data-close aria-label="Close">' + icon("close") + '</button></div><div class="modal__body" data-sheet-body></div></div>' +
@@ -870,6 +870,43 @@
   function geoRows(stacked) {
     var row = function (label, attr, opts) { return '<label class="locrow' + (stacked ? " locrow--stack" : "") + '"><span>' + label + '</span><select class="select" ' + attr + ">" + opts + "</select></label>"; };
     return row("City", "data-geo-city", cityOptions()) + row("Area", "data-geo-area", "") + row("District", "data-geo-district", "");
+  }
+
+  /* ---------- Delivery location on the map (shared/torta-map.js) ----------
+     The pin decides the delivery area and the fee; only building details are typed. */
+  function locFromSaved(a) {
+    if (!a || !window.TortaMap) return null;
+    var z = TortaMap.zoneFor(a);
+    if (!z) return null;
+    return { lat: a.lat != null ? +a.lat : z.lat, lng: a.lng != null ? +a.lng : z.lng, city: z.city, area: z.area, district: z.district, fee: z.fee, zone: z.id, street: a.road || "" };
+  }
+  // The header location counts only once it was set on the map (it then has coordinates)
+  function mapLocation() { var v = load("location", null); return v && v.lat != null ? locFromSaved(v) && Object.assign(locFromSaved(v), { street: v.street || "" }) : null; }
+  function paintLocCard(card, loc) {
+    if (!card) return;
+    if (!loc) {
+      card.className = "locard locard--empty";
+      card.innerHTML = '<span class="locard__ico">' + icon("pin", "i-24") + '</span><div class="locard__body"><b>Where should we deliver?</b><small>Pin your building on the map. The pin sets your delivery area and fee.</small></div>' +
+        '<div class="locard__ctas"><button type="button" class="locard__primary" data-loc-gps>' + icon("pin", "i-18") + 'Use my current location</button><button type="button" class="locard__btn" data-loc-map>Choose on map</button></div>';
+      return;
+    }
+    card.className = "locard";
+    card.innerHTML = '<span class="locard__ico">' + icon("pin", "i-22") + '</span><div class="locard__body"><b>' + esc(loc.district + ", " + loc.area) + "</b><small>" + esc(loc.street || loc.city) + "</small>" +
+      '<span class="locard__fee">' + icon("truck", "i-16") + "We deliver here · " + money(loc.fee) + " delivery</span></div>" +
+      '<button type="button" class="locard__btn" data-loc-map>Change on map</button>';
+  }
+  // Wires a location card: opens the map, then hands the confirmed pin to onPick
+  function bindLocCard(card, getLoc, onPick) {
+    if (!card) return;
+    card.addEventListener("click", function (e) {
+      var gps = !!e.target.closest("[data-loc-gps]");
+      if (!gps && !e.target.closest("[data-loc-map]")) return;
+      if (!window.TortaMap) { toast("The map couldn’t load. Check your connection.", "error"); return; }
+      var cur = getLoc() || mapLocation();
+      TortaMap.open({ start: cur || load("location", null) || undefined, locate: gps, cta: "Deliver here",
+        note: gps ? "Finding you… then fine-tune the pin so it sits on your building." : "Move the map so the pin sits on your building. The pin sets your delivery area and fee.",
+        onConfirm: function (loc) { card.classList.remove("is-error"); onPick(loc); } });
+    });
   }
   function cityOptions() { return Object.keys(GEO).map(function (c) { return "<option>" + c + "</option>"; }).join(""); }
   // Cascading City → Area → District selects. Works for any container holding the three data attributes.
@@ -927,7 +964,7 @@
     function endGate() { document.body.classList.remove("loc-gate"); $(".backdrop").classList.remove("is-open"); document.body.classList.remove("no-scroll"); }
     function commit(v, quiet) {
       persist("location", v); paintLoc(v); fillForms(v); closeMenu(); endGate(); closeOverlay();
-      if (!quiet) toast("Delivering to " + v.area + ", " + v.city);
+      if (!quiet) toast("Delivering to " + (v.district ? v.district + ", " : "") + v.area);
     }
     function openPicker() {
       var desktop = menu && menu.offsetParent && matchMedia("(min-width: 768px)").matches;
@@ -936,6 +973,19 @@
     }
     function dismissGate() { if (document.body.classList.contains("loc-gate")) commit(current(), true); }
     paintLoc(current()); fillForms(current());
+    // The header location is set on the map: the pin decides the delivery area
+    function openMap(o) {
+      o = o || {};
+      if (!window.TortaMap) { openPicker(); return; }
+      endGate(); closeMenu();
+      TortaMap.open({ start: o.start || current(), note: o.note, locate: o.locate, onConfirm: function (loc) { commit(loc); } });
+    }
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest('[data-loc-toggle], [data-open="location"]');
+      if (!t || !window.TortaMap) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      openMap();
+    }, true);
     locForms.forEach(function (f) {
       f.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -973,21 +1023,16 @@
       persist("loc-asked", true);
       var allow = $("[data-wc-allow]", wc);
       allow.addEventListener("click", function () {
-        if (!navigator.geolocation) return toPicker(null, "This browser can’t share a location — pick your area below.");
-        allow.disabled = true; allow.textContent = "Finding your area…";
+        if (!window.TortaMap) return toPicker(null, "");
+        if (!navigator.geolocation) { closeOverlay(); return openMap({ note: "This browser can’t share a location. Search for your area or move the map to your building." }); }
+        allow.disabled = true; allow.textContent = "Finding you…";
         navigator.geolocation.getCurrentPosition(function (pos) {
-          var best = null;
-          GEO_POINTS.forEach(function (p) { var d = km(pos.coords.latitude, pos.coords.longitude, p[3], p[4]); if (!best || d < best.d) best = { p: p, d: d }; });
-          if (!best || best.d > SERVICE_RADIUS_KM) return toPicker(null, "You’re outside our delivery range — pick an area below to browse.");
-          var v = { city: best.p[0], area: best.p[1], district: best.p[2] };
-          persist("location", v); paintLoc(v);
-          var dist = best.d < 1 ? Math.round(best.d * 1000) + " m" : best.d.toFixed(1) + " km";
-          toPicker(v, "Nearest area: " + v.district + ", " + v.area + " (" + dist + " away). Change it if that’s not right.");
+          closeOverlay(); openMap({ start: { lat: pos.coords.latitude, lng: pos.coords.longitude }, note: "We found you. Fine-tune the pin so it sits on your building." });
         }, function (err) {
-          toPicker(null, err && err.code === 1 ? "Location is off — pick your area below and we’ll remember it." : "Couldn’t get a location — pick your area below.");
+          closeOverlay(); openMap({ note: err && err.code === 1 ? "Location is off, no problem. Search for your area or move the map to your building." : "We couldn’t find you. Search for your area or move the map to your building." });
         }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 });
       });
-      $("[data-wc-skip]", wc).addEventListener("click", function () { toPicker(null, ""); });
+      $("[data-wc-skip]", wc).addEventListener("click", function () { closeOverlay(); if (window.TortaMap) openMap({ note: "Search for your area or move the map so the pin sits on your building." }); else toPicker(null, ""); });
       setTimeout(function () { openOverlay("welcome"); }, 500);
     }
 
@@ -2117,7 +2162,8 @@
     function deliveryFee(sub) {
       var ship = selected("shiptype");
       if (ship === "pickup") return 0;
-      return sub >= CONFIG.freeShippingAt ? 0 : CONFIG.deliveryFee;
+      if (sub >= CONFIG.freeShippingAt) return 0;
+      return delivLoc ? delivLoc.fee : 0;   // the fee of the zone the pin is in (none until the pin is set)
     }
     function syncSummary() {
       var sub = cartSubtotal();
@@ -2128,7 +2174,7 @@
       var walletUsed = state.walletApplied ? Math.min(walletBal, afterPromo) : 0;
       var total = Math.max(0, afterPromo - walletUsed);
       $("[data-summary-sub]").textContent = money(sub);
-      $("[data-summary-delivery]").innerHTML = delivery ? money(delivery) : '<b class="text-success">Free</b>';
+      $("[data-summary-delivery]").innerHTML = selected("shiptype") !== "pickup" && !delivLoc && sub < CONFIG.freeShippingAt ? '<span class="muted">Pin your location</span>' : delivery ? money(delivery) : '<b class="text-success">Free</b>';
       $("[data-summary-discount-row]").hidden = !discount;
       $("[data-summary-discount]").textContent = "− " + money(discount);
       $("[data-summary-wallet-row]").hidden = !walletUsed;
@@ -2177,27 +2223,31 @@
       if (g === "shiptype" || g === "date") syncSummary();
     });
 
-    // ---- Address mirror into "Deliver to my address" meta ----
-    var geo = bindGeo($("[data-address-block]"), mirrorAddress);
-    geo.set("Cairo", "New Cairo", "Fifth Settlement");
-    function mirrorAddress() { setMeta("deliver", $("[data-address-block] [data-geo-area]").value + ", " + $("[data-address-block] [data-geo-district]").value); }
-    mirrorAddress();
+    // ---- Delivery location: set on the map. The pin decides the area and the fee ----
+    var blk = $("[data-address-block]"), locCard = $("[data-loc-card]", blk), delivLoc = null;
+    function setDelivLoc(loc) { delivLoc = loc; paintLocCard(locCard, loc); mirrorAddress(); syncSummary(); }
+    bindLocCard(locCard, function () { return delivLoc; }, function (loc) {
+      setDelivLoc(loc);
+      var st = $('[name="street"]', blk); if (st && !st.value && loc.street) st.value = loc.street;
+      var b = $('[name="building"]', blk); if (b && !b.value) setTimeout(function () { b.focus(); }, 80);
+    });
+    function mirrorAddress() { setMeta("deliver", delivLoc ? delivLoc.district + ", " + delivLoc.area : "Set your location on the map", !delivLoc); }
     // Saved address chips
     var chips = $("[data-saved-addresses]");
     chips.innerHTML = Store.addresses().map(function (a, i) {
       var line1 = [a.street, a.building && "Bldg " + a.building, a.floor && "Floor " + a.floor, a.apt && "Apt " + a.apt].filter(Boolean).join(", ");
+      var z = locFromSaved(a);
       return '<button type="button" class="addr-opt' + (a.def ? " is-active" : "") + '" data-addr="' + i + '"><span class="addr-opt__icon">' + icon(a.type === "office" || a.label === "Work" ? "briefcase" : "homeSolid", "i-18") + '</span>' +
         '<span class="addr-opt__body"><span class="addr-opt__title">' + esc(a.label) + (a.def ? '<span class="addr-opt__def">Default</span>' : "") + '</span>' +
-        '<span class="addr-opt__line">' + esc(line1) + '</span><span class="addr-opt__line">' + esc([a.district, a.area, a.city].filter(Boolean).join(", ")) + '</span></span><span class="addr-opt__radio"></span></button>';
+        '<span class="addr-opt__line">' + esc(line1) + '</span><span class="addr-opt__line">' + esc([a.district, a.area, a.city].filter(Boolean).join(", ")) + (z ? " · " + money(z.fee) + " delivery" : " · outside delivery") + '</span></span><span class="addr-opt__radio"></span></button>';
     }).join("") + '<button type="button" class="addr-opt addr-opt--new" data-addr="new"><span class="addr-opt__icon">' + icon("plus", "i-18") + '</span><span class="addr-opt__body"><span class="addr-opt__title">Add new address</span></span></button>';
-    function fillAddress(a) {
-      var blk = $("[data-address-block]");
-      geo.set(a.city, a.area, a.district);
-      $('[name="street"]', blk).value = a.street || "";
-      $('[name="building"]', blk).value = a.building || "";
-      $('[name="floor"]', blk).value = a.floor || "";
-      $('[name="apt"]', blk).value = a.apt || "";
-      mirrorAddress();
+    function fillAddress(a, isNew) {
+      $('[name="street"]', blk).value = isNew ? "" : a.street || "";
+      $('[name="building"]', blk).value = isNew ? "" : a.building || "";
+      $('[name="floor"]', blk).value = isNew ? "" : a.floor || "";
+      $('[name="apt"]', blk).value = isNew ? "" : a.apt || "";
+      setDelivLoc(isNew ? mapLocation() : locFromSaved(a));
+      if (isNew && delivLoc && delivLoc.street) $('[name="street"]', blk).value = delivLoc.street;
     }
     chips.addEventListener("click", function (e) {
       var b = e.target.closest("[data-addr]");
@@ -2205,13 +2255,12 @@
       $$("[data-addr]", chips).forEach(function (x) { x.classList.toggle("is-active", x === b); });
       var isNew = b.dataset.addr === "new", lbl = $("[data-addr-label]");
       $("[data-addr-form]").hidden = !isNew;
-      if (isNew) { $("input", lbl).value = ""; setTimeout(function () { $("input", lbl).focus({ preventScroll: true }); }, 60); }
-      if (b.dataset.addr === "new") fillAddress({ city: "Cairo", area: "New Cairo", district: "Fifth Settlement" });
-      else fillAddress(Store.addresses()[+b.dataset.addr]);
+      if (isNew) { $("input", lbl).value = ""; }
+      fillAddress(isNew ? {} : Store.addresses()[+b.dataset.addr], isNew);
     });
     var def = Store.addresses().filter(function (a) { return a.def; })[0];
     if (def) fillAddress(def);
-    else { $("[data-addr-form]").hidden = false; var nb = $('[data-addr="new"]', chips); if (nb) nb.classList.add("is-active"); }
+    else { $("[data-addr-form]").hidden = false; var nb = $('[data-addr="new"]', chips); if (nb) nb.classList.add("is-active"); fillAddress({}, true); }
 
     // ---- Store picker ----
     var sp = $('[data-modal="storepicker"]'), spCity = $("[data-sp-city]", sp), spArea = $("[data-sp-area]", sp), spList = $("[data-sp-list]", sp), spConfirm = $("[data-sp-confirm]", sp), pickedStore = null;
@@ -2396,6 +2445,11 @@
       }
     }
     function validate() {
+      if (selected("shiptype") !== "pickup" && !delivLoc) {
+        toast("Set your delivery location on the map", "error");
+        if (locCard && !locCard.closest("[hidden]")) { locCard.classList.add("is-error"); locCard.scrollIntoView({ block: "center", behavior: "smooth" }); }
+        return false;
+      }
       var fields = $$("input, select, textarea", form);
       for (var i = 0; i < fields.length; i++) {
         if (fields[i].closest("[hidden]") || fields[i].closest("[data-promo]")) continue;
@@ -2896,7 +2950,9 @@
     },
     addresses: function () {
       var grid = $("[data-addr-grid]"), modal = $('[data-modal="address"]'), form = $("form", modal), editing = null;
-      var g = bindGeo(modal);
+      var mcard = $("[data-loc-card]", modal), mloc = null;
+      function setMloc(loc) { mloc = loc; paintLocCard(mcard, loc); }
+      bindLocCard(mcard, function () { return mloc; }, function (loc) { setMloc(loc); if (!form.elements.street.value && loc.street) form.elements.street.value = loc.street; });
       function paint() {
         var list = Store.addresses();
         grid.innerHTML = list.map(function (a, i) {
@@ -2907,12 +2963,12 @@
       }
       grid.addEventListener("click", function (e) {
         var list = Store.addresses(), t;
-        if ((t = e.target.closest("[data-new]"))) { editing = null; form.reset(); g.init(); $("[data-modal-title]", modal).textContent = "Add new address"; openOverlay("address"); }
+        if ((t = e.target.closest("[data-new]"))) { editing = null; form.reset(); setMloc(mapLocation()); if (mloc && mloc.street) form.elements.street.value = mloc.street; $("[data-modal-title]", modal).textContent = "Add new address"; openOverlay("address"); }
         else if ((t = e.target.closest("[data-edit]"))) {
           editing = +t.dataset.edit; var a = list[editing];
           $("[data-modal-title]", modal).textContent = "Edit address";
           ["label", "name", "phone", "street", "building", "floor", "apt"].forEach(function (k) { form.elements[k].value = a[k] || ""; });
-          g.set(a.city, a.area, a.district);
+          setMloc(locFromSaved(a));
           form.elements.def.checked = a.def;
           openOverlay("address");
         } else if ((t = e.target.closest("[data-default]"))) { list.forEach(function (a, i) { a.def = i === +t.dataset.default; }); Store.setAddresses(list); paint(); toast("Default address updated"); }
@@ -2920,9 +2976,10 @@
       });
       form.addEventListener("submit", function (e) {
         e.preventDefault();
+        if (!mloc) { mcard.classList.add("is-error"); toast("Set the location on the map", "error"); return; }
         if (!form.checkValidity()) { form.reportValidity(); return; }
         var list = Store.addresses(), el = form.elements;
-        var a = { id: editing != null ? list[editing].id : "a" + Date.now(), label: el.label.value, name: el.name.value, phone: el.phone.value, city: el.city.value, area: el.area.value, district: el.district.value, street: el.street.value, building: el.building.value, floor: el.floor.value, apt: el.apt.value, type: el.label.value.toLowerCase() === "work" ? "office" : "apartment", def: el.def.checked || !list.length };
+        var a = { id: editing != null ? list[editing].id : "a" + Date.now(), label: el.label.value, name: el.name.value, phone: el.phone.value, city: mloc.city, area: mloc.area, district: mloc.district, lat: mloc.lat, lng: mloc.lng, road: mloc.street, street: el.street.value, building: el.building.value, floor: el.floor.value, apt: el.apt.value, type: el.label.value.toLowerCase() === "work" ? "office" : "apartment", def: el.def.checked || !list.length };
         if (a.def) list.forEach(function (x) { x.def = false; });
         if (editing != null) list[editing] = a; else list.push(a);
         Store.setAddresses(list); paint(); closeOverlay(); toast(editing != null ? "Address updated" : "Address added");

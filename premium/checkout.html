@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Cairo:wght@400;500;600;700&family=Caveat:wght@500;600&display=swap">
   <script src="../shared/torta-data.js"></script>
   <script src="../shared/torta-control.js" data-design="premium" data-page="checkout"></script>
+  <link rel="stylesheet" href="../shared/torta-map.css">
+  <script defer src="../shared/torta-map.js"></script>
   <script src="assets/theme.js"></script>
   <link rel="stylesheet" href="assets/styles.css">
   <link rel="stylesheet" href="assets/torta-premium.css">
@@ -83,17 +85,13 @@
             <div class="addr-pick" data-saved-addresses></div>
             <div class="addr-form" data-addr-form hidden>
               <label class="field addr-label" data-addr-label><span class="field__label">Address label <span class="field__opt">(optional)</span></span><input class="input" name="addr-label" maxlength="30" placeholder="e.g. Home, Work, Mom’s place"></label>
-              <div class="form-row form-row--3" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-                <label class="field"><span class="field__label">City</span><select class="select" name="city" data-geo-city><option>Cairo</option><option>Giza</option><option>Alexandria</option></select></label>
-                <label class="field"><span class="field__label">Area</span><select class="select" name="area" data-geo-area></select></label>
-                <label class="field"><span class="field__label">District</span><select class="select" name="district" data-geo-district></select></label>
-              </div>
-              <label class="field"><span class="field__label">Street address <span class="req">*</span></span><input class="input" name="street" required data-req autocomplete="street-address" placeholder="Street name, landmark"></label>
+              <div class="field"><span class="field__label">Delivery location <span class="req">*</span></span><div data-loc-card></div><p class="loc-why"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>The pin on the map sets your delivery area and fee. To deliver somewhere else, move the pin.</p></div>
               <div class="form-row form-row--3">
-                <label class="field"><span class="field__label">Building <span class="req">*</span></span><input class="input" name="building" required data-req placeholder="12"></label>
+                <label class="field"><span class="field__label">Building no. <span class="req">*</span></span><input class="input" name="building" required data-req placeholder="e.g. 14"></label>
                 <label class="field"><span class="field__label">Floor</span><input class="input" name="floor" placeholder="3"></label>
                 <label class="field"><span class="field__label">Apartment</span><input class="input" name="apt" placeholder="8"></label>
               </div>
+              <label class="field"><span class="field__label">Street &amp; landmark <span class="field__opt">(optional)</span></span><input class="input" name="street" autocomplete="street-address" placeholder="Filled from the map. Add a landmark for the driver"></label>
               <label class="check"><input type="checkbox" checked><span>Save this address to my account</span></label>
             </div>
           </div>

@@ -119,7 +119,7 @@
       walletStart: 250,
       pointsStart: 1240,
       pointsPerCurrency: 10,
-      askLocation: false
+      askLocation: true
     },
     categories: D.CATEGORIES.map(function (c) {
       return { slug: c.slug, name: c.name, line: c.line, subs: c.subs.slice(), menu: c.subs.length > 1, icon: ICONS[c.slug] || "tag", img: catImg(c) };
