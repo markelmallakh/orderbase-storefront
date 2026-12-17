@@ -113,10 +113,22 @@
     var map = {}; D.CATEGORIES.forEach(function (c) { map[c.slug] = c; });
     $$('a[href*="shop.html?cat="]').forEach(function (a) {
       var m = a.getAttribute("href").match(/cat=([a-z]+)/), c = m && map[m[1]];
-      if (c && a.closest(".cats-tiles, .cats-grid, .cats, .cats-rail, .cat-page")) { a.style.setProperty("--tone", c.tone); a.style.setProperty("--tint", c.tint); a.classList.add("tp-cat"); }
+      if (c && !a.classList.contains("tp-catcard") && a.closest(".cats-tiles, .cats-grid, .cats, .cats-rail, .cat-page")) { a.style.setProperty("--tone", c.tone); a.style.setProperty("--tint", c.tint); a.classList.add("tp-cat"); }
     });
   }
 
-  function boot() { hero(); productTone(); catTones(); setTimeout(catTones, 400); }
+  /* ---------------- home categories: cut-outs in soft circles, name centred below ---------------- */
+  var CAT_CUT = { cakes: "c01", jars: "j02", biscuits: "b01", petits: "d05", gifts: "g01" };
+  function catCards() {
+    var box = $("[data-cats-tiles]");
+    if (!box || box.classList.contains("tp-cats")) return;
+    box.classList.add("tp-cats");
+    box.innerHTML = D.CATEGORIES.map(function (c) {
+      return '<a class="tp-catcard" href="shop.html?cat=' + c.slug + '"><span class="tp-catcard__img"><img src="' + SHARED + "img/cutouts/" + (CAT_CUT[c.slug] || "c01") + '.webp" alt="" loading="lazy"></span>' +
+        '<span class="tp-catcard__name">' + esc(c.name) + "</span></a>";
+    }).join("");
+  }
+
+  function boot() { hero(); productTone(); catCards(); catTones(); setTimeout(function () { catCards(); catTones(); }, 400); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

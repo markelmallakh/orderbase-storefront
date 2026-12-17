@@ -809,18 +809,15 @@
     }
     function col(title, links, k) { return "<div" + feat(k) + "><h4>" + title + "</h4><ul>" + links.map(function (l) { return "<li" + feat(l[2]) + '><a href="' + l[0] + '">' + l[1] + "</a></li>"; }).join("") + "</ul></div>"; }
     mount.outerHTML =
-      '<footer class="footer footer--brand">' +
-      '<div class="footer__wave" aria-hidden="true"></div>' +
+      '<footer class="footer footer--plain">' +
       '<div class="container">' +
-      '<div class="footer__news" data-feat="newsletter"><div class="footer__news-copy"><span class="eyebrow">The Torta letter</span><h3>Fresh from the oven</h3><p>New cakes, seasonal boxes and members-only offers, once a week. No spam, promise.</p></div>' +
-      '<form data-demo-form="Thanks — you are subscribed!"><input class="input" type="email" required placeholder="Your email address" aria-label="Email" /><button class="btn">Subscribe ' + icon("arrow", "i-18") + '</button></form>' +
-      '<span class="footer__sticker footer__sticker--a" aria-hidden="true">Exclusive offers</span><span class="footer__sticker footer__sticker--b" aria-hidden="true">No spam</span></div>' +
       '<div class="footer__cols"><div class="footer__brand">' + logoHTML() +
-      '<p class="footer__about">Torta is a Cairo pâtisserie. Layered cakes, dessert jars, biscuits, petits desserts and gift boxes, made by hand every morning and delivered across Cairo and Giza.</p>' +
+      '<p class="footer__about">Torta is a Cairo pâtisserie. Cakes, dessert jars, biscuits, petits desserts and gift boxes, delivered across Cairo and Giza.</p>' +
       '<div class="socials"><a href="#" aria-label="Instagram">' + icon("insta", "i-18") + '</a><a href="#" aria-label="Facebook">' + icon("fb", "i-18") + '</a><a href="#" aria-label="TikTok">' + icon("tiktok", "i-18") + "</a></div></div>" +
       col("Shop", [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))) +
       col("Account", [["my-account.html", "My account"], ["my-account-orders.html", "Orders"], ["my-account-wallet.html", "Wallet", "wallet"], ["my-account-points.html", "Loyalty points", "points"]], "accounts") +
       col("Help", [["faqs.html", "FAQs"], ["contact.html", "Contact us"], ["branches.html", "Branches", "branches"], ["blog.html", "Blog & recipes", "blog"], ["returns.html", "Return policy"], ["terms.html", "Terms & conditions"], ["privacy.html", "Privacy policy"]]) +
+      '<div class="footer__news-col" data-feat="newsletter"><h4>Newsletter</h4><p>Offers and new desserts, once a week.</p><form data-demo-form="Thanks — you are subscribed!"><input class="input" type="email" required placeholder="Email address" aria-label="Email" /><button class="btn btn--primary">Subscribe</button></form></div>' +
       '</div><div class="footer__bottom"><span>© 2026 ' + CONFIG.brand + '. All rights reserved.</span><span class="pay-logos"><span data-feat="card">VISA</span><span data-feat="card">MC</span><span data-feat="card">MEEZA</span><span data-feat="cod">COD</span></span><span class="footer__credit">Powered by <b>OrderBase</b></span></div></div>' +
       "</footer>";
   }
@@ -1649,8 +1646,14 @@
       var b = $(".review__who b", r); return { text: $("p", r).textContent.replace(/^[“"]|[”"]$/g, ""), name: b ? b.textContent : "" };
     });
     if (!list.length) return;
-    while (list.length < 5) list = list.concat(list);
+    /* Basic (free) template: a plain static row of three reviews, no carousel */
     var star = icon("star");
+    grid.classList.add("reviews-plain");
+    grid.innerHTML = list.slice(0, 3).map(function (r) {
+      return '<figure class="review"><span class="stars">' + star + star + star + star + star + "</span><p>“" + esc(r.text) + "”</p>" +
+        '<figcaption class="review__who"><b>' + esc(r.name || "") + "</b>" + (r.meta ? "<small>" + esc(r.meta) + "</small>" : "") + "</figcaption></figure>";
+    }).join("");
+    if (grid) return;
     var wrap = document.createElement("div"); wrap.className = "tcar"; wrap.setAttribute("aria-roledescription", "carousel");
     wrap.innerHTML = '<div class="tcar__stage">' + list.map(function (r, i) {
       var col = i % 6; if (i === list.length - 1 && col === 0) col = 3;   // never two of the same colour side by side when it wraps
@@ -2008,8 +2011,10 @@
     var qtyEl = $("[data-p-qty]");
     $("[data-p-dec]").addEventListener("click", function () { qty = Math.max(1, qty - 1); qtyEl.textContent = qty; });
     $("[data-p-inc]").addEventListener("click", function () { qty++; qtyEl.textContent = qty; });
-    // Desktop: compact sticky header (photo, name, price, Add to cart) once the main Add to cart scrolls away
-    document.body.insertAdjacentHTML("beforeend",
+    // Desktop: compact sticky header (photo, name, price, Add to cart) once the main Add to cart scrolls away.
+    // Off in the Basic (free) template; the Premium design has it.
+    var STICKY_BAR = false;
+    if (STICKY_BAR) document.body.insertAdjacentHTML("beforeend",
       '<div class="pdp-bar" aria-hidden="true"><div class="container pdp-bar__in">' +
       '<span class="pdp-bar__img">' + (p.img ? '<img src="' + esc(p.img) + '" alt="">' : "") + "</span>" +
       '<div class="pdp-bar__text"><b>' + esc(p.name) + '</b><span data-sticky-price></span></div>' +
@@ -2017,6 +2022,7 @@
       '<button class="btn btn--primary pdp-bar__add" data-p-add tabindex="-1">' + icon("plus", "i-18") + "Add to cart</button></div></div>");
     paintPrice();
     var pbar = $(".pdp-bar");
+    if (pbar) {
     $("[data-pdp-top]", pbar).addEventListener("click", function () { scrollTo({ top: 0, behavior: "smooth" }); });
     // dock it right under whatever part of the header is still stuck to the top
     function dockBar() {
@@ -2033,6 +2039,7 @@
       document.body.classList.toggle("pdp-bar-on", on);
       $$("button", pbar).forEach(function (b) { b.tabIndex = on ? 0 : -1; });
     }).observe($(".pdp__buy"));
+    }
     // Sold out (dashboard): every add button is disabled and says so
     if (p.soldOut) {
       document.body.classList.add("is-soldout");
