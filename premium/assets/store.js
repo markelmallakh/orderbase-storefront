@@ -82,7 +82,28 @@
     });
   });
 
+  // Homepage "About us / Explore branches" story band (vertical scroll drives the panels sideways)
+  var STORY = {
+    eyebrow: "Our story",
+    title: "Baked by hand in Cairo since 2012.",
+    text: "Torta started as one counter in Zamalek with three cakes on the menu. Today we bake every morning for five branches and same-day delivery.",
+    chapters: [
+      { kind: "photo", image: "../shared/img/brand/brand-kitchen.jpg", eyebrow: "How we bake", title: "Small batches, finished by hand.",
+        text: "Sponges come out of the oven before sunrise, creams are whipped to order and every cake is decorated by a pâtissier.",
+        badges: ["Real butter", "Belgian chocolate", "No preservatives", "Seasonal fruit"] },
+      { kind: "stats", eyebrow: "In numbers", title: "Loved across Cairo.", image: "../shared/img/cutouts/c01.webp",
+        stats: [{ value: 12, label: "Years of baking" }, { value: 5, label: "Branches in Cairo and Giza" }, { value: 40, suffix: "+", label: "Desserts on the menu" }, { value: 96, suffix: "%", label: "Recommend us" }] },
+      { kind: "photo", image: "../shared/img/brand/brand-shop.jpg", eyebrow: "Visit us", title: "Five branches, one kitchen.",
+        text: "Pick up in Zamalek, Fifth Settlement, Rehab, Maadi or Arkan, or let us deliver to your door within the hour.",
+        badges: ["Zamalek", "New Cairo", "Maadi", "Sheikh Zayed"] },
+      { kind: "cta", eyebrow: "Come say hi", title: "Taste it fresh.",
+        links: [{ label: "About us", href: "about.html" }, { label: "Explore branches", href: "branches.html" }],
+        badges: ["Zamalek", "Fifth Settlement", "Rehab", "Maadi", "Arkan"] }
+    ]
+  };
+
   window.OB_STORE = {
+    story: STORY,
     config: {
       brand: cfg.brand || "Torta",
       tagline: cfg.tagline || "Pâtisserie · Cairo",

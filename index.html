@@ -40,7 +40,7 @@
   <h1>Torta Pâtisserie demo store</h1>
   <p>A working storefront for a fictional Cairo pâtisserie. Open the dashboard next to the store, switch features and designs, and the store changes as you click.</p>
   <div class="cards">
-    <a class="card" href="dashboard/"><div class="thumb thumb--dash"><i></i><i></i></div><b>Open the dashboard</b><span class="muted">Features, products, settings and the Basic / Premium switch, with a live preview.</span></a>
+    <a class="card" href="dashboard/"><div class="thumb thumb--dash"><i></i><i></i></div><b>Open the dashboard</b><span class="muted">Features, products, settings and the Standard / Premium switch, with a live preview.</span></a>
     <a class="card" id="store" href="premium/index.html"><div class="thumb thumb--store"><img src="shared/img/cutouts/c01.webp" alt=""></div><b>Open the storefront</b><span id="storeNote">Opens in the design currently selected.</span></a>
   </div>
   <small>Tip for meetings: open the storefront in one window and the dashboard in another. Changes sync between them instantly.</small>
@@ -48,7 +48,7 @@
 <script>
   var s = TortaCtl.get();
   document.getElementById("store").href = TortaCtl.urlFor(s.design, "home");
-  document.getElementById("storeNote").textContent = "Opens in the " + (s.design === "premium" ? "Premium" : "Basic") + " design, the one selected in the dashboard.";
+  document.getElementById("storeNote").textContent = "Opens in the " + (s.design === "premium" ? "Premium" : "Standard") + " design, the one selected in the dashboard.";
 </script>
 </body>
 </html>

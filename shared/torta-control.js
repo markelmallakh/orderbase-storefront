@@ -8,7 +8,7 @@
    It then:
      • sets data-f-<feature>="on|off" on <html> and hides any [data-feat~="<feature>"] that is off
      • sends the visitor to the other design when the dashboard switches it
-     • shows a small Basic | Premium switcher for sales demos (not inside the dashboard)
+     • shows a small Standard | Premium switcher for sales demos (not inside the dashboard)
    API: window.TortaCtl  (get · set · setFeature · setProduct · reset · on · feature · products · config · urlFor)
    ===================================================================== */
 (function () {
@@ -226,7 +226,7 @@
       '.lb{padding:0 6px 0 10px;opacity:.65;letter-spacing:.06em;text-transform:uppercase;font-size:10px}.seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:2px}' +
       'button{all:unset;cursor:pointer;padding:8px 13px;border-radius:999px;transition:background .2s,color .2s}button[aria-pressed=true]{background:#F6EADB;color:#2A130A}button:focus-visible{outline:2px solid #C9A36A}' +
       'a{color:inherit;text-decoration:none;padding:8px 12px;border-radius:999px;opacity:.85}a:hover{background:rgba(255,255,255,.1);opacity:1}</style>' +
-      '<div class="w" role="group" aria-label="Demo design switcher"><div class="seg"><button data-d="basic">Basic</button><button data-d="premium">Premium</button></div></div>';
+      '<div class="w" role="group" aria-label="Demo design switcher"><div class="seg"><button data-d="basic">Standard</button><button data-d="premium">Premium</button></div></div>';
     sh.querySelectorAll("button").forEach(function (b) { b.onclick = function () { set({ design: b.getAttribute("data-d") }); }; });
     function sync() { bar.shadowRoot.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-d") === state.design ? "true" : "false"); }); }
     bar._sync = sync;

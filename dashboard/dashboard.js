@@ -22,9 +22,9 @@
       ["j01", "b01", "d02", "c02"].map(function (id) { return '<div><img src="' + IMG + id + '.jpg" alt=""></div>'; }).join("") + "</div></div>";
     var tp = '<div class="design__thumb tp"><div><h4>Midnight Chocolate Fudge</h4><small></small></div><img src="' + IMG.replace('products', 'cutouts') + 'c01.webp" alt=""></div>';
     $("#designs").innerHTML =
-      '<button class="design" role="radio" data-design="basic" aria-checked="' + (S.design === "basic") + '">' + tb + '<div class="design__name"><b>Basic</b><span style="display:flex;gap:8px;align-items:center"><span class="tag">Included</span><span class="tick"></span></span></div><p>The OrderBase storefront template in Torta’s colours and logo. Fast to launch, every feature supported.</p></button>' +
+      '<button class="design" role="radio" data-design="basic" aria-checked="' + (S.design === "basic") + '">' + tb + '<div class="design__name"><b>Standard</b><span style="display:flex;gap:8px;align-items:center"><span class="tag">Included</span><span class="tick"></span></span></div><p>The OrderBase storefront template in Torta’s colours and logo. Fast to launch, every feature supported.</p></button>' +
       '<button class="design" role="radio" data-design="premium" aria-checked="' + (S.design === "premium") + '">' + tp + '<div class="design__name"><b>Premium</b><span style="display:flex;gap:8px;align-items:center"><span class="tag tag--prem">Tailored</span><span class="tick"></span></span></div><p>Tailored to the brand: bright flavour colours, cut-out desserts that float and move, handwritten callouts, stickers and a scroll story.</p></button>';
-    $$(".design").forEach(function (b) { b.onclick = function () { var d = b.getAttribute("data-design"); if (d === S.design) return; Ctl.set({ design: d }); toast("Storefront switched to " + (d === "basic" ? "Basic" : "Premium")); }; });
+    $$(".design").forEach(function (b) { b.onclick = function () { var d = b.getAttribute("data-design"); if (d === S.design) return; Ctl.set({ design: d }); toast("Storefront switched to " + (d === "basic" ? "Standard" : "Premium")); }; });
     $("#demoBar").setAttribute("aria-checked", !!S.demoBar);
   }
   $("#demoBar").onclick = function () { Ctl.set({ demoBar: !S.demoBar }); };
@@ -41,7 +41,7 @@
     $$("[data-plan]").forEach(function (b) { b.onclick = function () { Ctl.setPlan(b.getAttribute("data-plan")); toast(Ctl.PLANS[b.getAttribute("data-plan")].label + " plan applied"); }; });
     var n = F.filter(function (f) { return S.features[f.key]; }).length;
     $("#featCount").textContent = n + " of " + F.length + " switched on" + (cur ? " · matches the " + Ctl.PLANS[cur].label + " plan" : " · custom setup");
-    $("#sidePlan").innerHTML = "<b>" + (cur ? Ctl.PLANS[cur].label + " plan" : "Custom plan") + '</b><span class="muted">' + n + " of " + F.length + ' features on</span><div class="bar" style="--p:' + (n / F.length) * 100 + '%"><i></i></div><span class="muted">' + (S.design === "premium" ? "Premium design" : "Basic design") + "</span>";
+    $("#sidePlan").innerHTML = "<b>" + (cur ? Ctl.PLANS[cur].label + " plan" : "Custom plan") + '</b><span class="muted">' + n + " of " + F.length + ' features on</span><div class="bar" style="--p:' + (n / F.length) * 100 + '%"><i></i></div><span class="muted">' + (S.design === "premium" ? "Premium design" : "Standard design") + "</span>";
   }
   var groups = [];
   F.forEach(function (f) { if (groups.indexOf(f.group) < 0) groups.push(f.group); });
@@ -206,7 +206,7 @@
   /* ---------- live sync ---------- */
   Ctl.on(function (state, prev, changed) {
     S = state;
-    if (changed.indexOf("design") > -1) { designs(); storeLink(); hint((S.design === "premium" ? "Premium" : "Basic") + " design is live. The preview follows."); }
+    if (changed.indexOf("design") > -1) { designs(); storeLink(); hint((S.design === "premium" ? "Premium" : "Standard") + " design is live. The preview follows."); }
     if (changed.indexOf("demoBar") > -1) $("#demoBar").setAttribute("aria-checked", !!S.demoBar);
     if (changed.some(function (c) { return c.indexOf("f:") === 0; })) {
       paintFeatureSwitches();
