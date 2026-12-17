@@ -265,7 +265,7 @@
     calendar: '<path class="t" d="M4 9.5h16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3.5v3M15.5 3.5v3M8 13.5h2M14 13.5h2M8 16.75h2"/>',
     card: '<path class="t" d="M3 10h18V7.5a2.5 2.5 0 0 0-2.5-2.5h-13A2.5 2.5 0 0 0 3 7.5z"/><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M6.5 15h3.5"/>',
     cash: '<circle class="t" cx="12" cy="12" r="2.75"/><rect x="2.75" y="6" width="18.5" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.75"/><path d="M6 10v4M18 10v4"/>',
-    wallet: '<g stroke="#1B2F6E" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"><path fill="#FCEBD9" d="M5.3 8.7 4.95 7.35c-.2-.85.25-1.6 1.05-1.9l8.7-3.15c.85-.3 1.7.15 1.9 1l.55 2.2"/><path fill="#F7913A" d="M6.4 8.7c.4-.65 1.05-1.05 1.8-1.25l8.7-2.35c.95-.25 1.85.45 1.85 1.45v2.15"/><rect fill="#75C3C5" x="3" y="8.7" width="16.6" height="11.8" rx="2.6"/><path fill="#FCEBD9" d="M14.5 12.35h6.25c.8 0 1.45.65 1.45 1.45v2.2c0 .8-.65 1.45-1.45 1.45H14.5a2.55 2.55 0 0 1 0-5.1z"/></g><circle fill="#E0094F" stroke="none" cx="15.15" cy="14.9" r="1.1"/>',
+    wallet: '<rect class="t" x="3.25" y="6.5" width="17.5" height="13" rx="2.5"/><rect x="3.25" y="6.5" width="17.5" height="13" rx="2.5"/><path d="M6 6.5 15.25 3.9a1.5 1.5 0 0 1 1.9 1.45V6.5M20.75 11h-4a2 2 0 0 0 0 4h4"/><circle cx="16.9" cy="13" r=".6" fill="currentColor" stroke="none"/>',
     gift: '<rect class="t" x="3.75" y="8" width="16.5" height="4" rx="1.25"/><rect x="3.75" y="8" width="16.5" height="4" rx="1.25"/><path d="M5.25 12v6.75a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V12M12 8v12.25M12 8c-1.4-2.9-4.75-3.4-4.75-1.4S10.1 8 12 8zm0 0c1.4-2.9 4.75-3.4 4.75-1.4S13.9 8 12 8z"/>',
     tag: '<path class="t" d="M3.5 4.75v6.6c0 .5.2 1 .55 1.35l8 8a1.5 1.5 0 0 0 2.1 0l6.1-6.1a1.5 1.5 0 0 0 0-2.1l-8-8a1.9 1.9 0 0 0-1.35-.55H4.75c-.7 0-1.25.55-1.25 1.25z"/><path d="M3.5 4.75v6.6c0 .5.2 1 .55 1.35l8 8a1.5 1.5 0 0 0 2.1 0l6.1-6.1a1.5 1.5 0 0 0 0-2.1l-8-8a1.9 1.9 0 0 0-1.35-.55H4.75c-.7 0-1.25.55-1.25 1.25z"/><circle cx="8" cy="8" r="1.25"/>',
     check: '<path d="m5.5 12.5 4.25 4.25L18.5 8"/>',
@@ -2991,17 +2991,16 @@
       confirmBtn.addEventListener("click", function () {
         var n = sync(); if (!n) return;
         var val = n / rate, oldPts = Store.points(), oldWallet = Store.wallet();
-        var r = confirmBtn.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
+        // Basic (free) template: redeem simply updates the balances, no animation
         persist("points-life", lifetimePts());
         Store.setPoints(oldPts - n);
         Store.setWallet(oldWallet + val);
         Store.addTx(n.toLocaleString() + " points redeemed", val);
         closeOverlay(); paint();
-        countTo("[data-points-amt]", oldPts, oldPts - n, function (v) { return v.toLocaleString(); });
-        countTo("[data-side-points]", oldPts, oldPts - n, function (v) { return v.toLocaleString(); });
-        setTimeout(function () {
-          spotlightWallet("Points landed in your wallet", n.toLocaleString() + " points became " + money(val) + ". It’s ready to use at checkout.", function () { creditWallet(oldWallet, oldWallet + val); flashNav("wallet"); });
-        }, 420);
+        $$("[data-points-amt], [data-side-points]").forEach(function (el) { el.textContent = (oldPts - n).toLocaleString(); });
+        $$("[data-wallet-amt]").forEach(function (el) { el.textContent = money(oldWallet + val); });
+        $$("[data-side-wallet]").forEach(function (el) { el.textContent = money(oldWallet + val); });
+        toast(money(val) + " added to your wallet");
       });
       $("[data-points-history]").innerHTML = [
         { t: "Order #100231", a: 1250, d: "Nov 12, 2026", i: "box" }, { t: "Order #100198", a: 1890, d: "Oct 30, 2026", i: "box" }, { t: "Redeemed to wallet", a: -600, d: "Aug 22, 2026", i: "wallet" }, { t: "Birthday treat", a: 200, d: "Jan 01, 2026", i: "gift" }

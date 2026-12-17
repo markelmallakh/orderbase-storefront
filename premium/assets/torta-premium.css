@@ -358,3 +358,78 @@ html[data-f-nutrition="off"] .tp-pd { grid-template-columns: minmax(0, 1fr); }
 .upsell__add { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #2A1030; color: #fff; transition: transform .15s ease, background-color .2s; }
 .upsell__add:hover { background: var(--brand); }
 .upsell__add:active { transform: scale(.92); }
+
+/* Redeem points popup: one calm style, neutrals plus the single primary button */
+html body .redeem { gap: 14px; }
+html body .redeem__bal { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 0; border-radius: 0; background: none; font-size: 14px; color: var(--muted); }
+html body .redeem__bal .i { display: none; }
+html body .redeem__bal b { color: var(--ink); }
+html body .redeem__field { padding: 12px 110px 12px 16px; border-radius: 12px; border: 1px solid var(--line); background: #fff; box-shadow: none; }
+html body .redeem__field:focus-within { border-color: var(--ink); box-shadow: none; }
+html body .redeem__field input { font-size: 30px; color: var(--ink); }
+html body .redeem__all { right: 10px; height: 34px; padding: 0 14px; border-radius: 8px !important; background: #F2F1F3; color: var(--ink); box-shadow: none; font-size: 13px; transform: translateY(-50%) !important; }
+html body .redeem__all:hover { background: #E8E6EA; }
+html body .redeem__value { padding: 12px 16px; border-radius: 12px; background: #F6F5F7; color: var(--ink-2); font-weight: 500; }
+html body .redeem__value b { font-weight: 700; font-size: 22px; color: var(--ink); }
+html body .redeem__value.is-zero { opacity: .55; }
+
+/* ================= Premium account: member card, icon tiles, soft white cards ================= */
+html body .acct .acct__side { padding: 10px; border: 0; border-radius: 28px; background: #fff; box-shadow: 0 1px 2px rgba(42, 16, 48, .05), 0 24px 48px -32px rgba(42, 16, 48, .45); }
+html body .acct .acct__user { padding: 18px; border-radius: 20px; background: #2A1030; color: #fff; }
+html body .acct .acct__user b { color: #fff; }
+html body .acct .acct__user small { color: rgba(255, 255, 255, .66); }
+html body .acct .avatar { background: #FF4F81; color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .14); }
+html body .acct .tier-badge { background: #FFB21E !important; color: #2A1030 !important; box-shadow: none; }
+html body .acct .tier-badge .i { color: #2A1030; }
+html body .acct .acct__club { margin: 10px 8px 6px; }
+html body .acct .acct__club .mcard__bar { background: #F1EEF2 !important; }
+html body .acct .acct__club .mcard__bar span { background: #2A1030 !important; }
+html body .acct .acct__nav a { gap: 12px; padding: 6px 10px 6px 6px; border-radius: 16px; color: #2A1030; font-weight: 600; background: none !important; box-shadow: none !important; }
+html body .acct .acct__nav a > .i { width: 36px; height: 36px; padding: 8px; border-radius: 12px; background: #F5F3F6; color: #2A1030; flex: none; }
+html body .acct .acct__nav a:hover { background: #FAF8FA !important; }
+html body .acct .acct__nav a.is-active { background: #F5F3F6 !important; }
+html body .acct .acct__nav a.is-active > .i { background: #2A1030; color: #fff; }
+html body .acct .acct__nav a.is-active > .i svg .t { fill: #FF4F81; fill-opacity: .9; }
+html body .acct .acct__nav .pill { background: #fff !important; color: #2A1030 !important; border: 1px solid #EEE9EF; font-weight: 700; }
+html body .acct :is(.panel, .aorder, .way, .tier-card, .help-card) { border: 0 !important; border-radius: 24px !important; background: #fff !important; box-shadow: 0 1px 2px rgba(42, 16, 48, .05), 0 22px 44px -34px rgba(42, 16, 48, .45) !important; }
+html body .acct :is(.mcard, .pts-hero, .wallet-hero) { border: 0 !important; border-radius: 26px !important; background: #2A1030 !important; color: #fff !important; box-shadow: 0 28px 50px -30px rgba(42, 16, 48, .8) !important; }
+html body .acct :is(.mcard, .pts-hero, .wallet-hero) :is(b, h2, h3) { color: #fff !important; }
+html body .acct :is(.mcard__label, .mcard__tier p, .mcard__pts span, .pts-hero__bal small, .pts-hero__bal p, .pts-hero__tier p, .pts-hero__meta, .wallet-hero__copy small, .wallet-hero__copy p) { color: rgba(255, 255, 255, .72) !important; }
+html body .acct :is(.mcard, .pts-hero) .mcard__bar { background: rgba(255, 255, 255, .16) !important; }
+html body .acct :is(.mcard, .pts-hero) .mcard__bar span { background: #FFB21E !important; }
+html body .acct .wcard { border: 0 !important; border-radius: 26px !important; background: #F5F3F6 !important; color: #2A1030 !important; box-shadow: none !important; }
+html body .acct .wcard b { color: #2A1030 !important; }
+html body .acct :is(.wcard small, .wcard p) { color: rgba(42, 16, 48, .62) !important; }
+html body .acct .w-go { background: #fff !important; color: #2A1030 !important; box-shadow: none !important; }
+html body .acct :is(.aorder__icon, .way__icon, .tx__icon) { background: #F5F3F6 !important; color: #2A1030 !important; box-shadow: none !important; }
+html body .acct :is(.pts-hero__icon, .wallet-hero__icon) { background: rgba(255, 255, 255, .12) !important; color: #fff !important; box-shadow: none !important; }
+html body .acct :is(.aorder__sticker) { background: #FF4F81 !important; color: #fff !important; box-shadow: none !important; }
+html body .acct .way__pill { background: #F5F3F6 !important; color: #2A1030 !important; box-shadow: none !important; transform: none !important; }
+html body .acct :is(.btn--pop, .btn--pop-light) { background: #fff !important; color: #2A1030 !important; border: 0 !important; box-shadow: none !important; }
+html body .acct :is(.btn--pop, .btn--pop-light):hover { background: #FFB21E !important; }
+html body .acct .pill--brand { background: #FFE6EE; color: #B0123F; }
+
+/* Premium icon kit: Torta plum line with a strawberry tint, the same everywhere */
+.i svg .t { fill: #FF4F81; fill-opacity: .28; }
+html body .acct .acct__user small { color: rgba(255, 255, 255, .66) !important; }
+
+/* Premium account, lighter: no icon tiles, one clear selected state, fewer boxes */
+html body .acct .acct__side { padding: 8px 0 0; background: none; box-shadow: none; border-radius: 0; }
+html body .acct .acct__nav { gap: 2px; }
+html body .acct .acct__nav a { gap: 12px; padding: 10px 14px; border-radius: 14px; }
+html body .acct .acct__nav a > .i { width: 20px; height: 20px; padding: 0; border-radius: 0; background: none !important; color: #2A1030; }
+html body .acct .acct__nav a:hover { background: #F5F3F6 !important; }
+html body .acct .acct__nav a.is-active { background: #2A1030 !important; color: #fff !important; }
+html body .acct .acct__nav a.is-active > .i { background: none !important; color: #fff; }
+html body .acct .acct__nav a.is-active > .i svg .t { fill: #FF4F81; fill-opacity: 1; }
+html body .acct .acct__nav a.is-active .pill { background: rgba(255, 255, 255, .14) !important; color: #fff !important; border: 0; }
+html body .acct .acct__nav .pill { background: none !important; border: 0; color: rgba(42, 16, 48, .6) !important; }
+html body .acct .acct__nav hr { border-color: #EEE9EF; }
+html body .acct .acct__logout { color: rgba(42, 16, 48, .7) !important; }
+html body .acct :is(.panel, .aorder, .help-card) { box-shadow: none !important; background: #fff !important; border: 1px solid #EFEBF0 !important; }
+html body .acct .way, html body .acct .tier-card { box-shadow: none !important; background: #F7F5F8 !important; border: 0 !important; }
+html body .acct .panel .way__icon { background: #fff !important; }
+html body .acct .acct__nav a.is-active::before, html body .acct .acct-tabs .chip.is-active::before { background: #2A1030; }
+html body .acct .acct-tabs .chip.is-active { color: #fff !important; }
+html body .acct .pts-hero__life, html body .acct .pts-hero__life * { color: rgba(255, 255, 255, .72) !important; }
+html body .acct .pts-hero__life b { color: #fff !important; }

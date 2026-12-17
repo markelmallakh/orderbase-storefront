@@ -4800,3 +4800,48 @@ html .cats[data-cats] .cat > span { margin-top: 10px; }
 html .ship-meter.is-done { background: var(--surface, #F6F6F7); color: var(--ink); animation: none; }
 html .ship-meter.is-done .ship-meter__icon { background: #fff; color: var(--ink-2); animation: none; }
 html .ship-meter.is-done .ship-meter__bar { display: none; }
+
+/* Redeem points popup: one calm style, neutrals plus the single primary button */
+html body .redeem { gap: 14px; }
+html body .redeem__bal { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 0; border-radius: 0; background: none; font-size: 14px; color: var(--muted); }
+html body .redeem__bal .i { display: none; }
+html body .redeem__bal b { color: var(--ink); }
+html body .redeem__field { padding: 12px 110px 12px 16px; border-radius: 12px; border: 1px solid var(--line); background: #fff; box-shadow: none; }
+html body .redeem__field:focus-within { border-color: var(--ink); box-shadow: none; }
+html body .redeem__field input { font-size: 30px; color: var(--ink); }
+html body .redeem__all { right: 10px; height: 34px; padding: 0 14px; border-radius: 8px !important; background: #F2F1F3; color: var(--ink); box-shadow: none; font-size: 13px; transform: translateY(-50%) !important; }
+html body .redeem__all:hover { background: #E8E6EA; }
+html body .redeem__value { padding: 12px 16px; border-radius: 12px; background: #F6F5F7; color: var(--ink-2); font-weight: 500; }
+html body .redeem__value b { font-weight: 700; font-size: 22px; color: var(--ink); }
+html body .redeem__value.is-zero { opacity: .55; }
+
+/* ================= Basic (free) account: plain, one neutral palette ================= */
+html body .acct .acct__side { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: none; }
+html body .acct .acct__user { padding: 0 0 14px; background: none; color: var(--ink); }
+html body .acct .avatar { background: #EEEDF0; color: var(--ink); box-shadow: none; }
+html body .acct .tier-badge { padding: 0; background: none !important; color: var(--muted) !important; box-shadow: none; font-weight: 500; font-size: 12.5px; }
+html body .acct .tier-badge .i { display: none; }
+html body .acct .acct__club { display: none; }
+html body .acct .acct__nav a { border-radius: 6px; background: none !important; color: var(--ink-2); font-weight: 500; box-shadow: none !important; }
+html body .acct .acct__nav a:hover { background: #F6F5F7 !important; }
+html body .acct .acct__nav a.is-active { background: #F2F1F3 !important; color: var(--ink); font-weight: 600; }
+html body .acct .acct__nav .i, html body .acct-tabs .i { background: none !important; color: currentColor !important; }
+html body .acct .acct__nav .pill, html body .acct-tabs .pill { background: none !important; color: var(--muted) !important; border: 0; font-weight: 500; }
+html body .acct :is(.mcard, .wcard, .aorder, .panel, .pts-hero, .wallet-hero, .way, .tier-card, .help-card) { background: #fff !important; color: var(--ink) !important; border: 1px solid var(--line) !important; border-radius: 8px !important; box-shadow: none !important; }
+html body .acct :is(.mcard, .wcard, .pts-hero, .wallet-hero, .way, .tier-card) :is(b, h3, h4, p, small, span:not(.i):not(.pill)) { color: inherit; }
+html body .acct :is(.mcard__label, .wcard small, .wcard p, .mcard__tier p, .mcard__pts span, .pts-hero__bal small, .pts-hero__bal p, .pts-hero__tier p, .wallet-hero__copy small, .wallet-hero__copy p, .way p) { color: var(--muted) !important; }
+html body .acct :is(.mcard__bar, .acct__club .mcard__bar) { background: #EEEDF0 !important; }
+html body .acct .mcard__bar span { background: var(--ink-2) !important; }
+html body .acct :is(.w-go, .aorder__go) { background: #fff !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
+html body .acct :is(.aorder__icon, .way__icon, .pts-hero__icon, .wallet-hero__icon, .tier-card__medal, .tx__icon) { background: #F6F5F7 !important; color: var(--ink-2) !important; box-shadow: none !important; }
+html body .acct :is(.aorder__sticker, .way__pill) { background: #F2F1F3 !important; color: var(--ink) !important; transform: none !important; box-shadow: none !important; border: 0 !important; }
+html body .acct .pill:is(.pill--brand, .pill--success, .pill--error) { background: #F2F1F3; color: var(--ink); }
+html body .acct :is(.btn--pop, .btn--pop-light) { background: var(--brand) !important; color: #fff !important; box-shadow: none !important; border: 0 !important; }
+html body .acct .acct__head .eyebrow { color: var(--muted); }
+
+/* Basic (free) icons: one plain outline style everywhere (no tinted fill) */
+html .i:not(.i--basket) svg .t { display: none; }
+html [data-fav].is-active svg .t { display: inline; }
+html body .acct .aorder__sticker { position: static; margin-left: auto; transform: none; font-size: 12.5px; padding: 4px 10px; border-radius: 4px !important; }
+html body .acct .aorder__icon::before, html body .acct .aorder__icon::after { display: none !important; }
+html body .acct .acct__nav a.is-active::before, html body .acct .acct-tabs .chip.is-active::before { background: #F2F1F3; }
