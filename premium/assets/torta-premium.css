@@ -343,3 +343,18 @@ html[data-f-nutrition="off"] .tp-pd { grid-template-columns: minmax(0, 1fr); }
   .tp-pd__inside--nolayers { grid-template-areas: "vis" "alg" "kcal"; }
   .tp-pd__visual { min-height: 200px; }
 }
+
+/* ---------------- cart drawer: compact "You may also like" ---------------- */
+.upsell { margin: 18px -20px 0; padding: 16px 0 4px; border-top: 1px solid var(--line); }
+.upsell__title { margin: 0 20px 10px; font-family: var(--font-display); font-weight: 700; font-size: 15px; color: #2A1030; }
+.upsell__row { display: flex; gap: 10px; overflow-x: auto; padding: 0 20px 8px; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
+.upsell__row::-webkit-scrollbar { display: none; }
+.upsell__item { flex: 0 0 236px; scroll-snap-align: start; display: grid; grid-template-columns: 52px minmax(0, 1fr) 34px; align-items: center; gap: 10px; padding: 8px 8px 8px 8px; border-radius: 16px; background: #F5F3F6; }
+.upsell__img { display: block; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; background: #fff; }
+.upsell__img img { width: 100%; height: 100%; object-fit: contain; }
+.upsell__text { display: grid; gap: 2px; min-width: 0; }
+.upsell__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; color: #2A1030; }
+.upsell__price { font-family: var(--font-display); font-weight: 800; font-size: 14px; color: #2A1030; }
+.upsell__add { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #2A1030; color: #fff; transition: transform .15s ease, background-color .2s; }
+.upsell__add:hover { background: var(--brand); }
+.upsell__add:active { transform: scale(.92); }

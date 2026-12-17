@@ -4795,3 +4795,8 @@ html .cats[data-cats] .cat > span { margin-top: 10px; }
 .pdetails .ptab-panel { max-width: none; font-size: 15.5px; }
 .pdetails .ptabs + .ptab-panel, .pdetails #faq .pfaq__list { max-width: 780px; }
 .pdetails #reviews [data-write-review] { margin-top: 16px; }
+
+/* Basic (free) free-delivery bar: plain, no celebration */
+html .ship-meter.is-done { background: var(--surface, #F6F6F7); color: var(--ink); animation: none; }
+html .ship-meter.is-done .ship-meter__icon { background: #fff; color: var(--ink-2); animation: none; }
+html .ship-meter.is-done .ship-meter__bar { display: none; }

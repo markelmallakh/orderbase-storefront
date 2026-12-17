@@ -1155,15 +1155,35 @@
     var body = $("[data-cart-drawer]"), foot = $("[data-cart-foot]");
     if (body) {
       $("[data-cart-items-label]").textContent = count ? "(" + count + ")" : "";
-      body.innerHTML = lines.length ? lines.map(function (l, i) { return lineHTML(l, i); }).join("") : emptyCartHTML();
+      body.innerHTML = lines.length ? lines.map(function (l, i) { return lineHTML(l, i); }).join("") + upsellHTML(lines) : emptyCartHTML();
       foot.hidden = !lines.length;
       foot.innerHTML = shipMeterHTML(sub) + '<div class="totals"><div class="grand" style="border:0;padding:0"><span>Subtotal</span><span>' + money(sub) + '</span></div></div><p class="muted" style="font-size:12px;margin-top:-4px">Delivery and discounts are calculated at checkout.</p>' +
         '<a href="checkout.html" class="btn btn--primary btn--lg btn--block">Checkout</a><button type="button" class="btn btn--secondary btn--block" data-close>Continue shopping</button>';
     }
     emit("cart-rendered");
   }
+  /* Premium cart drawer: a compact "You may also like" row of simple products (no options),
+     one tap adds them. Prefers categories that aren't in the cart yet, then best rated. */
+  function upsellHTML(lines) {
+    var inCart = {}, cats = {};
+    lines.forEach(function (l) { inCart[l.p.id] = 1; cats[l.p.cat] = 1; });
+    var pool = PRODUCTS.filter(function (p) { return !inCart[p.id] && !p.soldOut && !isVariable(p); })
+      .sort(function (x, y) { return ((cats[x.cat] ? 1 : 0) - (cats[y.cat] ? 1 : 0)) || ((y.reviews || 0) - (x.reviews || 0)); });
+    // one per category in turn, so the row mixes counters
+    var byCat = {}, order = [], pick = [];
+    pool.forEach(function (p) { if (!byCat[p.cat]) { byCat[p.cat] = []; order.push(p.cat); } byCat[p.cat].push(p); });
+    for (var round = 0; pick.length < 6 && round < 6; round++) order.forEach(function (c) { if (pick.length < 6 && byCat[c][round]) pick.push(byCat[c][round]); });
+    if (!pick.length) return "";
+    return '<div class="upsell" data-feat="related"><p class="upsell__title">You may also like</p><div class="upsell__row">' + pick.map(function (p) {
+      return '<div class="upsell__item"><a class="upsell__img" href="product.html?id=' + p.id + '"><img src="' + esc(p.img) + '" alt="" loading="lazy"></a>' +
+        '<span class="upsell__text"><a class="upsell__name" href="product.html?id=' + p.id + '">' + esc(p.name) + '</a><b class="upsell__price">' + money(p.price) + "</b></span>" +
+        '<button type="button" class="upsell__add" data-upsell-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + icon("plus", "i-16") + "</button></div>";
+    }).join("") + "</div></div>";
+  }
   function initCart() {
     document.addEventListener("click", function (e) {
+      var up = e.target.closest("[data-upsell-add]");
+      if (up) { addToCart(up.dataset.upsellAdd, 1, "", true); toast(esc(byId(up.dataset.upsellAdd).name) + " added to cart"); return; }
       var inc = e.target.closest("[data-qty-inc]"), dec = e.target.closest("[data-qty-dec]"), rm = e.target.closest("[data-qty-remove]");
       var c = Store.cart();
       if (inc) setQty(+inc.dataset.qtyInc, c[+inc.dataset.qtyInc].qty + 1);

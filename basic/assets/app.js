@@ -1120,11 +1120,11 @@
   var shipWasFree = null;
   function shipMeterHTML(sub) {
     var left = CONFIG.freeShippingAt - sub, pct = Math.min(100, (sub / CONFIG.freeShippingAt) * 100), done = left <= 0;
-    var celebrate = done && shipWasFree === false;
+    var celebrate = false;   // Basic (free) template: no celebration effect
     setTimeout(function () { shipWasFree = done; if (celebrate) shipConfetti(); }, 0);
     return '<div class="ship-meter' + (done ? " is-done" : "") + (celebrate ? " is-celebrate" : "") + '" role="status" data-feat="freeShipBar">' +
       '<span class="ship-meter__icon">' + icon(done ? "check" : "truck", "i-16") + "</span>" +
-      '<div class="ship-meter__main"><span class="ship-meter__text">' + (done ? "<b>Yay! Free delivery</b> is yours" : "<b>" + money(left) + "</b> away from free delivery") + "</span>" +
+      '<div class="ship-meter__main"><span class="ship-meter__text">' + (done ? "Your order gets <b>free delivery</b>" : "<b>" + money(left) + "</b> away from free delivery") + "</span>" +
       '<span class="ship-meter__bar"><span style="width:' + pct + '%"></span></span></div></div>';
   }
   function shipConfetti() {
