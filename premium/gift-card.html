@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="assets/torta-premium.css">
   <script defer src="assets/store.js"></script>
   <script defer src="assets/torta-glue.js"></script>
+  <script defer src="../shared/torta-loyalty.js"></script>
   <script defer src="assets/app.js"></script>
   <script defer src="assets/store-media.js"></script>
   <script defer src="assets/torta-premium.js"></script>
@@ -41,6 +42,13 @@
 </div>
 <section class="section--tight" style="padding-bottom:72px">
   <div class="container" data-giftcard aria-live="polite"></div>
+  <div class="container" data-gcb hidden style="margin-top:40px;max-width:520px">
+    <h2>Check a gift card’s balance</h2>
+    <div class="promo">
+      <div class="promo__box"><span data-i="gift" class="i-18"></span><input class="input" placeholder="Gift card code" data-gcb-input aria-label="Gift card code" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn--ghost btn--sm" data-gcb-check>Check</button></div>
+      <p class="promo__msg" data-gcb-msg role="status" hidden></p>
+    </div>
+  </div>
 </section>
 </main>
 <div id="site-footer"></div>

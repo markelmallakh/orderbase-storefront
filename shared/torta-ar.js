@@ -989,3 +989,20 @@ Object.assign(window.TortaAR, {
   "1 scoop · EGP 5": "1 بولة · 5 ج.م", "2 scoops · EGP 5": "2 بولات · 5 ج.م",
   "1 scoop of 2 scoops": "1 بولة من 2 بولات", "2 scoops of 3 scoops": "2 بولات من 3 بولات", "1 scoop of 1 scoop": "1 بولة من 1 بولة", "Made to order: 48 hours’ notice.": "تُصنع حسب الطلب: نحتاج 48 ساعة مسبقًا."
 });
+// Wallet, points, gifting and the gift-card balance (torta-loyalty.js)
+Object.assign(window.TortaAR, {
+  "Gift wrap": "تغليف الهدية", "Greeting card": "كارت تهنئة", "No card": "بدون كارت", "Out of stock": "غير متوفر",
+  "Paid from wallet": "مدفوع من المحفظة", "Check": "تحقق", "Check a gift card’s balance": "اعرف رصيد بطاقة الهدية",
+  "Type the code on the gift card.": "اكتب الكود المطبوع على بطاقة الهدية.", "This gift card has expired.": "انتهت صلاحية بطاقة الهدية.",
+  "This gift card can’t be used right now.": "لا يمكن استخدام بطاقة الهدية الآن.", "Nothing is left on this gift card.": "لم يتبقَّ رصيد على بطاقة الهدية.",
+  "Too many tries. Wait a few minutes and try again.": "محاولات كثيرة. انتظر بضع دقائق وحاول مرة أخرى.",
+  "EGP 100 left.": "متبقٍ 100 ج.م.", "Valid until": "صالحة حتى",
+  "Never expires.": "لا تنتهي صلاحيته.", "Use it at checkout.": "استخدمه عند إتمام الطلب.",
+  "Credit expires 30 days after it’s added.": "ينتهي الرصيد بعد 30 يومًا من إضافته.",
+  "Holds up to EGP 1000.": "يتسع حتى 1000 ج.م.", "Get 5% back on every delivered order.": "استرد 5% مع كل طلب يتم توصيله.",
+  "Every 10 points you redeem becomes EGP 1 of credit.": "كل 10 نقاط تستبدلها تصبح 1 ج.م رصيدًا.",
+  "Adjusted by the store": "تعديل من المتجر", "Turned into wallet credit": "تم تحويلها إلى رصيد في المحفظة", "Given back": "تمت إعادتها", "Expired": "انتهت صلاحيتها",
+  "+ 500 points": "+ 500 نقطة", "− 500 points": "− 500 نقطة", "EGP 10 added to your wallet": "تمت إضافة 10 ج.م إلى محفظتك",
+  "Your wallet can’t be mixed with cash on delivery. Pay the rest by card.": "لا يمكن الجمع بين المحفظة والدفع عند الاستلام. ادفع الباقي بالبطاقة.",
+  "Pick a greeting card for your gift": "اختر كارت تهنئة لهديتك"
+});

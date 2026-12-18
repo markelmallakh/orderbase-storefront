@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="assets/torta-premium.css">
   <script defer src="assets/store.js"></script>
   <script defer src="assets/torta-glue.js"></script>
+  <script defer src="../shared/torta-loyalty.js"></script>
   <script defer src="assets/app.js"></script>
   <script defer src="assets/store-media.js"></script>
   <script defer src="assets/torta-premium.js"></script>
@@ -38,13 +39,13 @@
   <div class="acct__title"><h1>Wallet</h1></div>
 
 <div class="wallet-hero">
-  <div class="wallet-hero__copy"><small>Available balance</small><b data-wallet-amt></b><p>Never expires. Use it at checkout.</p></div>
+  <div class="wallet-hero__copy"><small>Available balance</small><b data-wallet-amt></b><p data-wallet-rules>Never expires. Use it at checkout.</p></div>
   <div class="wallet-hero__ctas"><button type="button" class="btn btn--pop-light" data-open-voucher="wallet"><span data-i="ticket" class="i-18"></span>Apply voucher</button></div>
 </div>
 
 <div class="ways">
   <div class="way way--1" data-feat="vouchers"><span class="way__icon"><span data-i="ticket"></span></span><b>Gift vouchers</b><p>Got a gift card? Apply its code and the amount lands here.</p></div>
-  <div class="way way--2" data-feat="points"><span class="way__icon"><span data-i="coins"></span></span><b>Loyalty points</b><p>Every 10 points you redeem becomes EGP 1 of credit.</p></div>
+  <div class="way way--2" data-feat="points"><span class="way__icon"><span data-i="coins"></span></span><b>Loyalty points</b><p data-wallet-points-way>Every 10 points you redeem becomes EGP 1 of credit.</p></div>
   <div class="way way--3"><span class="way__icon"><span data-i="refresh"></span></span><b>Refunds</b><p>Cancelled orders are refunded here instantly.</p></div>
 </div>
 

@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="assets/torta-premium.css">
   <script defer src="assets/store.js"></script>
   <script defer src="assets/torta-glue.js"></script>
+  <script defer src="../shared/torta-loyalty.js"></script>
   <script defer src="assets/app.js"></script>
   <script defer src="assets/store-media.js"></script>
   <script defer src="assets/torta-premium.js"></script>
@@ -63,6 +64,14 @@
                 <label class="field"><span class="field__label">Recipient name <span class="req">*</span></span><input class="input" name="recipient" placeholder="Recipient full name"></label>
                 <label class="field"><span class="field__label">Recipient phone <span class="req">*</span></span><div class="phone"><span class="phone__code">🇪🇬 +20</span><input class="input" type="tel" name="recipient_phone" pattern="[0-9]{10}" title="10 digits" placeholder="1000000000"></div></label>
                 <label class="field" style="grid-column:1/-1"><span class="field__label">Gift message <span class="muted">(optional)</span></span><input class="input" name="gift_message" maxlength="140" placeholder="Happy birthday from all of us!"></label>
+              </div>
+              <div class="form-row giftbox__fields" data-gift-extras hidden>
+                <div class="toggle-card" style="grid-column:1/-1">
+                  <span class="toggle-card__icon"><span data-i="gift"></span></span>
+                  <div class="toggle-card__body"><div class="toggle-card__title">Gift wrap</div><div class="toggle-card__sub" data-gift-wrap-fee></div></div>
+                  <label class="switch"><input type="checkbox" data-gift-wrap aria-label="Gift wrap"><span class="switch__track"></span></label>
+                </div>
+                <div class="field" style="grid-column:1/-1" data-gift-cards-field hidden><span class="field__label">Greeting card <span class="muted" data-gift-card-optional>(optional)</span></span><div class="optrow-group" data-gift-cards></div></div>
               </div>
             </div>
             <ul class="rules">
@@ -175,7 +184,8 @@
             <div><span>Subtotal</span><span data-summary-sub></span></div>
             <div><span>Delivery fees</span><span data-summary-delivery></span></div>
             <div data-summary-discount-row hidden><span>Discount</span><span class="neg" data-summary-discount></span></div>
-            <div data-summary-wallet-row hidden><span>Wallet</span><span class="neg" data-summary-wallet></span></div>
+            <div data-summary-wrap-row hidden><span>Gift wrap</span><span data-summary-wrap></span></div>
+            <div data-summary-card-row hidden><span>Greeting card</span><span data-summary-card></span></div>
             <div data-summary-points-row hidden><span>Paid with points</span><span data-summary-points></span></div>
             <div class="grand"><span>Total<small>Including VAT</small></span><span data-summary-total></span></div>
             <div data-summary-cards hidden></div>

@@ -5,8 +5,8 @@
 // - /api/public/...  → {API}/public/{cc}/...   The catalogue, open reads.
 // - /api/shop/...    → {API}/api/{cc}/shop/... The shopper's own account,
 //   passed through with the shopper's own token (Authorization: Bearer).
-// - The checkout, the basket feed, ad attribution, Contact us and the
-//   loyalty reads → {API}/integrations/{cc}/..., with STOREFRONT_API_KEY
+// - The checkout, the basket feed, ad attribution, Contact us, the
+//   loyalty reads and the gift-card balance check → {API}/integrations/{cc}/..., with STOREFRONT_API_KEY
 //   added here. The shopper's token, when the browser sends one, goes on as
 //   X-Shopper-Token, and the API takes the customer from it. A `customerId`
 //   in the body is removed first: with the key, the API would believe it,
@@ -26,6 +26,7 @@ const KEYED = [
   ['POST', /^\/forms\/contact$/],
   ['GET', /^\/loyalty$/],
   ['GET', /^\/loyalty\/products$/],
+  ['POST', /^\/gift-cards\/balance$/],
 ];
 
 /**
@@ -91,6 +92,10 @@ export async function proxy(request, env, path, search) {
   });
   const shopper = bearer(request.headers.get('authorization'));
   if (shopper) headers.set('x-shopper-token', shopper);
+  // The balance check counts its tries per shopper's address; without this
+  // every shopper would share the store worker's one.
+  const client = request.headers.get('cf-connecting-ip');
+  if (client) headers.set('x-client-ip', client);
   let body;
   if (hasBody(method)) {
     const sent = await request.json().catch(() => null);
