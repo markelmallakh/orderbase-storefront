@@ -35,7 +35,6 @@
     { key: "flashSale", group: "Marketing", label: "Flash sale", desc: "Countdown and a timed discount on one category.", where: ["Home", "Product", "Cards"] },
     { key: "freeShipBar", group: "Marketing", label: "Free-delivery progress", desc: "Shows how much is left to free delivery.", where: ["Cart", "Checkout"] },
     { key: "newsletter", group: "Marketing", label: "Newsletter signup", desc: "Email capture in the footer and home page.", where: ["Home", "Footer"] },
-    { key: "whatsapp", group: "Marketing", label: "WhatsApp chat", desc: "Floating button that opens a WhatsApp chat.", where: ["Every page"] },
     // Checkout
     { key: "pickup", group: "Checkout", label: "Pickup from branch", desc: "Collect the order from a chosen branch.", where: ["Checkout"] },
     { key: "schedule", group: "Checkout", label: "Schedule for later", desc: "Pick a delivery day and time slot.", where: ["Checkout"] },
@@ -54,7 +53,7 @@
   ];
   var PLANS = {
     starter: { label: "Starter", note: "What every store gets", on: ["search", "quickAdd", "badges", "nutrition", "announcement", "promo", "cod", "card", "accounts"] },
-    growth: { label: "Growth", note: "For brands selling every day", on: ["search", "quickAdd", "badges", "nutrition", "announcement", "promo", "cod", "card", "accounts", "wishlist", "reviews", "related", "freeShipBar", "newsletter", "whatsapp", "pickup", "schedule", "branches", "points"] },
+    growth: { label: "Growth", note: "For brands selling every day", on: ["search", "quickAdd", "badges", "nutrition", "announcement", "promo", "cod", "card", "accounts", "wishlist", "reviews", "related", "freeShipBar", "newsletter", "pickup", "schedule", "branches", "points"] },
     enterprise: { label: "Enterprise", note: "Everything switched on", on: FEATURES.map(function (f) { return f.key; }) }
   };
 

@@ -903,7 +903,7 @@ Object.assign(window.TortaAR, {
   "Dec 18": "18 ديسمبر", "10:00 AM – 12:00 PM": "10:00 ص – 12:00 م", "2:00 PM – 4:00 PM": "2:00 م – 4:00 م",
   "© 2026 Torta. All rights reserved.": "© 2026 Torta. جميع الحقوق محفوظة.", "Track my order": "تتبّع طلبي",
   "District": "الحي", "Menu": "القائمة", "Search products…": "ابحث عن المنتجات…", "Search products": "ابحث عن المنتجات",
-  "Chat with us on WhatsApp": "تحدث معنا على WhatsApp", "Free delivery on orders over 1,500 EGP — use code": "توصيل مجاني للطلبات فوق 1,500 ج.م — استخدم الكود",
+  "Free delivery on orders over 1,500 EGP — use code": "توصيل مجاني للطلبات فوق 1,500 ج.م — استخدم الكود",
   "for 10% off your first order": "لخصم 10% على أول طلب", "View all products": "عرض كل المنتجات", "Help": "المساعدة",
   "Blog & recipes": "المدونة والوصفات", "Return policy": "سياسة الاسترجاع", "Information": "معلومات", "Open menu": "افتح القائمة",
   "Shop categories": "أقسام المتجر", "Email address": "البريد الإلكتروني", "Open cart": "افتح السلة", "Torta home": "الصفحة الرئيسية لـ Torta",

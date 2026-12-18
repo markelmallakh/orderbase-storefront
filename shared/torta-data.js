@@ -20,8 +20,7 @@
     freeShippingAt: 1500,
     announcement: "Free delivery on orders over 1,500 EGP — use code <b>TORTA10</b> for 10% off your first order",
     phone: "+20 100 555 8686",
-    email: "hello@torta.demo",
-    whatsapp: "+20 100 555 8686"
+    email: "hello@torta.demo"
   };
 
   var PROMO_CODES = { TORTA10: { type: "percent", value: 10 }, SWEET50: { type: "amount", value: 50 }, BIRTHDAY20: { type: "percent", value: 20 } };

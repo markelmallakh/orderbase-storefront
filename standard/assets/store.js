@@ -97,7 +97,6 @@ TortaLive.ready(function () {
       announcement: cfg.announcement,
       phone: cfg.phone,
       email: cfg.email,
-      whatsapp: cfg.whatsapp,
       walletStart: 0,
       pointsStart: 0,
       pointsPerCurrency: 10,
