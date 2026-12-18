@@ -223,7 +223,12 @@
       deliveryFee: store.delivery ? store.delivery.fee : 0,
       freeShippingAt: store.delivery && store.delivery.freeAbove != null ? store.delivery.freeAbove : Infinity,
       announcement: text,
-      phone: (store.contacts || {}).phone || "", email: (store.contacts || {}).email || ""
+      phone: (store.contacts || {}).phone || "", email: (store.contacts || {}).email || "",
+      // Settings → General: the logos, the header's links and the footer (docs/api/storefront.md §1).
+      // What the admin leaves empty stays empty: the store draws no links of its own in their place.
+      logo: store.logo || null, logoDark: store.logoDark || null, favicon: store.favicon || null,
+      menu: (store.menu || []).filter(function (m) { return m && m.label; }),
+      footer: store.footer || { about: "", logo: null, columns: [], social: [] }
     };
     // Codes are checked by the checkout quote; this only names the one the announcement offers
     D.PROMO_CODES = {};
@@ -246,6 +251,14 @@
       D.PRODUCTS.forEach(function (p) { if (p.id === id) withDetail(p, r.detail.data); });
       D.REVIEWS = (r.detail.data.reviews || []).map(function (x) { return { name: x.author, text: x.comment || x.title || "", rating: x.rating, product: id }; });
     }
+    // The admin's favicon (Settings → General) replaces the store's own in the tab
+    if (store.favicon && document.querySelectorAll) {
+      Array.prototype.forEach.call(document.querySelectorAll('link[rel~="icon"]'), function (l) { l.parentNode.removeChild(l); });
+      var fav = document.createElement("link");
+      fav.rel = "icon"; fav.href = store.favicon;
+      if (/\.svg(\?|$)/i.test(store.favicon)) fav.type = "image/svg+xml";
+      document.head.appendChild(fav);
+    }
     D.LIVE = true;
   }
 
@@ -265,12 +278,15 @@
       // Offers → Bundles, and the gift-card designs on sale (an empty list: the plugin is off).
       // Either failing only hides its link; its own page asks again and says what went wrong.
       get("public/bundles").catch(function () { return null; }),
-      get("public/gift-cards").catch(function () { return null; })
+      get("public/gift-cards").catch(function () { return null; }),
+      // Banners → Popups: a popup that cannot be read is simply not shown (shared/torta-popup.js)
+      get("public/popups").catch(function () { return null; })
     ]).then(function (x) {
       applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
       D.LOYALTY = x[7] ? x[7].data : null;
       D.BUNDLES = (x[8] ? x[8].data : []).map(bundle);
       D.GIFT_CARDS = x[9] ? x[9].data : [];
+      D.POPUPS = x[10] ? x[10].data || [] : [];
       D.POINTS = {};
       // Under "Products priced in points", the products with a points price (docs/api/loyalty.md)
       if (!D.LOYALTY || D.LOYALTY.model !== "points_price") return;
