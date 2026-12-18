@@ -94,15 +94,17 @@ test('the key opens only the listed doors', async () => {
   assert.deepEqual(calls, []);
 });
 
-test('the basket feed, Contact us and the loyalty reads are open to the browser', async () => {
+test('the basket feed, Contact us, the newsletter and the loyalty reads are open to the browser', async () => {
   await call('/carts/CRT-ABC123', { method: 'PUT', body: '{"lines":[]}' });
   await call('/forms/contact', { method: 'POST', body: '{"message":"hi"}' });
+  await call('/forms/subscribe', { method: 'POST', body: '{"email":"a@b.co"}' });
   await call('/loyalty/products');
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url}`),
     [
       `PUT ${API}/integrations/eg/carts/CRT-ABC123`,
       `POST ${API}/integrations/eg/forms/contact`,
+      `POST ${API}/integrations/eg/forms/subscribe`,
       `GET ${API}/integrations/eg/loyalty/products`,
     ],
   );
@@ -178,3 +180,23 @@ test('the gifting settings are a public read', async () => {
   assert.equal(calls[0].url, `${API}/public/eg/gifting?lang=ar`);
   assert.equal(calls[0].headers.authorization, undefined);
 });
+
+test('the shopper’s country choice picks the country on every door; a malformed one is ignored', async () => {
+  await call('/public/store', { headers: { 'x-store-country': 'SA' } });
+  await call('/forms/subscribe', { method: 'POST', body: '{"email":"a@b.co"}', headers: { 'x-store-country': 'sa' } });
+  await call('/shop/me', { headers: { 'x-store-country': 'sa' } });
+  await call('/public/store', { headers: { 'x-store-country': '../x' } });
+  assert.deepEqual(calls.map((c) => c.url), [
+    `${API}/public/sa/store`,
+    `${API}/integrations/sa/forms/subscribe`,
+    `${API}/api/sa/shop/me`,
+    `${API}/public/eg/store`,
+  ]);
+});
+
+test('the list of countries is read with no country in its address, and only read', async () => {
+  await call('/public/countries?lang=ar');
+  assert.equal(calls[0].url, `${API}/public/countries?lang=ar`);
+  assert.equal((await call('/public/countries', { method: 'POST', body: '{}' })).status, 405);
+});
+

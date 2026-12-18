@@ -866,7 +866,7 @@ TortaLive.ready(function () {
       '<div class="footer__wave" aria-hidden="true"></div>' +
       '<div class="container">' +
       '<div class="footer__news" data-feat="newsletter"><div class="footer__news-copy"><span class="eyebrow">The Torta letter</span><h3>Fresh from the oven</h3><p>New cakes, seasonal boxes and members-only offers, once a week. No spam, promise.</p></div>' +
-      '<form data-demo-form="Thanks — you are subscribed!"><input class="input" type="email" required placeholder="Your email address" aria-label="Email" /><button class="btn">Subscribe ' + icon("arrow", "i-18") + '</button></form>' +
+      '<form data-newsletter-form><input class="input" type="email" required placeholder="Your email address" aria-label="Email" /><button class="btn">Subscribe ' + icon("arrow", "i-18") + '</button></form>' +
       '<span class="footer__sticker footer__sticker--a" aria-hidden="true">Exclusive offers</span><span class="footer__sticker footer__sticker--b" aria-hidden="true">No spam</span></div>' +
       '<div class="footer__cols"><div class="footer__brand">' + logoHTML(FOOT.logo) +
       (FOOT.about ? '<p class="footer__about">' + esc(FOOT.about) + "</p>" : "") +
@@ -4412,6 +4412,8 @@ TortaLive.ready(function () {
   // Claim pills scroll by -50%: repeat each row once so the loop is seamless
   $$("[data-claims]").forEach(function (r) { if (!r.dataset.looped) { r.dataset.looped = "1"; r.innerHTML += r.innerHTML; } });
   window.OB = { CONFIG: CONFIG, PRODUCTS: PRODUCTS, Store: Store, money: money, toast: toast, openOverlay: openOverlay, closeOverlay: closeOverlay, cardHTML: cardHTML };
+  // For the shared modules drawn after this one (shared/torta-content.js)
+  window.TortaUI = { toast: toast, hydrateIcons: hydrateIcons };
   function boot() {
     renderHeader();
     markCurrentCat();

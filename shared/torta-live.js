@@ -24,7 +24,7 @@
      ready(fn) · api(method, path, body) · signedIn() · signIn(res) · signOut()
      account  { me, addresses, favourites, wallet, points, vouchers, orders }
      reloadAccount() · placesFor(loc) · orderView(apiOrder) · feedCart(cart)
-     addressFromApi(a) · addressToApi(a, districtId)
+     addressFromApi(a) · addressToApi(a, districtId) · country()
    ===================================================================== */
 (function () {
   "use strict";
@@ -35,14 +35,19 @@
   var CART_REF = "ob-torta-cart-ref";
   var LANDING = "ob-torta-landing";
   var LANG = "ob-torta-lang";
+  var COUNTRY = "ob-torta-country";
   // The shopper's language: English unless they chose Arabic (remembered in this browser)
   function lang() { try { return localStorage.getItem(LANG) === "ar" ? "ar" : "en"; } catch (e) { return "en"; } }
 
   /* ---------------- HTTP ---------------- */
   function token() { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } }
+  // The shopper's country, when they chose one (shared/torta-content.js); the store's server
+  // reads it from X-Store-Country, and without it the store is the worker's own country
+  function country() { try { return localStorage.getItem(COUNTRY) || null; } catch (e) { return null; } }
   function api(method, path, body) {
-    var headers = { accept: "application/json" }, t = token();
+    var headers = { accept: "application/json" }, t = token(), cc = country();
     if (t) headers.authorization = "Bearer " + t;
+    if (cc) headers["x-store-country"] = cc;
     if (body !== undefined) headers["content-type"] = "application/json";
     return fetch(API + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
       .then(function (res) {
@@ -230,6 +235,10 @@
       menu: (store.menu || []).filter(function (m) { return m && m.label; }),
       footer: store.footer || { about: "", logo: null, columns: [], social: [] }
     };
+    // Setup → Payments and Settings → Plugins (docs/api/storefront.md §1): what the shop may offer.
+    // null when the API is older than these fields, and then nothing is switched off for it.
+    D.PAYMENTS = Array.isArray(store.payments) ? store.payments : null;
+    D.PLUGINS = store.plugins || null;
     // Codes are checked by the checkout quote; this only names the one the announcement offers
     D.PROMO_CODES = {};
     if (code) D.PROMO_CODES[code] = {};
@@ -262,6 +271,16 @@
     D.LIVE = true;
   }
 
+  function pluginOff(key) { return !!D.PLUGINS && D.PLUGINS[key] === false; }
+  // The store's own switches the admin overrules: a payment method that isn't listed is off,
+  // Gifting off hides the gift step, Food labels off hides allergens and calories.
+  function adminSwitches() {
+    var off = {}, codes = (D.PAYMENTS || []).map(function (m) { return m.code; });
+    if (D.PAYMENTS) { if (codes.indexOf("cod") < 0) off.cod = false; if (codes.indexOf("card") < 0) off.card = false; }
+    if (pluginOff("gifting")) off.giftOrder = false;
+    if (pluginOff("food-labels")) off.nutrition = false;
+    return off;
+  }
   function productParam() {
     if (!/\/product\.html$/.test(location.pathname)) return null;
     var id = new URLSearchParams(location.search).get("id");
@@ -289,7 +308,8 @@
       applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
       D.LOYALTY = x[7] ? x[7].data : null;
       D.BUNDLES = (x[8] ? x[8].data : []).map(bundle);
-      D.GIFT_CARDS = x[9] ? x[9].data : [];
+      D.GIFT_CARDS = x[9] && !pluginOff("gift-cards") ? x[9].data : [];
+      if (window.TortaCtl && window.TortaCtl.adminFeatures) window.TortaCtl.adminFeatures(adminSwitches());
       D.POPUPS = x[10] ? x[10].data || [] : [];
       D.BUILDERS = x[12] ? (x[12].data || []).filter(function (b) { return b && b.key && b.sizeCount; }) : [];
       var cake = x[11] && x[11].data;
@@ -572,7 +592,11 @@
     .then(function () {
       loadPixels();
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
-    }, function (e) { veil(true, e); });
+    }, function (e) {
+      // A country the admin no longer has: forget the choice and open the store's own country
+      if (e.status === 404 && country()) { try { localStorage.removeItem(COUNTRY); } catch (x) {} location.reload(); return; }
+      veil(true, e);
+    });
 
   window.TortaLive = {
     ready: ready, api: api, account: account, signedIn: signedIn, signIn: signIn, signOut: signOut,
@@ -580,6 +604,6 @@
     newCartRef: newCartRef, cartRef: cartRef, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
     addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId,
     search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine, purchase: purchase,
-    get: get, bundle: bundle
+    get: get, bundle: bundle, country: country
   };
 })();
