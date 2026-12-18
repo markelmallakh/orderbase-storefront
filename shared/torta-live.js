@@ -141,6 +141,20 @@
     q.desc = plain(a.description) || q.short;
     // The same description with its headings, paragraphs and lists, for the Description tab
     q.descHtml = richText(a.description);
+    // Every photo, the main one first, and which of them AI made (the admin labels those)
+    q.images = (a.gallery || []).filter(Boolean);
+    if (!q.images.length && q.img) q.images = [q.img];
+    q.aiImages = (a.aiImageUrls || []).filter(Boolean);
+    // What the admin says about the product, already in the shopper's language (docs/api/storefront.md §4)
+    q.benefits = (a.benefits || []).filter(function (b) { return b && b.title; })
+      .map(function (b) { return { title: b.title, tagline: b.tagline || "", icon: b.icon || "" }; });
+    q.howToStore = (a.howToStore || []).filter(function (s) { return typeof s === "string" && s.trim(); });
+    q.faqs = (a.faqs || []).filter(function (f) { return f && f.question && f.answer; })
+      .map(function (f) { return { question: f.question, answerHtml: richText(f.answer) }; });
+    // Options the shopper does not pick (Flavour: Orange): told as facts, never offered as a choice
+    q.facts = (a.facts || []).map(function (f) {
+      return { name: f.name, values: (f.values || []).map(function (v) { return v.label; }).filter(Boolean) };
+    }).filter(function (f) { return f.name && f.values.length; });
     q.allergens = a.allergenStatus === "declared" ? (a.allergens || []).map(function (x) { return x.name; }) : [];
     q.kcal = a.kcal || 0;
     // The four the admin chose for "You may also like" (else the same subcategory's), and the

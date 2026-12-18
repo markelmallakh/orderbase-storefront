@@ -176,8 +176,8 @@ test('bundles and gift-card designs are read with the catalogue; a failure only 
   assert.deepEqual(JSON.parse(JSON.stringify(window.TortaData.GIFT_CARDS)), []);
 });
 
-async function detailOf(description) {
-  const responses = { ...API, 'public/products/TORTA-C02': { data: { ...API['public/products?perPage=100'].data[0], description } } };
+async function detailOf(description, more = {}) {
+  const responses = { ...API, 'public/products/TORTA-C02': { data: { ...API['public/products?perPage=100'].data[0], description, ...more } } };
   const { window, ready } = load(responses, null, '/torta-store/standard/product.html', '?id=c02');
   await ready;
   return window.TortaData.PRODUCTS[0];
@@ -199,4 +199,45 @@ test('the description keeps no other tag, no attribute and nothing a script coul
 test('unclosed and stray tags in the description come out balanced', async () => {
   const p = await detailOf('<ul><li>One<li>Two</ul></strong><p>Open');
   assert.equal(p.descHtml, '<ul><li>One<li>Two</li></li></ul><p>Open</p>');
+});
+
+const plainJson = (x) => JSON.parse(JSON.stringify(x));
+
+test('a product page has every photo, the main one first, and knows which AI made', async () => {
+  const p = await detailOf('<p>x</p>', {
+    gallery: ['https://m/k01.png', 'https://m/k01-tray.png', 'https://m/k01-box.png', 'https://m/k01-close.png'],
+    aiImageUrls: ['https://m/k01-tray.png', 'https://m/k01-close.png'],
+  });
+  assert.deepEqual(plainJson(p.images), ['https://m/k01.png', 'https://m/k01-tray.png', 'https://m/k01-box.png', 'https://m/k01-close.png']);
+  assert.deepEqual(plainJson(p.aiImages), ['https://m/k01-tray.png', 'https://m/k01-close.png']);
+});
+
+test('without a gallery the page still has its main photo, and none is called AI', async () => {
+  const p = await detailOf('<p>x</p>');
+  assert.deepEqual(plainJson(p.images), ['https://m/rv.jpg']);
+  assert.deepEqual(plainJson(p.aiImages), []);
+  assert.deepEqual(plainJson([p.benefits, p.howToStore, p.faqs, p.facts]), [[], [], [], []]);
+});
+
+test('benefits, storage bullets and the product\'s own FAQs come through in the admin\'s order', async () => {
+  const p = await detailOf('<p>x</p>', {
+    benefits: [{ title: 'Pure ghee', tagline: null, icon: 'https://m/heart.svg' }, { title: 'Hand-stamped', tagline: 'Each piece by hand', icon: null }, { title: '', tagline: 'no title' }],
+    howToStore: ['Keep in its tin', '  ', 'Eat within 3 weeks'],
+    faqs: [{ question: 'Can I freeze it?', answer: 'Up to a month.' }, { question: 'Rich?', answer: '<p>Yes <b onclick="x()">very</b></p><ul><li>One</li></ul>' }, { question: 'No answer', answer: '' }],
+  });
+  assert.deepEqual(plainJson(p.benefits), [{ title: 'Pure ghee', tagline: '', icon: 'https://m/heart.svg' }, { title: 'Hand-stamped', tagline: 'Each piece by hand', icon: '' }]);
+  assert.deepEqual(plainJson(p.howToStore), ['Keep in its tin', 'Eat within 3 weeks']);
+  assert.deepEqual(plainJson(p.faqs), [
+    { question: 'Can I freeze it?', answerHtml: 'Up to a month.' },
+    { question: 'Rich?', answerHtml: '<p>Yes very</p><ul><li>One</li></ul>' },
+  ]);
+});
+
+test('facts are told by name and value, and never become a choice', async () => {
+  const p = await detailOf('<p>x</p>', {
+    options: [{ name: 'Size', values: [{ id: 11, label: 'Small' }] }],
+    facts: [{ name: 'Flavour', values: [{ id: 21, label: 'Orange' }, { id: 22, label: 'Lemon' }] }, { name: 'Empty', values: [] }],
+  });
+  assert.deepEqual(plainJson(p.facts), [{ name: 'Flavour', values: ['Orange', 'Lemon'] }]);
+  assert.deepEqual(plainJson(p.options).map((o) => o.name), ['Size']);
 });

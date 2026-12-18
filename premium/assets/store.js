@@ -45,7 +45,8 @@ TortaLive.ready(function () {
       img: img || images[0] || "", images: images,
       tone: p.tone || "", cutout: p.cleanCut ? src(p.cutout) : "",
       apiId: p.apiId, sku: p.sku, art: p.art, subSlug: p.subSlug || "",
-      related: p.related, extras: p.extras, options: p.options
+      related: p.related, extras: p.extras, options: p.options,
+      aiImages: srcs(p.aiImages), benefits: p.benefits || [], howToStore: p.howToStore || [], faqs: p.faqs || [], facts: p.facts || []
     };
     if (p.sizes) { q.sizes = p.sizes.slice(); q.sizeX = (p.sizeX || []).slice(); q.sizeIds = (p.sizeIds || []).slice(); }
     return q;
