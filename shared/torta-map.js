@@ -120,7 +120,9 @@
       if (e.target.closest("[data-tmap-close]")) close();
       var r = e.target.closest("[data-tmap-go]");
       if (r) { var p = r.dataset.tmapGo.split(","); hideResults(); $q().value = r.dataset.label || ""; flyTo(+p[0], +p[1], 17); }
+      if (e.target.closest("[data-tmap-notify]")) notifyForm();
     });
+    el.addEventListener("submit", function (e) { if (e.target.matches("[data-tmap-ask]")) { e.preventDefault(); askForArea(e.target); } });
     el.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { if (!results().hidden) hideResults(); else close(); }
       if (e.key === "Tab") { // keep focus inside the dialog
@@ -176,6 +178,33 @@
   }
   function status(kind, html) { var s = el.querySelector("[data-tmap-status]"); s.className = "tmap__status tmap__status--" + kind; s.innerHTML = (kind === "ok" ? I.check : kind === "busy" ? "" : I.alert) + "<div>" + html + "</div>"; }
 
+  // "Tell me when you deliver here" (Deliver to my area): the pin goes to the admin's Dispatch →
+  // Expansion Requests. A signed-in shopper is known by their session; a guest leaves a name and a number.
+  function notifyForm() {
+    var guest = !window.TortaLive.signedIn();
+    status("no", "<b>Tell me when you deliver here</b><small>We’ll let you know when we start delivering near this pin.</small>" +
+      '<form class="field" data-tmap-ask>' +
+      (guest ? '<input class="input" name="name" placeholder="Your name" autocomplete="name" required><input class="input" name="phone" type="tel" placeholder="Mobile number" autocomplete="tel" required>' : "") +
+      '<div><button type="submit" class="btn btn--sm btn--primary">Notify me</button></div></form>');
+  }
+  function askForArea(form) {
+    var c = map.getCenter(), lat = +c.lat.toFixed(6), lng = +c.lng.toFixed(6), btn = form.querySelector("button");
+    var body = { latitude: lat, longitude: lng };
+    if (form.elements.name) { body.name = form.elements.name.value.trim(); body.phone = form.elements.phone.value.trim(); }
+    btn.disabled = true;
+    // The area is named the way the map names it, so requests for one place count together
+    fetch(NOMINATIM + "reverse?format=json&zoom=14&accept-language=en&lat=" + lat + "&lon=" + lng, { headers: { Accept: "application/json" } })
+      .then(function (x) { return x.json(); }).catch(function () { return {}; })
+      .then(function (j) {
+        var a = (j && j.address) || {};
+        body.areaName = a.suburb || a.city_district || a.neighbourhood || a.town || a.city || a.state || lat.toFixed(3) + ", " + lng.toFixed(3);
+        return window.TortaLive.api("POST", "expansion-requests", body);
+      })
+      .then(function () {
+        status("ok", "<b>Thanks — we’ll let you know</b><small>We’ve noted " + esc(body.areaName) + ". Move the pin into a shaded area to order now.</small>");
+      }, function (err) { btn.disabled = false; status("warn", esc(err.message)); });
+  }
+
   // Every time the map stops moving: work out the zone, then look up the street name
   function onMove() {
     var c = map.getCenter(), r = zoneAt(c.lat, c.lng), ok = el.querySelector("[data-tmap-ok]");
@@ -184,7 +213,8 @@
       picked = null; ok.disabled = true;
       var away = r.km < 1 ? Math.max(100, Math.round(r.km * 1000 / 100) * 100) + " m" : r.km.toFixed(1) + " km";
       status("no", "<b>We don’t deliver here yet</b><small>The nearest delivery area is " + esc(r.nearest.district) + ", " + esc(r.nearest.area) + ", " + away + " away. Move the pin into a shaded area.</small>" +
-        '<button type="button" class="tmap__jump" data-tmap-go="' + r.nearest.lat + "," + r.nearest.lng + '" data-label="' + esc(r.nearest.district) + '">Go to ' + esc(r.nearest.district) + "</button>");
+        '<div><button type="button" class="tmap__jump" data-tmap-go="' + r.nearest.lat + "," + r.nearest.lng + '" data-label="' + esc(r.nearest.district) + '">Go to ' + esc(r.nearest.district) + "</button></div>" +
+        (LIVE() && window.TortaLive ? '<div><button type="button" class="tmap__jump" data-tmap-notify>Tell me when you deliver here</button></div>' : ""));
       return;
     }
     var z = r.zone;

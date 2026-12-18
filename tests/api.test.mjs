@@ -108,6 +108,21 @@ test('the basket feed, Contact us and the loyalty reads are open to the browser'
   );
 });
 
+test('"tell me when you deliver here" gets the key and the shopper, and only as a POST', async () => {
+  await call('/expansion-requests', {
+    method: 'POST',
+    headers: { authorization: 'Bearer shopper-jwt' },
+    body: JSON.stringify({ areaName: 'Sheikh Zayed', latitude: 30, longitude: 31, customerId: 7 }),
+  });
+  assert.equal(calls[0].url, `${API}/integrations/eg/expansion-requests`);
+  assert.equal(calls[0].headers.authorization, 'Bearer the-key');
+  assert.equal(calls[0].headers['x-shopper-token'], 'shopper-jwt');
+  assert.equal(JSON.parse(calls[0].body).customerId, undefined);
+  const read = await call('/expansion-requests');
+  assert.equal(read.status, 404);
+  assert.equal(calls.length, 1);
+});
+
 test('without its key or its address the store says it is not connected', async () => {
   const keyless = await call(
     '/checkout/quote',
