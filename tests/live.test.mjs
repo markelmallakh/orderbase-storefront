@@ -34,7 +34,7 @@ const API = {
   'public/flash-sale': { data: null },
 };
 
-function load(responses = API, token = null) {
+function load(responses = API, token = null, pathname = '/torta-store/standard/index.html', search = '') {
   const store = new Map(token ? [['ob-torta-token', token]] : []);
   const calls = [];
   const document = {
@@ -54,7 +54,7 @@ function load(responses = API, token = null) {
     },
   };
   const ctx = {
-    window, document, location: { href: 'https://shop.test/torta-store/standard/index.html', pathname: '/torta-store/standard/index.html', search: '' },
+    window, document, location: { href: 'https://shop.test' + pathname + search, pathname, search },
     URL, URLSearchParams, JSON, Promise, Date, Math, RegExp, String, setTimeout, clearTimeout, console,
     matchMedia: () => ({ matches: false }),
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
@@ -174,4 +174,29 @@ test('bundles and gift-card designs are read with the catalogue; a failure only 
   assert.equal(window.TortaData.BUNDLES.length, 1);
   assert.deepEqual(window.TortaData.BUNDLES[0].items.map((i) => i.name), ['Tiramisu Jar', 'Opera Slice']);
   assert.deepEqual(JSON.parse(JSON.stringify(window.TortaData.GIFT_CARDS)), []);
+});
+
+async function detailOf(description) {
+  const responses = { ...API, 'public/products/TORTA-C02': { data: { ...API['public/products?perPage=100'].data[0], description } } };
+  const { window, ready } = load(responses, null, '/torta-store/standard/product.html', '?id=c02');
+  await ready;
+  return window.TortaData.PRODUCTS[0];
+}
+
+test('a product page keeps the description\'s headings, paragraphs and lists', async () => {
+  const p = await detailOf('<p>Plain Kahk is the cookie.</p><h2>What\'s inside</h2><ul><li><strong>Ghee dough:</strong> flour and ghee.</li></ul><ol><li><em>One</em><br/>two</li></ol><h3>A</h3><h4>B</h4>');
+  assert.equal(p.descHtml, '<p>Plain Kahk is the cookie.</p><h2>What\'s inside</h2><ul><li><strong>Ghee dough:</strong> flour and ghee.</li></ul><ol><li><em>One</em><br>two</li></ol><h3>A</h3><h4>B</h4>');
+  assert.match(p.desc, /cookie\. +What's inside/);
+});
+
+test('the description keeps no other tag, no attribute and nothing a script could run', async () => {
+  const p = await detailOf('<div class="x"><p style="color:red" onclick="steal()">Hi <a href="javascript:alert(1)">there</a></p></div>'
+    + '<script>alert(1)</script><style>p{}</style><!-- note --><img src=x onerror=alert(1)><h1>Big</h1><iframe src="//evil"></iframe>'
+    + '<p>&lt;script&gt; stays text</p><p>a <scr<script>ipt>b</p>');
+  assert.equal(p.descHtml, '<p>Hi there</p>Big<p>&lt;script&gt; stays text</p><p>a &lt;scr</p>');
+});
+
+test('unclosed and stray tags in the description come out balanced', async () => {
+  const p = await detailOf('<ul><li>One<li>Two</ul></strong><p>Open');
+  assert.equal(p.descHtml, '<ul><li>One<li>Two</li></li></ul><p>Open</p>');
 });

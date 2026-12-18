@@ -93,6 +93,32 @@
     var doc = new DOMParser().parseFromString(String(html), "text/html");
     return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
   }
+  // The admin's description as HTML a page may insert: only p, h2–h4, ul/ol/li, strong, em and br
+  // are kept, each without attributes; other tags are dropped (their text stays), and script,
+  // style and the like go with everything inside them. Text is re-escaped, so no tag can come back.
+  var RICH = { p: 1, h2: 1, h3: 1, h4: 1, ul: 1, ol: 1, li: 1, strong: 1, em: 1, br: 1 };
+  function richText(html) {
+    if (!html) return "";
+    var s = String(html)
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+      .replace(/<(script|style|iframe|object|embed|template|noscript|svg|math|textarea|title)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, "");
+    var out = "", open = [], re = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g, last = 0, m;
+    var text = function (t) { out += t.replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    while ((m = re.exec(s))) {
+      text(s.slice(last, m.index));
+      last = re.lastIndex;
+      var tag = m[2].toLowerCase();
+      if (!RICH[tag]) continue;
+      if (tag === "br") { if (!m[1]) out += "<br>"; continue; }
+      if (!m[1]) { out += "<" + tag + ">"; open.push(tag); continue; }
+      var at = open.lastIndexOf(tag);
+      if (at < 0) continue;
+      while (open.length > at) out += "</" + open.pop() + ">";
+    }
+    text(s.slice(last));
+    while (open.length) out += "</" + open.pop() + ">";
+    return out.trim();
+  }
   function product(a) {
     var id = storeId(a.sku, a.slug || a.id), d = DESIGN[id] || {};
     var q = {
@@ -113,6 +139,8 @@
   }
   function withDetail(q, a) {
     q.desc = plain(a.description) || q.short;
+    // The same description with its headings, paragraphs and lists, for the Description tab
+    q.descHtml = richText(a.description);
     q.allergens = a.allergenStatus === "declared" ? (a.allergens || []).map(function (x) { return x.name; }) : [];
     q.kcal = a.kcal || 0;
     // The four the admin chose for "You may also like" (else the same subcategory's), and the

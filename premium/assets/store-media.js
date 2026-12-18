@@ -142,7 +142,12 @@ TortaLive.ready(function () {
       var short = h1 && h1.nextElementSibling;
       if (short && short.tagName === "P") short.textContent = p.desc.length > 220 ? p.desc.slice(0, 217).trim() + "…" : p.desc;
       var panel = document.querySelector("[data-ptab-panel]");
-      if (panel) panel.innerHTML = "<p></p>", panel.firstChild.textContent = p.desc;
+      // The admin's own headings, paragraphs and lists (cleaned in torta-live.js), else the plain text
+      if (panel) {
+        if (p.descHtml) panel.innerHTML = p.descHtml;
+        else panel.innerHTML = "<p></p>", panel.firstChild.textContent = p.desc;
+        panel.classList.add("pdesc-rich");
+      }
     }
   }
 

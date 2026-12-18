@@ -40,7 +40,7 @@ TortaLive.ready(function () {
     var q = {
       id: p.id, name: p.name, cat: p.cat, sub: p.sub, price: p.price, old: p.old || 0,
       rating: p.rating, reviews: p.reviews, badge: p.badge || "",
-      desc: p.desc, short: p.short, allergens: p.allergens || [], kcal: p.kcal || 0, layers: p.layers || [],
+      desc: p.desc, descHtml: p.descHtml || "", short: p.short, allergens: p.allergens || [], kcal: p.kcal || 0, layers: p.layers || [],
       soldOut: !!p.soldOut, flash: !!p.flash, featured: !!p.featured,
       img: img || images[0] || "", images: images,
       tone: p.tone || "", cutout: p.cleanCut ? src(p.cutout) : "",

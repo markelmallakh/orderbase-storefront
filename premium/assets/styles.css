@@ -562,6 +562,11 @@ main { overflow-x: clip; min-height: 60vh; }
 .ptab-panel { padding: 24px 0; max-width: 780px; color: var(--ink-2); }
 .ptab-panel ul { list-style: disc; padding-left: 20px; }
 .ptab-panel li + li { margin-top: 6px; }
+/* The admin's description (torta-live.js richText): its own headings, paragraphs and lists */
+.pdesc-rich > * + * { margin-top: 12px; }
+.pdesc-rich h2, .pdesc-rich h3, .pdesc-rich h4 { font-family: inherit; font-size: 17px; line-height: 1.35; font-weight: 700; color: var(--ink); margin-top: 22px; }
+.pdesc-rich ol { list-style: decimal; padding-left: 20px; }
+.pdesc-rich strong { color: var(--ink); }
 .sticky-buy { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--paper); border-top: 1px solid var(--line); padding: 10px 16px; display: none; gap: 12px; align-items: center; }
 @media (max-width: 899px) { .sticky-buy.is-visible { display: flex; } }
 
