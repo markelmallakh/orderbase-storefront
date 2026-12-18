@@ -123,27 +123,124 @@ TortaLive.ready(function () {
     if (!p) return;
     var pics = (p.images && p.images.length) ? p.images : (p.img ? [p.img] : []);
     var main = document.querySelector("[data-gallery-main] .ph");
-    var thumbs = document.querySelectorAll("[data-gallery-thumbs] button");
+    var wrap = document.querySelector("[data-gallery-thumbs]");
+    var ai = {};
+    (p.aiImages || []).forEach(function (u) { ai[u] = 1; });
     if (pics.length && main) {
       put(main, pics[0], p.name);
+      aiBadge(main, ai[pics[0]]);
+      // One thumbnail per photo: the page has one to start with, the rest are copies of it
+      var first = wrap && wrap.querySelector("button");
+      for (var n = wrap ? wrap.querySelectorAll("button").length : 0; first && n < pics.length; n++) {
+        var copy = first.cloneNode(true);
+        copy.classList.remove("is-active");
+        copy.setAttribute("aria-label", "Image " + (n + 1));
+        copy.querySelectorAll("img, .ai-chip").forEach(function (x) { x.remove(); });
+        copy.querySelectorAll(".ph").forEach(function (x) { x.classList.add("is-in"); x.removeAttribute("data-obm"); });
+        wrap.appendChild(copy);
+      }
+      var thumbs = wrap ? wrap.querySelectorAll("button") : [];
       thumbs.forEach(function (t, i) {
         var tph = t.querySelector(".ph");
         if (i >= pics.length) { t.hidden = true; return; }
-        if (tph) put(tph, pics[i], "");
-        t.addEventListener("click", function () { var im = main.querySelector("img"); if (im) im.src = pics[i]; });
+        if (tph) { put(tph, pics[i], ""); aiBadge(tph, ai[pics[i]]); }
+        t.addEventListener("click", function () {
+          thumbs.forEach(function (x) { x.classList.toggle("is-active", x === t); });
+          var im = main.querySelector("img"); if (im) im.src = pics[i];
+          aiBadge(main, ai[pics[i]]);
+        });
       });
-      if (pics.length < 2) {
-        var wrap = document.querySelector("[data-gallery-thumbs]");
-        if (wrap) { wrap.hidden = true; if (wrap.parentElement) wrap.parentElement.classList.add("gallery--single"); }
+      if (wrap) {
+        wrap.hidden = pics.length < 2;
+        if (wrap.parentElement) wrap.parentElement.classList.toggle("gallery--single", pics.length < 2);
       }
     }
+    facts(p);
+    benefits(p);
     if (p.desc) {
       var h1 = document.querySelector("h1[data-p-name]");
       var short = h1 && h1.nextElementSibling;
       if (short && short.tagName === "P") short.textContent = p.desc.length > 220 ? p.desc.slice(0, 217).trim() + "…" : p.desc;
       var panel = document.querySelector("[data-ptab-panel]");
-      if (panel) panel.innerHTML = "<p></p>", panel.firstChild.textContent = p.desc;
+      // The admin's own headings, paragraphs and lists (cleaned in torta-live.js), else the plain text
+      if (panel) {
+        if (p.descHtml) panel.innerHTML = p.descHtml;
+        else panel.innerHTML = "<p></p>", panel.firstChild.textContent = p.desc;
+        panel.classList.add("pdesc-rich");
+      }
     }
+    howToStore(p);
+    productFaqs(p);
+  }
+  function el(tag, cls, text) {
+    var x = document.createElement(tag);
+    if (cls) x.className = cls;
+    if (text != null) x.textContent = text;
+    return x;
+  }
+  // The admin's "AI" chip on a photo AI made (screen readers hear "AI-generated photo")
+  function aiBadge(ph, on) {
+    var chip = ph.querySelector(":scope > .ai-chip");
+    if (!on) { if (chip) chip.remove(); return; }
+    if (chip) return;
+    chip = el("span", "ai-chip");
+    chip.appendChild(el("span", null, "AI")).setAttribute("aria-hidden", "true");
+    chip.appendChild(el("span", "sr-only", "AI-generated photo"));
+    ph.appendChild(chip);
+  }
+  // Descriptive options (Flavour: Orange) under the choices: told, never picked
+  function facts(p) {
+    var opts = document.querySelector("[data-p-opts]");
+    if (!opts || !p.facts.length) return;
+    var dl = el("dl", "pfacts");
+    p.facts.forEach(function (f) {
+      var row = dl.appendChild(el("div", "pfacts__row"));
+      row.appendChild(el("dt", null, f.name));
+      row.appendChild(el("dd", null, f.values.join(", ")));
+    });
+    opts.parentNode.insertBefore(dl, opts.nextSibling);
+  }
+  // Benefits under the buy buttons: icon, title and tagline, in the admin's order
+  function benefits(p) {
+    var buy = document.querySelector("[data-p-buy]");
+    if (!buy || !p.benefits.length) return;
+    var after = buy.parentNode.querySelector(".pdp-deliver, .tp-deliver") || buy;
+    var ul = el("ul", "pbenefits");
+    p.benefits.forEach(function (b) {
+      var li = ul.appendChild(el("li", "pbenefits__item"));
+      if (b.icon) { var im = li.appendChild(el("img", "pbenefits__ico")); im.src = b.icon; im.alt = ""; im.loading = "lazy"; }
+      else li.appendChild(el("span", "pbenefits__ico pbenefits__ico--mark")).setAttribute("aria-hidden", "true");
+      var txt = li.appendChild(el("span", "pbenefits__text"));
+      txt.appendChild(el("b", null, b.title));
+      if (b.tagline) txt.appendChild(el("small", null, b.tagline));
+    });
+    after.parentNode.insertBefore(ul, after.nextSibling);
+  }
+  // How to store: a list under the description
+  function howToStore(p) {
+    var panel = document.querySelector("[data-ptab-panel]");
+    if (!panel || !p.howToStore.length) return;
+    var box = el("div", "pstore");
+    box.appendChild(el("h3", "pstore__h", "How to store"));
+    var ul = box.appendChild(el("ul"));
+    p.howToStore.forEach(function (s) { ul.appendChild(el("li", null, s)); });
+    panel.appendChild(box);
+  }
+  // The product's own questions, above the store-wide delivery ones; the first is open
+  function productFaqs(p) {
+    var list = document.querySelector("#faq .pfaq__list");
+    if (!list || !p.faqs.length) return;
+    var sample = list.querySelector("details.acc summary > [data-i], details.acc summary > svg, details.acc summary > span");
+    list.querySelectorAll("details[open]").forEach(function (d) { d.open = false; });
+    var at = list.firstChild;
+    p.faqs.forEach(function (f, i) {
+      var d = el("details", "acc acc--product");
+      if (!i) d.open = true;
+      var sum = d.appendChild(el("summary", null, f.question));
+      if (sample) sum.appendChild(sample.cloneNode(true));
+      d.insertAdjacentHTML("beforeend", /^<(p|ul|ol|h[2-4])>/.test(f.answerHtml) ? f.answerHtml : "<p>" + f.answerHtml + "</p>");
+      list.insertBefore(d, at);
+    });
   }
 
   // Brush highlights: first word from S.config.brush.words found in each headline gets a painted
@@ -154,7 +251,7 @@ TortaLive.ready(function () {
   function brush(root) {
     if (!brushRe) return;
     root.querySelectorAll("h1, h2").forEach(function (h) {
-      if (h.dataset.brushed || h.closest(".pcard, .pdp, .modal, .drawer, [data-p-name]") || h.hasAttribute("data-p-name")) return;
+      if (h.dataset.brushed || h.closest(".pcard, .pdp, .modal, .drawer, .pdesc-rich, [data-p-name]") || h.hasAttribute("data-p-name")) return;
       h.dataset.brushed = "1";
       var walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), t;
       while ((t = walker.nextNode())) {

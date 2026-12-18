@@ -93,6 +93,32 @@
     var doc = new DOMParser().parseFromString(String(html), "text/html");
     return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
   }
+  // The admin's description as HTML a page may insert: only p, h2–h4, ul/ol/li, strong, em and br
+  // are kept, each without attributes; other tags are dropped (their text stays), and script,
+  // style and the like go with everything inside them. Text is re-escaped, so no tag can come back.
+  var RICH = { p: 1, h2: 1, h3: 1, h4: 1, ul: 1, ol: 1, li: 1, strong: 1, em: 1, br: 1 };
+  function richText(html) {
+    if (!html) return "";
+    var s = String(html)
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+      .replace(/<(script|style|iframe|object|embed|template|noscript|svg|math|textarea|title)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, "");
+    var out = "", open = [], re = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g, last = 0, m;
+    var text = function (t) { out += t.replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    while ((m = re.exec(s))) {
+      text(s.slice(last, m.index));
+      last = re.lastIndex;
+      var tag = m[2].toLowerCase();
+      if (!RICH[tag]) continue;
+      if (tag === "br") { if (!m[1]) out += "<br>"; continue; }
+      if (!m[1]) { out += "<" + tag + ">"; open.push(tag); continue; }
+      var at = open.lastIndexOf(tag);
+      if (at < 0) continue;
+      while (open.length > at) out += "</" + open.pop() + ">";
+    }
+    text(s.slice(last));
+    while (open.length) out += "</" + open.pop() + ">";
+    return out.trim();
+  }
   function product(a) {
     var id = storeId(a.sku, a.slug || a.id), d = DESIGN[id] || {};
     var q = {
@@ -113,6 +139,22 @@
   }
   function withDetail(q, a) {
     q.desc = plain(a.description) || q.short;
+    // The same description with its headings, paragraphs and lists, for the Description tab
+    q.descHtml = richText(a.description);
+    // Every photo, the main one first, and which of them AI made (the admin labels those)
+    q.images = (a.gallery || []).filter(Boolean);
+    if (!q.images.length && q.img) q.images = [q.img];
+    q.aiImages = (a.aiImageUrls || []).filter(Boolean);
+    // What the admin says about the product, already in the shopper's language (docs/api/storefront.md §4)
+    q.benefits = (a.benefits || []).filter(function (b) { return b && b.title; })
+      .map(function (b) { return { title: b.title, tagline: b.tagline || "", icon: b.icon || "" }; });
+    q.howToStore = (a.howToStore || []).filter(function (s) { return typeof s === "string" && s.trim(); });
+    q.faqs = (a.faqs || []).filter(function (f) { return f && f.question && f.answer; })
+      .map(function (f) { return { question: f.question, answerHtml: richText(f.answer) }; });
+    // Options the shopper does not pick (Flavour: Orange): told as facts, never offered as a choice
+    q.facts = (a.facts || []).map(function (f) {
+      return { name: f.name, values: (f.values || []).map(function (v) { return v.label; }).filter(Boolean) };
+    }).filter(function (f) { return f.name && f.values.length; });
     q.allergens = a.allergenStatus === "declared" ? (a.allergens || []).map(function (x) { return x.name; }) : [];
     q.kcal = a.kcal || 0;
     // The four the admin chose for "You may also like" (else the same subcategory's), and the

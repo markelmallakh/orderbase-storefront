@@ -40,12 +40,13 @@ TortaLive.ready(function () {
     var q = {
       id: p.id, name: p.name, cat: p.cat, sub: p.sub, price: p.price, old: p.old || 0,
       rating: p.rating, reviews: p.reviews, badge: p.badge || "",
-      desc: p.desc, short: p.short, allergens: p.allergens || [], kcal: p.kcal || 0, layers: p.layers || [],
+      desc: p.desc, descHtml: p.descHtml || "", short: p.short, allergens: p.allergens || [], kcal: p.kcal || 0, layers: p.layers || [],
       soldOut: !!p.soldOut, flash: !!p.flash, featured: !!p.featured,
       img: img || images[0] || "", images: images,
       tone: p.tone || "", cutout: p.cleanCut ? src(p.cutout) : "",
       apiId: p.apiId, sku: p.sku, art: p.art, subSlug: p.subSlug || "",
-      related: p.related, extras: p.extras, options: p.options
+      related: p.related, extras: p.extras, options: p.options,
+      aiImages: srcs(p.aiImages), benefits: p.benefits || [], howToStore: p.howToStore || [], faqs: p.faqs || [], facts: p.facts || []
     };
     if (p.sizes) { q.sizes = p.sizes.slice(); q.sizeX = (p.sizeX || []).slice(); q.sizeIds = (p.sizeIds || []).slice(); }
     return q;

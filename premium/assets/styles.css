@@ -562,6 +562,11 @@ main { overflow-x: clip; min-height: 60vh; }
 .ptab-panel { padding: 24px 0; max-width: 780px; color: var(--ink-2); }
 .ptab-panel ul { list-style: disc; padding-left: 20px; }
 .ptab-panel li + li { margin-top: 6px; }
+/* The admin's description (torta-live.js richText): its own headings, paragraphs and lists */
+.pdesc-rich > * + * { margin-top: 12px; }
+.pdesc-rich h2, .pdesc-rich h3, .pdesc-rich h4 { font-family: inherit; font-size: 17px; line-height: 1.35; font-weight: 700; color: var(--ink); margin-top: 22px; }
+.pdesc-rich ol { list-style: decimal; padding-left: 20px; }
+.pdesc-rich strong { color: var(--ink); }
 .sticky-buy { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--paper); border-top: 1px solid var(--line); padding: 10px 16px; display: none; gap: 12px; align-items: center; }
 @media (max-width: 899px) { .sticky-buy.is-visible { display: flex; } }
 
@@ -4603,3 +4608,33 @@ html[data-ly-nav="centered"] .logo-img { height: 58px; }
 .bundle-pick { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); gap: 12px; }
 .bundle-pick.is-off { opacity: .55; }
 .search-hit--all { justify-content: space-between; color: var(--brand); }
+
+/* ---- Product content from the admin (store-media.js productPage) ---- */
+/* The "AI" chip on a photo AI made, as the admin shows it */
+[data-gallery-main] .ph, [data-gallery-thumbs] .ph { position: relative; }
+.ai-chip { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; background: linear-gradient(110deg, #6366F1, #8B5CF6, #EC4899); color: #fff; font: 800 10px/1 system-ui, sans-serif; letter-spacing: .06em; box-shadow: 0 0 8px rgb(168 85 247 / .55); pointer-events: none; }
+[data-gallery-thumbs] .ai-chip { top: 4px; left: 4px; height: 14px; padding: 0 5px; font-size: 8px; }
+/* Facts: descriptive options, not choices */
+.pfacts { display: grid; gap: 6px; margin: 14px 0 0; font-size: 14.5px; }
+.pfacts__row { display: flex; gap: 6px; }
+.pfacts dt { font-weight: 600; color: var(--ink); }
+.pfacts dt::after { content: ":"; }
+.pfacts dd { margin: 0; color: var(--ink-2); }
+/* Benefits under the buy buttons */
+.pbenefits { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
+.pbenefits__item { display: flex; align-items: center; gap: 12px; }
+.pbenefits__ico { width: 28px; height: 28px; flex: none; object-fit: contain; }
+.pbenefits__ico--mark { display: grid; place-items: center; border-radius: 50%; background: var(--brand-soft, #FBE7EA); color: var(--brand, #B3122B); font: 700 14px/1 system-ui, sans-serif; }
+.pbenefits__ico--mark::before { content: "\2713"; }
+.pbenefits__text { display: grid; gap: 2px; }
+.pbenefits__text b { font-size: 14.5px; color: var(--ink); }
+.pbenefits__text small { font-size: 13px; color: var(--muted); }
+/* How to store, under the description */
+.pstore { margin-top: 22px; }
+.pstore__h { font-family: inherit; font-size: 17px; line-height: 1.35; font-weight: 700; color: var(--ink); margin: 0 0 10px; }
+.pstore ul { list-style: disc; padding-left: 20px; }
+.pstore li + li { margin-top: 6px; }
+/* A product's own FAQ answer with a list */
+.acc--product ul, .acc--product ol { padding: 0 20px 18px 40px; color: var(--muted); }
+.acc--product ul { list-style: disc; }
+.acc--product ol { list-style: decimal; }
