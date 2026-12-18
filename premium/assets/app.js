@@ -655,7 +655,7 @@ TortaLive.ready(function () {
       logoHTML() + locMenu +
       '<nav class="hdr-inline" aria-label="Shop categories">' + cats + "</nav>" +
       '<div class="header__actions">' +
-      '<a class="lang-link" href="#" lang="ar" dir="rtl" hreflang="ar" data-lang-switch aria-label="Switch to Arabic">العربية</a>' +
+      langLink("lang-link", "") +
       '<button class="icon-btn" data-open="search" data-feat="search" aria-label="Search">' + icon("search") + "</button>" +
       '<a class="icon-btn hide-xs" href="my-account-favorites.html" data-feat="wishlist" aria-label="Favourites">' + icon("heart") + '<span class="badge-count" data-fav-count></span></a>' +
       '<a class="icon-btn" href="my-account.html" data-feat="accounts" aria-label="My account">' + icon("user") + "</a>" +
@@ -725,8 +725,14 @@ TortaLive.ready(function () {
       d.addEventListener("keydown", function (e) { if (e.key === "Escape") { set(false); link.focus(); } });
     });
   }
+  // The link to the other language, written in that language
+  function langLink(cls, extra) {
+    var ar = TortaI18n.lang === "ar";
+    return '<a class="' + cls + '" href="#" data-lang-switch ' + extra +
+      (ar ? 'lang="en" dir="ltr" hreflang="en" data-no-i18n aria-label="Switch to English">English' : 'lang="ar" dir="rtl" hreflang="ar" aria-label="Switch to Arabic">العربية') + "</a>";
+  }
   function initLangSwitch() {
-    $$("[data-lang-switch]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); toast("Arabic version is coming soon"); }); });
+    $$("[data-lang-switch]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); TortaI18n.set(TortaI18n.lang === "ar" ? "en" : "ar"); }); });
   }
   function initHeaderMenus() {
     function wire(rootSel, toggleSel) {
@@ -836,7 +842,7 @@ TortaLive.ready(function () {
       catNav().map(function (n, k) { return '<li data-mi style="--i:' + (k + 2) + '"><a href="' + n[0] + '">' + n[1] + icon("arrow", "i-18") + "</a></li>"; }).join("") + "</ul>" +
       '<ul class="msheet__pages">' + INFO_NAV.concat([["my-account-orders.html", "Track my order", "accounts"]]).map(function (n, k) { return '<li data-mi style="--i:' + (k + 13) + '"' + feat(n[2]) + '><a href="' + n[0] + '">' + n[1] + "</a></li>"; }).join("") + "</ul></nav>" +
       '<div class="msheet__auth" data-feat="accounts" data-mi style="--i:19">' + (LIVE.signedIn() ? '<a class="btn btn--primary btn--block btn--lg" href="my-account.html">My account</a><a class="btn btn--secondary btn--block btn--lg" href="login.html" data-sign-out>Log out</a>' : '<a class="btn btn--primary btn--block btn--lg" href="login.html">Log in</a><a class="btn btn--secondary btn--block btn--lg" href="register.html">Create account</a>') + '</div>' +
-      '<a class="msheet__lang" href="#" data-lang-switch lang="ar" dir="rtl" hreflang="ar" data-mi style="--i:20" aria-label="Switch to Arabic">العربية</a>' +
+      langLink("msheet__lang", 'data-mi style="--i:20" ') +
       "</div></aside>" +
       // Search
       '<div class="modal search-modal" data-overlay="search" role="dialog" aria-label="Search"><div class="search-box">' + icon("search") + '<input type="search" placeholder="Search products…" data-search-input aria-label="Search products" /><button class="icon-btn" data-close aria-label="Close">' + icon("close") + '</button></div><div class="search-results" data-search-results></div></div>' +
@@ -934,7 +940,7 @@ TortaLive.ready(function () {
       var mt = e.target.closest("[data-menu-toggle]");
       if (mt) { e.preventDefault(); if (document.body.classList.contains("menu-open")) closeOverlay(); else openOverlay("menu"); return; }
       var ml = e.target.closest(".msheet [data-lang-switch]");
-      if (ml) { e.preventDefault(); toast("Arabic version is coming soon"); return; }
+      if (ml) { e.preventDefault(); TortaI18n.set(TortaI18n.lang === "ar" ? "en" : "ar"); return; }
       var o = e.target.closest("[data-open]");
       if (o) { e.preventDefault(); openOverlay(o.dataset.open); return; }
       if (e.target.closest("[data-close]")) { closeOverlay(); }

@@ -61,7 +61,11 @@
         throw err;
       });
   }
-  var get = function (path) { return api("GET", path); };
+  // Public reads come back in the shopper's language (names, descriptions, banners, categories)
+  var get = function (path) {
+    if (lang() === "ar" && /^public\//.test(path)) path += (path.indexOf("?") < 0 ? "?" : "&") + "lang=ar";
+    return api("GET", path);
+  };
 
   /* ---------------- session ---------------- */
   var account = { me: null, addresses: [], favourites: [], wallet: null, points: null, vouchers: [], orders: [] };
