@@ -2334,7 +2334,7 @@ TortaLive.ready(function () {
     }
     function go() {
       wait();
-      LIVE.api("GET", "public/bundles" + (slug ? "/" + encodeURIComponent(slug) : "")).then(function (r) { if (slug) one(r.data); else list(r.data); }, function (e) {
+      LIVE.get("public/bundles" + (slug ? "/" + encodeURIComponent(slug) : "")).then(function (r) { if (slug) one(LIVE.bundle(r.data)); else list(r.data.map(LIVE.bundle)); }, function (e) {
         if (slug && e.status === 404) { box.innerHTML = '<div class="empty"><h3>This bundle has ended</h3><p class="muted">It isn’t on sale any more.</p><a class="btn btn--primary" href="bundles.html">See the bundles on sale</a></div>'; return; }
         fail(e);
       });
@@ -2348,7 +2348,7 @@ TortaLive.ready(function () {
     var box = $("[data-giftcard]"), T = LIVE.txt;
     $("[data-page-lede]").textContent = "Sent by email or WhatsApp to the person you choose, once your order is paid.";
     box.innerHTML = '<div class="empty" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><p class="muted">Loading gift cards…</p></div>';
-    LIVE.api("GET", "public/gift-cards").then(function (r) {
+    LIVE.get("public/gift-cards").then(function (r) {
       var designs = r.data;
       if (!designs.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("gift", "i-28") + '</div><h3>Gift cards aren’t on sale right now</h3><p class="muted">Send a cake as a gift instead: turn on “Send as a gift” at checkout.</p><a class="btn btn--primary" href="shop.html">Shop the cakes</a></div>'; return; }
       var d = designs[0], amount = null;

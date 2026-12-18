@@ -227,14 +227,7 @@
     ]).then(function (x) {
       applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
       D.LOYALTY = x[7] ? x[7].data : null;
-      // A sized item is named "Tiramisu Jar (TORTA-J01-1)": the shopper is shown the name alone
-      var bare = function (s) { return typeof s === "string" ? s.replace(/\s*\([A-Z0-9]+(?:-[A-Z0-9]+)+\)$/, "") : s; };
-      D.BUNDLES = (x[8] ? x[8].data : []).map(function (b) {
-        (b.items || []).forEach(function (it) {
-          it.name = it.name && typeof it.name === "object" ? { en: bare(it.name.en), ar: bare(it.name.ar) } : bare(it.name);
-        });
-        return b;
-      });
+      D.BUNDLES = (x[8] ? x[8].data : []).map(bundle);
       D.GIFT_CARDS = x[9] ? x[9].data : [];
       D.POINTS = {};
       // Under "Products priced in points", the products with a points price (docs/api/loyalty.md)
@@ -423,6 +416,15 @@
     return api("POST", "attribution", body).catch(function () { /* attribution never blocks a thank-you page */ });
   }
 
+  // A sized bundle item is named "Tiramisu Jar (TORTA-J01-1)": the shopper is shown the name alone
+  function bundle(b) {
+    var bare = function (s) { return typeof s === "string" ? s.replace(/\s*\([A-Z0-9]+(?:-[A-Z0-9]+)+\)$/, "") : s; };
+    (b.items || []).forEach(function (it) {
+      it.name = it.name && typeof it.name === "object" ? { en: bare(it.name.en), ar: bare(it.name.ar) } : bare(it.name);
+    });
+    return b;
+  }
+
   /* ---------------- tracking pixels (Performance Marketing → Tracking) ---------------- */
   // The IDs saved in the admin (docs/api/performance-marketing.md §2.3): Meta, TikTok, Google
   // Analytics 4 and Tag Manager, each only when it has an ID. Every page counts a page view;
@@ -512,6 +514,7 @@
     reloadAccount: reloadAccount, placesFor: placesFor, orderView: orderView, feedCart: feedCart,
     newCartRef: newCartRef, cartRef: cartRef, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
     addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId,
-    search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine, purchase: purchase
+    search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine, purchase: purchase,
+    get: get, bundle: bundle
   };
 })();
