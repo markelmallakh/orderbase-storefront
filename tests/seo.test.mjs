@@ -17,9 +17,9 @@ test('the sitemaps and llms files come from the admin at the addresses seo.md na
 });
 
 test('the admin addresses open the page that shows them, Arabic included', () => {
-  assert.equal(bridge('/eg-en', 'eg'), '/standard/index.html');
+  assert.equal(bridge('/eg-en', 'eg'), '/standard/index.html?lang=en');
   assert.equal(bridge('/eg-ar/', 'eg'), '/standard/index.html?lang=ar');
-  assert.equal(bridge('/eg-en/products/red-velvet', 'eg'), '/standard/product.html?id=red-velvet');
+  assert.equal(bridge('/eg-en/products/red-velvet', 'eg'), '/standard/product.html?id=red-velvet&lang=en');
   assert.equal(bridge('/eg-ar/categories/cakes', 'eg'), '/standard/shop.html?cat=cakes&lang=ar');
   assert.equal(bridge('/sa-en', 'eg'), null);
 });
@@ -100,6 +100,6 @@ test('an admin product address opens the product under the store\'s own id', asy
   try {
     const res = await handle(new Request(`${HOST}/torta-store/eg-en/products/red-velvet-royale`), env());
     assert.equal(res.status, 302);
-    assert.equal(res.headers.get('location'), `${HOST}/torta-store/standard/product.html?id=c02`);
+    assert.equal(res.headers.get('location'), `${HOST}/torta-store/standard/product.html?id=c02&lang=en`);
   } finally { undo(); }
 });
