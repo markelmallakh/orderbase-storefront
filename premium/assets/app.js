@@ -3354,7 +3354,7 @@ TortaLive.ready(function () {
         if (!fields[i].checkValidity()) { fields[i].scrollIntoView({ block: "center", behavior: "smooth" }); fields[i].reportValidity(); fields[i].focus({ preventScroll: true }); return false; }
       }
       if (selected("shiptype") === "pickup" && !state.storeName) { toast("Choose a store for pickup", "error"); openOverlay("storepicker"); return false; }
-      if (selected("date") === "later" && $('[data-opt-meta="later"]').classList.contains("optrow__meta--prompt")) { toast("Pick a delivery date & time", "error"); openOverlay("schedule"); return false; }
+      if (selected("shiptype") !== "pickup" && selected("date") === "later" && $('[data-opt-meta="later"]').classList.contains("optrow__meta--prompt")) { toast("Pick a delivery date & time", "error"); openOverlay("schedule"); return false; }
       if (cartLines().some(function (l) { return l.p.soldOut; })) { toast("Something in your cart just sold out — remove it to continue", "error"); return false; }
       if ((hasCake() || hasBuild()) && selected("shiptype") !== "pickup" && state.cakeEarliest && (selected("date") !== "later" || !state.slot || new Date(state.slot.start) < state.cakeEarliest)) {
         toast(hasCake() ? "A custom cake needs " + (state.cakeLead || 48) + " hours’ notice. Pick a later delivery time." : "Your box needs " + (state.cakeLead || 24) + " hours’ notice. Pick a later delivery time.", "error");
@@ -3376,7 +3376,7 @@ TortaLive.ready(function () {
       var order = {
         body: orderBody(ship, pay), totals: t, method: pay, gift: state.gift, promo: state.promo,
         ship: ship === "pickup" ? "Pickup — " + $('[data-opt-meta="pickup"]').textContent : "Delivery — " + $('[data-opt-meta="deliver"]').textContent,
-        when: selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
+        when: ship === "pickup" ? ((hasCake() || hasBuild()) && cakePickupAt() ? whenText(cakePickupAt()) : "Ready in 30 minutes") : selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
         lines: Store.cart(), bundles: Store.bundles(), cakes: Store.cakes(), builds: Store.builds(), giftcards: Store.giftCards(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
       };
       var btn = $("[data-checkout-submit]");
