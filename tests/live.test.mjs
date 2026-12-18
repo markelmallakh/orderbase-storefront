@@ -217,6 +217,15 @@ test('the cake builder is linked only while it has something to build', async ()
   assert.equal(down.window.TortaData.CAKE, null);
 });
 
+test('only builders with sizes are offered; when the list cannot be read there are none', async () => {
+  const some = load({ ...API, 'public/builders': { data: [{ key: 'gift-box', name: 'Gift Box', sizeCount: 3 }, { key: 'empty-tray', name: 'Empty', sizeCount: 0 }] } });
+  await some.ready;
+  assert.deepEqual(some.window.TortaData.BUILDERS.map((b) => b.key), ['gift-box']);
+  const down = load({ ...API, 'public/builders': new Error('offline') });
+  await down.ready;
+  assert.equal(down.window.TortaData.BUILDERS.length, 0);
+});
+
 async function detailOf(description, more = {}) {
   const responses = { ...API, 'public/products/TORTA-C02': { data: { ...API['public/products?perPage=100'].data[0], description, ...more } } };
   const { window, ready } = load(responses, null, '/torta-store/standard/product.html', '?id=c02');

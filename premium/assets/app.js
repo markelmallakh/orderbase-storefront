@@ -525,6 +525,7 @@ TortaLive.ready(function () {
     var D = window.TortaData;
     return [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))
       .concat(D.CAKE ? [["build-cake.html", "Build your cake"]] : [])
+      .concat((D.BUILDERS || []).length ? [["builder.html", "Build a box"]] : [])
       .concat((D.BUNDLES || []).length ? [["bundles.html", "Bundles"]] : []).concat((D.GIFT_CARDS || []).length ? [["gift-card.html", "Gift cards"]] : []);
   }
   // Settings → General in the admin: the header's links, the footer, the logos (torta-live.js D.CONFIG).
@@ -1881,7 +1882,9 @@ TortaLive.ready(function () {
     var band = $("[data-build-band]"), D = window.TortaData;
     if (!band) return;
     var cakes = CATEGORIES.filter(function (c) { return c.slug === "cakes"; })[0];
-    var tiles = (D.CAKE ? [{ href: "build-cake.html", img: (cakes && cakes.img) || D.CAKE.image, tag: "Build your own", title: "Design your cake, step by step.", cta: "Build your cake" }] : []).concat(D.BUILD_TILES || []);
+    var tiles = (D.CAKE ? [{ href: "build-cake.html", img: (cakes && cakes.img) || D.CAKE.image, tag: "Build your own", title: "Design your cake, step by step.", cta: "Build your cake" }] : []).concat((D.BUILDERS || []).map(function (b) {
+      return { href: "builder.html?key=" + encodeURIComponent(b.key), img: b.image, tag: "Build your own", title: b.intro || b.name, cta: "Build your " + b.name.toLowerCase() };
+    }));
     if (!tiles.length) { band.remove(); return; }
     $("[data-build-tiles]", band).innerHTML = tiles.map(function (t) {
       return '<a class="promo-tile promo-tile--light" href="' + esc(t.href) + '">' + (t.img ? '<div class="ph ph--photo" data-obm="1"><img src="' + esc(t.img) + '" alt="" loading="lazy" decoding="async" class="is-loaded"></div>' : ph(false, { cls: "ph--dark" })) +
@@ -2516,6 +2519,138 @@ TortaLive.ready(function () {
           if (e.status === 403 || e.status === 404) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("star", "i-28") + '</div><h3>The cake builder is closed right now</h3><p class="muted">Have a look at our ready-made cakes meanwhile.</p><a class="btn btn--primary" href="shop.html?cat=cakes">Shop cakes</a></div>'; return; }
           fail(e);
         });
+    }
+    go();
+  };
+
+  // Box and tray builders (docs/api/builders.md): Oriental Tray, Kahk Box, Gift Box, Dessert Platter.
+  // The shopper picks a size and fills it, exactly, in the builder's steps; the admin prices the build.
+  // The basket can't take a build yet (the admin's next wave), so the page prices it and says so.
+  Pages.builder = function () {
+    var box = $("[data-builder]"), key = param("key"), q = TortaI18n.lang === "ar" ? "?lang=ar" : "";
+    var WHY = {
+      size_required: "Pick a size first.", portions_required: "Add something to fill it.", item_unknown: "One of your picks is no longer sold. Choose again.",
+      portion_not_step: "Each amount must be a whole step.", kind_repeated: "Each kind can be picked once.", not_full: "It isn’t full yet.", over_full: "That’s more than it holds.",
+      ribbon_required: "Pick a ribbon."
+    };
+    function wait() { box.innerHTML = '<div class="empty" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><p class="muted">Loading…</p></div>'; }
+    function fail(e) { box.innerHTML = '<div class="empty" role="alert"><div class="empty__icon">' + icon("alert", "i-28") + "</div><h3>We couldn’t load this page</h3><p class=\"muted\">" + esc(e.message) + '</p><button type="button" class="btn btn--secondary" data-retry>Try again</button></div>'; $("[data-retry]", box).addEventListener("click", go); }
+    function closed() { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>This builder is closed right now</h3><p class="muted">Have a look at the shop meanwhile.</p><a class="btn btn--primary" href="builder.html">See what you can build</a></div>'; }
+    function photo(src, ar) { return src ? '<div class="ph ph--photo" data-obm="1" style="aspect-ratio:' + (ar || "1/1") + '"><img class="is-loaded" src="' + esc(src) + '" alt="" loading="lazy"></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:' + (ar || "1/1") + ';display:grid;place-items:center">' + icon("box", "i-28") + "</div>"; }
+    // 250 → "250 g", 1500 → "1.5 kg"; pieces as they are
+    function amount(b, n) { return b.unit === "g" ? (n >= 1000 ? (n / 1000).toLocaleString("en-US") + " kg" : n + " g") : n + (n === 1 ? " piece" : " pieces"); }
+    function each(b, it) { return money(it.price) + (b.unit === "g" ? " / kg" : " each"); }
+    function list(all) {
+      if (!all.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>Nothing to build right now</h3><p class="muted">Have a look at the shop meanwhile.</p><a class="btn btn--primary" href="shop.html">Shop all products</a></div>'; return; }
+      box.innerHTML = '<div class="grid g-3">' + all.map(function (b) {
+        var href = "builder.html?key=" + encodeURIComponent(b.key);
+        return '<article class="pcard"><div class="pcard__media"><a href="' + href + '" class="pcard__img" tabindex="-1" aria-hidden="true">' + photo(b.image) + "</a></div>" +
+          '<div class="pcard__body"><a class="pcard__name" href="' + href + '">' + esc(b.name) + '</a><span class="pcard__meta">' + esc(b.intro || "") + "</span></div></article>";
+      }).join("") + "</div>";
+    }
+    function one(b) {
+      document.title = b.name + " — " + CONFIG.brand;
+      $("[data-page-title]").textContent = b.name;
+      var here = $("[data-crumb-here]"); if (here) here.innerHTML = '<a href="builder.html">Build your own</a>' + icon("right") + esc(b.name);
+      $("[data-page-lede]").textContent = b.intro || "";
+      if (!b.sizes.length || !b.items.length) { closed(); return; }
+      var st = { sizeId: b.sizes.length === 1 ? b.sizes[0].id : null, picks: {}, ribbonId: null, card: "", note: "" }, priced = null, priceErr = null, seq = 0, timer = null;
+      function size() { return b.sizes.filter(function (s) { return s.id === st.sizeId; })[0] || null; }
+      function filled() { var n = 0; Object.keys(st.picks).forEach(function (k) { n += st.picks[k]; }); return n; }
+      function need() {
+        var s = size(), n = filled();
+        if (!s) return "Pick a size";
+        if (n < s.capacity) return "Add " + amount(b, s.capacity - n) + " more";
+        if (b.ribbons.length && !st.ribbonId) return "Pick a ribbon";
+        return "";
+      }
+      function body() {
+        var out = { sizeId: st.sizeId, portions: b.items.filter(function (it) { return st.picks[it.id]; }).map(function (it) { return { itemId: it.id, amount: st.picks[it.id] }; }) };
+        if (b.ribbons.length) out.ribbonId = st.ribbonId;
+        if (b.card && st.card.trim()) out.card = st.card.trim();
+        if (b.note && st.note.trim()) out.note = st.note.trim();
+        return out;
+      }
+      function price() {
+        clearTimeout(timer); priced = null; priceErr = null;
+        var s = ++seq;
+        if (need()) { paintSum(); return; }
+        paintSum();
+        var want = body();
+        timer = setTimeout(function () {
+          LIVE.api("POST", "public/builders/" + encodeURIComponent(b.key) + "/price" + q, want).then(function (r) {
+            if (s !== seq) return; priced = r.data; paintSum();
+          }, function (e) {
+            if (s !== seq) return; priceErr = WHY[e.message] || e.message; paintSum();
+          });
+        }, 250);
+      }
+      function paintSteps() {
+        var s = size(), n = filled(), cap = s ? s.capacity : 0, html = "", k = 0;
+        html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + "</span>Size</div>" + '<div class="seg seg--sizes">' + b.sizes.map(function (x) {
+          return '<button type="button" data-b-size="' + x.id + '"' + (x.id === st.sizeId ? ' class="is-active" aria-pressed="true"' : ' aria-pressed="false"') + "><span>" + esc(x.name) + "</span><small>" + (b.guests && x.guests ? "For " + x.guests + " guests · " : "") + esc(amount(b, x.capacity)) + " · " + money(x.price) + "</small></button>";
+        }).join("") + "</div></section>";
+        if (s) {
+          var groups = [], by = {};
+          b.items.forEach(function (it) { var g = it.group || ""; if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(it); });
+          html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + '</span>Fill it <span>· ' + esc(amount(b, n)) + " of " + esc(amount(b, cap)) + "</span></div>" +
+            '<div class="bld-meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + cap + '" aria-valuenow="' + n + '"><i style="width:' + Math.min(100, Math.round(n / cap * 100)) + '%"></i></div>' +
+            groups.map(function (g) {
+              return (g && groups.length > 1 ? '<h4 class="bld-group">' + esc(g) + "</h4>" : "") + '<div class="bld-items">' + by[g].map(function (it) {
+                var have = st.picks[it.id] || 0;
+                return '<div class="bld-item">' + photo(it.image) + '<div class="bld-item__text"><b>' + esc(it.name) + "</b><small class=\"muted\">" + each(b, it) + "</small></div>" +
+                  '<div class="qty qty--sm"><button type="button" data-b-dec="' + it.id + '" aria-label="Less ' + esc(it.name) + '"' + (have ? "" : " disabled") + ">" + icon("minus", "i-16") + "</button><span>" + esc(have ? amount(b, have) : "0") + '</span><button type="button" data-b-inc="' + it.id + '" aria-label="More ' + esc(it.name) + '"' + (n + b.step <= cap ? "" : " disabled") + ">" + icon("plus", "i-16") + "</button></div></div>";
+              }).join("") + "</div>";
+            }).join("") + "</section>";
+          if (b.ribbons.length) html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + "</span>Ribbon</div>" + '<div class="seg seg--sizes">' + b.ribbons.map(function (x) {
+            return '<button type="button" data-b-ribbon="' + x.id + '"' + (x.id === st.ribbonId ? ' class="is-active" aria-pressed="true"' : ' aria-pressed="false"') + "><span>" + esc(x.name) + "</span><small>" + (x.price ? "+ " + money(x.price) : "Included") + "</small></button>";
+          }).join("") + "</div></section>";
+          if (b.card) html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + '</span>Card message <span>· optional</span></div><label class="field"><textarea class="input" rows="2" maxlength="200" data-b-text="card" aria-label="Card message" placeholder="Happy Eid!">' + esc(st.card) + "</textarea></label></section>";
+          if (b.note) html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + '</span>A note for us <span>· optional</span></div><label class="field"><textarea class="input" rows="2" maxlength="200" data-b-text="note" aria-label="A note for us" placeholder="Less syrup, please">' + esc(st.note) + "</textarea></label></section>";
+        }
+        $("[data-b-steps]", box).innerHTML = html;
+      }
+      function paintSum() {
+        var sum = $("[data-b-sum]", box), wantMore = need(), s = size();
+        sum.innerHTML = '<div class="cake-sum__pic">' + (s && s.image ? '<img src="' + esc(s.image) + '" alt="">' : b.image ? '<img src="' + esc(b.image) + '" alt="">' : icon("box", "i-28")) + "</div>" +
+          "<h3>" + esc(priced ? priced.name : b.name) + "</h3>" +
+          (priced ? '<div class="cake-sum__lines">' + (priced.size ? '<div class="row between"><span><small class="muted">Size</small><b>' + esc(priced.size.name) + "</b></span><span>" + money(priced.size.price) + "</span></div>" : "") +
+            priced.lines.map(function (l) { return '<div class="row between"><span><small class="muted">' + esc(amount(b, l.amount)) + "</small><b>" + esc(l.name) + "</b></span><span>" + money(l.price) + "</span></div>"; }).join("") +
+            (priced.ribbon ? '<div class="row between"><span><small class="muted">Ribbon</small><b>' + esc(priced.ribbon.name) + "</b></span><span>" + (priced.ribbon.price ? money(priced.ribbon.price) : "") + "</span></div>" : "") + "</div>" +
+            '<div class="row between cake-sum__total"><span>Price</span><b>' + money(priced.unitPrice) + "</b></div>"
+          : wantMore ? '<p class="muted">' + esc(wantMore) + " to see the price.</p>"
+          : priceErr ? '<p class="text-error" role="alert">' + esc(priceErr) + "</p>"
+          : '<p class="muted" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span> Working out the price…</p>') +
+          // The admin's basket and orders don't take a build yet: say so, never pretend it was added
+          '<button type="button" class="btn btn--primary btn--lg btn--block" disabled aria-describedby="bld-soon">Add to cart · coming soon</button>' +
+          '<p class="muted cake-sum__note" id="bld-soon">' + icon("clock", "i-16") + "<span><span>Ordering a build online is coming soon.</span> <span>Made to order: " + (b.leadTimeHours || 24) + " hours’ notice.</span></span></p>";
+      }
+      box.innerHTML = '<div class="cake"><div class="cake__steps" data-b-steps></div><aside class="cake__sum" data-b-sum aria-live="polite"></aside></div>';
+      paintSteps(); price();
+      box.addEventListener("click", function (e) {
+        var sz = e.target.closest("[data-b-size]"), inc = e.target.closest("[data-b-inc]"), dec = e.target.closest("[data-b-dec]"), rb = e.target.closest("[data-b-ribbon]");
+        if (sz) {
+          st.sizeId = +sz.dataset.bSize;
+          // A smaller size keeps what still fits, from the first pick on
+          var cap = size().capacity, used = 0;
+          b.items.forEach(function (it) { var a = st.picks[it.id] || 0; if (!a) return; var keep = Math.min(a, Math.floor((cap - used) / b.step) * b.step); if (keep > 0) { st.picks[it.id] = keep; used += keep; } else delete st.picks[it.id]; });
+        }
+        if (inc) { var id = +inc.dataset.bInc; if (filled() + b.step <= size().capacity) st.picks[id] = (st.picks[id] || 0) + b.step; }
+        if (dec) { var di = +dec.dataset.bDec; st.picks[di] = Math.max(0, (st.picks[di] || 0) - b.step); if (!st.picks[di]) delete st.picks[di]; }
+        if (rb) st.ribbonId = +rb.dataset.bRibbon;
+        if (sz || inc || dec || rb) { paintSteps(); price(); }
+      });
+      box.addEventListener("input", function (e) {
+        var f = e.target.closest("[data-b-text]"); if (!f) return;
+        st[f.dataset.bText] = f.value.slice(0, 200);
+        price();
+      });
+    }
+    function go() {
+      wait();
+      LIVE.api("GET", "public/builders" + (key ? "/" + encodeURIComponent(key) : "") + q).then(function (r) {
+        if (key) { var b = r.data; b.sizes = b.sizes || []; b.items = b.items || []; b.ribbons = b.ribbons || []; one(b); } else list(r.data || []);
+      }, function (e) { if (key && e.status === 404) { closed(); return; } fail(e); });
     }
     go();
   };

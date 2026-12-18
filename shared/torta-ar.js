@@ -946,3 +946,29 @@ Object.assign(window.TortaAR, {
   "This branch doesn’t make custom cakes. Choose another branch.": "هذا الفرع لا يصنع التورتات الخاصة. اختر فرعًا آخر.",
   "A custom cake needs more notice. Pick a later time.": "التورتة الخاصة تحتاج وقتًا أطول. اختر موعدًا لاحقًا."
 });
+// Box and tray builders
+Object.assign(window.TortaAR, {
+  "Build a box": "اصنع علبتك", "Build your own — Torta Pâtisserie": "اصنعها بنفسك — Torta Pâtisserie", "Build your {}": "اصنع {}",
+  "Trays, boxes and platters you fill yourself, priced as you pick.": "صواني وعلب وأطباق تملؤها بنفسك، وسعرها يظهر مع كل اختيار.",
+  "Fill it": "املأها", "Ribbon": "الشريطة", "Card message": "رسالة الكارت", "A note for us": "ملاحظة لنا",
+  "Less syrup, please": "شربات أقل من فضلك", "Happy Eid!": "عيد سعيد!",
+  "Add to cart · coming soon": "أضف إلى السلة · قريبًا", "Ordering a build online is coming soon.": "طلب العلب التي تصنعها بنفسك أونلاين قريبًا.",
+  "Made to order: 24 hours’ notice.": "تُصنع حسب الطلب: نحتاج 24 ساعة مسبقًا.",
+  "Pick a size": "اختر الحجم", "Pick a ribbon": "اختر الشريطة", "Pick a ribbon to see the price.": "اختر الشريطة لترى السعر.",
+  "Add 12 pieces more to see the price.": "أضف 12 قطعة أخرى لترى السعر.", "Add 1 piece more to see the price.": "أضف 1 قطعة أخرى لترى السعر.",
+  "Add 250 g more to see the price.": "أضف 250 جم أخرى لترى السعر.", "Add 1.5 kg more to see the price.": "أضف 1.5 كجم أخرى لترى السعر.",
+  "Working out the price…": "جارٍ حساب السعر…", "Loading…": "جارٍ التحميل…",
+  "Pick a size first.": "اختر الحجم أولًا.", "Add something to fill it.": "أضف شيئًا لتملأها.",
+  "One of your picks is no longer sold. Choose again.": "أحد اختياراتك لم يعد متاحًا. اختر من جديد.",
+  "Each amount must be a whole step.": "كل كمية يجب أن تكون خطوة كاملة.", "Each kind can be picked once.": "كل صنف يُختار مرة واحدة.",
+  "It isn’t full yet.": "لم تمتلئ بعد.", "That’s more than it holds.": "هذا أكثر مما تتسع له.", "Pick a ribbon.": "اختر الشريطة.",
+  "This builder is closed right now": "هذه الخدمة مغلقة حاليًا", "Have a look at the shop meanwhile.": "ألقِ نظرة على المتجر في الوقت الحالي.",
+  "See what you can build": "شاهد ما يمكنك صنعه", "Nothing to build right now": "لا يوجد ما يمكن صنعه حاليًا",
+  "12 pieces": "12 قطعة", "1 piece": "1 قطعة", "250 g": "250 جم", "1.5 kg": "1.5 كجم",
+  "EGP 25 each": "25 ج.م للقطعة", "EGP 400 / kg": "400 ج.م / كجم",
+  "12 pieces · EGP 60": "12 قطعة · 60 ج.م", "250 g · EGP 60": "250 جم · 60 ج.م", "1.5 kg · EGP 60": "1.5 كجم · 60 ج.م",
+  "For 10 guests · 12 pieces · EGP 60": "لـ 10 ضيوف · 12 قطعة · 60 ج.م", "For 10 guests · 250 g · EGP 60": "لـ 10 ضيوف · 250 جم · 60 ج.م",
+  "For 10 guests · 1.5 kg · EGP 60": "لـ 10 ضيوف · 1.5 كجم · 60 ج.م",
+  "· 12 pieces of 24 pieces": "· 12 قطعة من 24 قطعة", "· 250 g of 500 g": "· 250 جم من 500 جم",
+  "· 250 g of 1.5 kg": "· 250 جم من 1.5 كجم", "· 1.5 kg of 2.5 kg": "· 1.5 كجم من 2.5 كجم"
+});
