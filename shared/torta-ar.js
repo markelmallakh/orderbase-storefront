@@ -1035,3 +1035,19 @@ Object.assign(window.TortaAR, {
   "More questions": "أسئلة أخرى",
   "No questions answered here yet.": "لا توجد أسئلة مُجاب عنها هنا بعد."
 });
+// Reviews, ratings, Food labels and collections (shared/torta-reviews.js)
+Object.assign(window.TortaAR, {
+  "Your rating": "تقييمك", "Title (optional)": "العنوان (اختياري)", "Your review": "مراجعتك",
+  "We read every review before it appears on the page.": "نقرأ كل مراجعة قبل أن تظهر على الصفحة.",
+  "Send review": "إرسال المراجعة", "Pick 1 to 5 stars.": "اختر من 1 إلى 5 نجوم.",
+  "Say a few words about it.": "اكتب بضع كلمات عنه.",
+  "Thanks! Your review will appear once we have read it.": "شكرًا! ستظهر مراجعتك بعد أن نقرأها.",
+  "Your review of this product is waiting for approval.": "مراجعتك لهذا المنتج بانتظار الموافقة.",
+  "You have already reviewed this product.": "لقد كتبت مراجعة لهذا المنتج من قبل.",
+  "1 star": "نجمة واحدة", "2 stars": "2 نجوم",
+  "Dietary": "النظام الغذائي", "Nutrition": "القيمة الغذائية", "Per 100 g": "لكل 100 جم",
+  "Per serving": "لكل حصة", "Per serving (80 g)": "لكل حصة (80 جم)", "Checked against the pack": "مطابقة للعبوة",
+  "Collection": "مجموعة", "Rate this order": "قيّم هذا الطلب", "Rate order": "قيّم الطلب",
+  "Anything to tell us? (optional)": "هل تود إخبارنا بشيء؟ (اختياري)", "Send rating": "إرسال التقييم",
+  "Thanks for rating your order.": "شكرًا لتقييم طلبك."
+});

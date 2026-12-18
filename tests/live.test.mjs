@@ -337,3 +337,55 @@ test('the shopper’s country rides on every call; one the admin no longer has i
   assert.equal(gone.reloads.length, 1);
 });
 
+test('a badge carries the colours the admin gave it; one with none keeps the store\'s look', async () => {
+  const rv = API['public/products?perPage=100'].data[0];
+  const responses = { ...API, 'public/products?perPage=100': { data: [{ ...rv, badge: { name: 'New', textColor: '#ffffff', backgroundColor: '#e11d48' } }] } };
+  const { window, ready } = load(responses);
+  await ready;
+  assert.equal(window.TortaData.PRODUCTS[0].badge, 'New');
+  assert.deepEqual(plainJson(window.TortaData.PRODUCTS[0].badgeStyle), { bg: '#e11d48', text: '#ffffff' });
+  const plain = load({ ...API, 'public/products?perPage=100': { data: [{ ...rv, badge: { name: 'New' } }] } });
+  await plain.ready;
+  assert.equal(plain.window.TortaData.PRODUCTS[0].badgeStyle, null);
+});
+
+test('a product page carries its dietary flags, nutrition and star counts', async () => {
+  const nutrition = { complete: true, servingSizeG: 80, servingsPerPack: 4, rows: [{ slug: 'energy', name: 'Energy', unit: 'kcal', per100: 410, perServing: 328 }] };
+  const ratingCounts = { 5: 3, 4: 1, 3: 0, 2: 0, 1: 1 };
+  const p = await detailOf('<p>x</p>', { dietary: [{ slug: 'halal', name: 'Halal', icon: null }], nutrition, ratingCounts });
+  assert.deepEqual(plainJson(p.dietary), [{ slug: 'halal', name: 'Halal', icon: null }]);
+  assert.deepEqual(plainJson(p.nutrition), nutrition);
+  assert.deepEqual(plainJson(p.ratingCounts), ratingCounts);
+});
+
+const HOME = {
+  ...API,
+  'public/testimonials': { data: [{ id: 1, name: 'Sara A.', handle: '@sara', platform: 'instagram', rating: 5, comment: 'Best kahk in Cairo', image: null }] },
+  'public/collections': {
+    data: [
+      { id: 2, slug: 'eid', name: 'Eid', description: 'For the feast', productCount: 2, productIds: [44, 999] },
+      { id: 3, slug: 'gone', name: 'Gone', description: null, productCount: 1, productIds: [999] },
+    ],
+  },
+};
+
+test('the home page reads testimonials from UGC Reviews and nothing made up stands in', async () => {
+  const { window, ready } = load(HOME);
+  await ready;
+  assert.deepEqual(plainJson(window.TortaData.REVIEWS), [{ name: 'Sara A.', text: 'Best kahk in Cairo', rating: 5, meta: '@sara' }]);
+  const none = load({ ...HOME, 'public/testimonials': new Error('down') });
+  await none.ready;
+  assert.deepEqual(plainJson(none.window.TortaData.REVIEWS), []);
+});
+
+test('a collection shelves the products the catalogue holds; one with none of them is left out', async () => {
+  const { window, ready } = load(HOME);
+  await ready;
+  assert.deepEqual(plainJson(window.TortaData.COLLECTIONS), [{ id: 2, slug: 'eid', name: 'Eid', description: 'For the feast', products: ['c02'] }]);
+});
+
+test('testimonials and collections are read on the home page only', async () => {
+  const { calls, ready } = load(HOME, null, '/torta-store/standard/shop.html');
+  await ready;
+  assert.ok(!calls.some((c) => c.path === 'public/testimonials' || c.path === 'public/collections'));
+});

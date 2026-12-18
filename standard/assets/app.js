@@ -1383,6 +1383,12 @@ TortaLive.ready(function () {
   }
   // Dashboard hooks: heart → wishlist, badge → badges, stars → reviews, +/chevron → quickAdd (data-feat);
   // a sold-out product shows a label instead of the add widget
+  // The admin's colours for its badge (Catalog → Callouts); a flash sale's "-20%" keeps the store's own
+  function badgeCss(p) {
+    var c = p.badgeStyle;
+    if (!c || /^-\d+%$/.test(p.badge)) return "";
+    return "background:" + c.bg + (c.text ? ";color:" + c.text : "");
+  }
   function badgeClass(b) { return b === "Sale" || /^-\d+%$/.test(b) ? "pill--error" : b === "New" ? "pill--brand" : "pill--warn"; }
   function cardHTML(p) {
     var badgeCls = badgeClass(p.badge);
@@ -1390,7 +1396,7 @@ TortaLive.ready(function () {
       '<div class="pcard__media">' +
       '<a href="product.html?id=' + p.id + '" class="pcard__img" tabindex="-1" aria-hidden="true">' + ph(false, { ar: "1 / 1" }) + "</a>" +
       '<button type="button" class="pcard__fav card__fav" data-fav="' + p.id + '" data-feat="wishlist" aria-label="Save ' + esc(p.name) + '">' + icon("heart", "i-18") + "</button>" +
-      (p.badge ? '<span class="pcard__badge pill ' + badgeCls + " callout callout--" + String(p.badge).toLowerCase().replace(/[^a-z]+/g, "") + '" data-feat="badges">' + p.badge + "</span>" : "") +
+      (p.badge ? '<span class="pcard__badge pill ' + badgeCls + " callout callout--" + String(p.badge).toLowerCase().replace(/[^a-z]+/g, "") + '"' + (badgeCss(p) ? ' style="' + esc(badgeCss(p)) + '"' : "") + ' data-feat="badges">' + p.badge + "</span>" : "") +
       (p.soldOut ? '<span class="pcard__soldout">Sold out</span>' : widgetHTML(p)) + "</div>" +
       '<div class="pcard__body">' + priceHTML(p) +
       '<a class="pcard__name" href="product.html?id=' + p.id + '">' + esc(p.name) + "</a>" +
@@ -1828,16 +1834,18 @@ TortaLive.ready(function () {
     if (!list.length) return;
     /* Basic (free) template: a plain static row of three reviews, no carousel */
     var star = icon("star");
+    // The stars the reviewer gave; none when the admin has no rating for it
+    var starRow = function (r) { var n = Math.round(r.rating || 0), out = ""; for (var k = 1; k <= 5 && n; k++) out += k <= n ? star : icon("staro"); return out; };
     grid.classList.add("reviews-plain");
     grid.innerHTML = list.slice(0, 3).map(function (r) {
-      return '<figure class="review"><span class="stars">' + star + star + star + star + star + "</span><p>“" + esc(r.text) + "”</p>" +
+      return '<figure class="review"><span class="stars">' + starRow(r) + "</span><p>“" + esc(r.text) + "”</p>" +
         '<figcaption class="review__who"><b>' + esc(r.name || "") + "</b>" + (r.meta ? "<small>" + esc(r.meta) + "</small>" : "") + "</figcaption></figure>";
     }).join("");
     if (grid) return;
     var wrap = document.createElement("div"); wrap.className = "tcar"; wrap.setAttribute("aria-roledescription", "carousel");
     wrap.innerHTML = '<div class="tcar__stage">' + list.map(function (r, i) {
       var col = i % 6; if (i === list.length - 1 && col === 0) col = 3;   // never two of the same colour side by side when it wraps
-      return '<figure class="tcar__card tcar__card--' + col + '" aria-hidden="true"><span class="tcar__stars">' + star + star + star + star + star + "</span>" +
+      return '<figure class="tcar__card tcar__card--' + col + '" aria-hidden="true"><span class="tcar__stars">' + starRow(r) + "</span>" +
         "<blockquote>“" + esc(r.text) + "”</blockquote><figcaption>" + esc(r.name || "") + (r.meta ? "<small>" + esc(r.meta) + "</small>" : "") + "</figcaption></figure>";
     }).join("") + '</div><div class="tcar__nav"><button type="button" class="pop-arrow" data-tcar-prev aria-label="Previous review">' + icon("left", "i-18") + '</button><button type="button" class="pop-arrow" data-tcar-next aria-label="Next review">' + icon("right", "i-18") + "</button></div>";
     grid.replaceWith(wrap);
@@ -2175,7 +2183,7 @@ TortaLive.ready(function () {
     $("[data-p-rating]").innerHTML = p.reviews ? icon("star") + p.rating.toFixed(1) + " · " + p.reviews + " review" + (p.reviews > 1 ? "s" : "") : "No reviews yet";
     var desc = $("[data-p-short]"); if (desc) desc.textContent = p.short || p.desc || "";
     $("[data-p-fav]").dataset.fav = p.id;
-    if (p.badge) { var b = $("[data-p-badge]"); b.textContent = p.badge; b.className = "pill " + badgeClass(p.badge); b.hidden = false; }
+    if (p.badge) { var b = $("[data-p-badge]"); b.textContent = p.badge; b.className = "pill " + badgeClass(p.badge); b.hidden = false; b.style.cssText = badgeCss(p); }
     // Flash sale: the discount is already in the price (TortaCtl.products()); label it with its category and percent
     var fl = flashInfo(), fBox = $(".pdp-flash");
     if (fBox) {
@@ -2198,11 +2206,13 @@ TortaLive.ready(function () {
         '<div class="tn__block"><h3 class="tn__h">Allergens</h3>' + (alg.length ? '<div class="tn__chips">' + alg.map(function (a) { return '<span class="tn__chip">' + icon("alert", "i-16") + esc(a) + "</span>"; }).join("") + "</div>" : '<p class="muted">No major allergens.</p>') +
         '<p class="tn__note">Made in a kitchen that also handles nuts, milk, eggs, soy and wheat.</p></div>' +
         '<div class="tn__block tn__kcal"><h3 class="tn__h">Energy</h3>' + (p.kcal ? "<b>" + p.kcal + '</b><span>kcal per serving</span>' : '<span class="muted">Varies with the treats in the box</span>') + "</div>";
+      // Dietary flags and the nutrition panel from Food labels (shared/torta-reviews.js)
+      if (window.TortaReviews) TortaReviews.labels(ingBox, p);
     }
     // Reviews: summary + cards (this product's reviews first)
     var revSum = $("[data-rev-sum]"), revList = $("[data-rev-list]");
     if (revSum && revList) {
-      var dist = [5, 4, 3, 2, 1].map(function (st) { var share = st === 5 ? .64 : st === 4 ? .24 : st === 3 ? .08 : st === 2 ? .03 : .01; return [st, Math.round(p.reviews * share)]; });
+      var rc = p.ratingCounts || {}, dist = [5, 4, 3, 2, 1].map(function (st) { return [st, rc[st] || 0]; });
       revSum.innerHTML = '<b class="previews__avg">' + p.rating.toFixed(1) + '</b><span class="stars">' + [1, 2, 3, 4, 5].map(function (k) { return icon(k <= Math.round(p.rating) ? "star" : "staro", "i-18"); }).join("") + '</span><small>Based on ' + p.reviews + " reviews</small>" +
         '<div class="previews__bars">' + dist.map(function (d) { return '<div class="previews__bar"><span>' + d[0] + icon("star", "i-16") + '</span><span class="previews__track"><span style="width:' + (p.reviews ? d[1] / p.reviews * 100 : 0) + '%"></span></span><small>' + d[1] + "</small></div>"; }).join("") + "</div>";
       var R = ((window.OB_STORE && window.OB_STORE.reviews) || []).slice().sort(function (x, y) { return (y.meta === p.name ? 1 : 0) - (x.meta === p.name ? 1 : 0); });
@@ -2210,7 +2220,7 @@ TortaLive.ready(function () {
         var nm = r.name || "Customer", tx = r.text || "";
         return '<figure class="previews__card previews__card--' + (i % 4) + '"><span class="stars">' + [1, 2, 3, 4, 5].map(function (k) { return icon(k <= (r.rating || 5) ? "star" : "staro", "i-16"); }).join("") + "</span><blockquote>“" + esc(tx) + '”</blockquote><figcaption><span class="previews__av">' + esc(nm.charAt(0)) + "</span><span><b>" + esc(nm) + "</b><small>" + esc(r.meta ? "Ordered " + r.meta : "Verified buyer") + "</small></span></figcaption></figure>";
       }).join("");
-      var wr = $("[data-write-review]"); if (wr) wr.addEventListener("click", function () { toast("Reviews open after your order is delivered"); });
+      var wr = $("[data-write-review]"); if (wr) wr.addEventListener("click", function () { if (window.TortaReviews) TortaReviews.write(p); });
     }
 
     // Gallery: one illustration per product
@@ -4399,7 +4409,7 @@ TortaLive.ready(function () {
   })();
   // Claim pills scroll by -50%: repeat each row once so the loop is seamless
   $$("[data-claims]").forEach(function (r) { if (!r.dataset.looped) { r.dataset.looped = "1"; r.innerHTML += r.innerHTML; } });
-  window.OB = { CONFIG: CONFIG, PRODUCTS: PRODUCTS, Store: Store, money: money, toast: toast, openOverlay: openOverlay, closeOverlay: closeOverlay, cardHTML: cardHTML };
+  window.OB = { CONFIG: CONFIG, PRODUCTS: PRODUCTS, Store: Store, money: money, toast: toast, icon: icon, openOverlay: openOverlay, closeOverlay: closeOverlay, cardHTML: cardHTML };
   // For the shared modules drawn after this one (shared/torta-content.js)
   window.TortaUI = { toast: toast, hydrateIcons: hydrateIcons };
   function boot() {

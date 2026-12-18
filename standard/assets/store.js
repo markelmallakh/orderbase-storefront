@@ -46,7 +46,8 @@ TortaLive.ready(function () {
       tone: p.tone || "", cutout: p.cleanCut ? src(p.cutout) : "",
       apiId: p.apiId, sku: p.sku, art: p.art, subSlug: p.subSlug || "",
       related: p.related, extras: p.extras, options: p.options,
-      aiImages: srcs(p.aiImages), benefits: p.benefits || [], howToStore: p.howToStore || [], faqs: p.faqs || [], facts: p.facts || []
+      aiImages: srcs(p.aiImages), benefits: p.benefits || [], howToStore: p.howToStore || [], faqs: p.faqs || [], facts: p.facts || [],
+      badgeStyle: p.badgeStyle || null, dietary: p.dietary || [], nutrition: p.nutrition || null, ratingCounts: p.ratingCounts || null
     };
     if (p.sizes) { q.sizes = p.sizes.slice(); q.sizeX = (p.sizeX || []).slice(); q.sizeIds = (p.sizeIds || []).slice(); }
     return q;
@@ -56,7 +57,7 @@ TortaLive.ready(function () {
 
   var reviews = (D.REVIEWS || []).map(function (r) {
     var p = D.PRODUCTS.filter(function (x) { return x.id === r.product; })[0];
-    return { name: r.name, text: r.text, rating: r.rating, meta: p ? p.name : "" };
+    return { name: r.name, text: r.text, rating: r.rating, meta: r.meta || (p ? p.name : "") };
   });
 
   // Banners: TortaData.BANNERS as a list (strings or { src, kind: "hero"|"promo", link, alt })

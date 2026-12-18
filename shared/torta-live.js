@@ -131,6 +131,8 @@
       cat: a.category ? a.category.slug : "", sub: a.subcategory ? a.subcategory.name : "", subSlug: a.subcategory ? a.subcategory.slug : "",
       price: a.price, old: a.oldPrice || 0, rating: a.rating || 0, reviews: a.reviewCount || 0,
       badge: a.badge ? a.badge.name : "", short: a.short || "", desc: "", allergens: [], kcal: 0,
+      // The badge's colours as the admin set them (Catalog → Callouts), not the store's own rule
+      badgeStyle: a.badge && a.badge.backgroundColor ? { bg: a.badge.backgroundColor, text: a.badge.textColor || "" } : null,
       tone: d.tone || "", art: d.art, layers: d.layers || [],
       img: a.image || "", cutout: a.cutout || "", cleanCut: !!a.cutout,
       soldOut: !a.inStock, flash: !!a.flashSaleId
@@ -162,6 +164,11 @@
     }).filter(function (f) { return f.name && f.values.length; });
     q.allergens = a.allergenStatus === "declared" ? (a.allergens || []).map(function (x) { return x.name; }) : [];
     q.kcal = a.kcal || 0;
+    // Food labels: the dietary flags a person declared, and the nutrition panel as typed (null: none)
+    q.dietary = (a.dietary || []).filter(function (f) { return f && f.name; });
+    q.nutrition = a.nutrition && (a.nutrition.rows || []).length ? a.nutrition : null;
+    // Every approved review by its stars, for the bars beside the reviews
+    q.ratingCounts = a.ratingCounts || null;
     // The four the admin chose for "You may also like" (else the same subcategory's), and the
     // extras a shopper can add to each unit, grouped with their minimum and maximum picks
     q.related = (a.related || []).map(function (r) { return storeId(r.sku, r.slug || r.id); });
@@ -255,6 +262,9 @@
     var live = banners(r.banners.data || []);
     if (live.length) D.BANNERS = live;
     D.FLASH = r.flash.data;
+    // Without the admin's word the store shows no quotes of its own: the home page reads the
+    // approved UGC reviews (testimonials), a product page its approved reviews
+    D.REVIEWS = (r.testimonials || []).map(function (t) { return { name: t.name, text: t.comment, rating: t.rating, meta: t.handle || "" }; });
     if (r.detail) {
       var id = storeId(r.detail.data.sku, r.detail.data.slug);
       D.PRODUCTS.forEach(function (p) { if (p.id === id) withDetail(p, r.detail.data); });
@@ -286,8 +296,9 @@
     var id = new URLSearchParams(location.search).get("id");
     return id ? (/^[a-z]\d{2}$/i.test(id) ? "TORTA-" + id.toUpperCase() : id) : null;
   }
+  function onHome() { return /\/(index\.html)?$/.test(location.pathname); }
   function loadCatalogue() {
-    var detail = productParam();
+    var detail = productParam(), home = onHome();
     return Promise.all([
       get("public/store"), get("public/categories"), get("public/products?perPage=100"),
       get("public/branches"), get("public/banners"), get("public/flash-sale"),
@@ -303,9 +314,19 @@
       // Build your own cake: linked from the menu and home only while the builder has something to build
       get("public/custom-cake/options").catch(function () { return null; }),
       // The box and tray builders the admin has switched on (docs/api/builders.md §1)
-      get("public/builders").catch(function () { return null; })
+      get("public/builders").catch(function () { return null; }),
+      // Home only: Reviews → UGC Reviews as testimonials, and Catalog → Collections as shelves.
+      // Either failing leaves its section out; the rest of the page still works.
+      home ? get("public/testimonials").catch(function () { return null; }) : null,
+      home ? get("public/collections").catch(function () { return null; }) : null
     ]).then(function (x) {
-      applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
+      applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6], testimonials: x[13] ? x[13].data : [] });
+      // Each collection's products by the store's own ids, those the catalogue holds
+      var byApi = {};
+      D.PRODUCTS.forEach(function (p) { byApi[p.apiId] = p.id; });
+      D.COLLECTIONS = (x[14] ? x[14].data || [] : []).map(function (c) {
+        return { id: c.id, slug: c.slug, name: c.name, description: c.description || "", products: (c.productIds || []).map(function (i) { return byApi[i]; }).filter(Boolean) };
+      }).filter(function (c) { return c.products.length; });
       D.LOYALTY = x[7] ? x[7].data : null;
       D.BUNDLES = (x[8] ? x[8].data : []).map(bundle);
       D.GIFT_CARDS = x[9] && !pluginOff("gift-cards") ? x[9].data : [];
