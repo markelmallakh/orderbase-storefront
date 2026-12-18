@@ -28,6 +28,16 @@ const KEYED = [
   ['GET', /^\/loyalty\/products$/],
 ];
 
+/**
+ * The catalogue's open doors are reads, with two exceptions: pricing a cake
+ * or a box the shopper is building. Both are open in the API too (no key):
+ * the server prices what it is sent and stores nothing.
+ */
+const PUBLIC_POSTS = [
+  /^\/custom-cake\/price$/,
+  /^\/builders\/[a-z0-9-]{1,40}\/price$/,
+];
+
 const SHOP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
@@ -43,10 +53,18 @@ export async function proxy(request, env, path, search) {
   const method = request.method;
 
   if (path.startsWith('/public/')) {
+    const rest = path.slice('/public'.length);
+    if (method === 'POST' && PUBLIC_POSTS.some((p) => p.test(rest))) {
+      const body = await request.text();
+      if (body.length > 20000) return json(413, { message: 'Too large.' });
+      return pass(`${base}/public/${cc}${rest}${search}`, {
+        method,
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body,
+      });
+    }
     if (method !== 'GET') return json(405, { message: 'Method not allowed' });
-    return pass(`${base}/public/${cc}${path.slice('/public'.length)}${search}`, {
-      method,
-    });
+    return pass(`${base}/public/${cc}${rest}${search}`, { method });
   }
 
   if (path.startsWith('/shop/')) {

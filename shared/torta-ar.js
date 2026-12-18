@@ -914,3 +914,35 @@ Object.assign(window.TortaAR, {
   "Branch photo": "صورة الفرع", "Branch": "الفرع", "Call": "اتصل", "Directions": "الاتجاهات", "Product image 1": "صورة المنتج 1",
   "e.g. Happy birthday, Salma!": "مثلاً: كل سنة وإنتي طيبة يا سلمى!", "Switch to English": "Switch to English"
 });
+// Build your own cake (build-cake.html, the cart and the checkout)
+Object.assign(window.TortaAR, {
+  "Build your cake": "اصنع تورتتك", "Build your own cake": "اصنع تورتتك بنفسك", "Build your own cake — Torta Pâtisserie": "اصنع تورتتك بنفسك — Torta Pâtisserie",
+  "Build your own": "اصنعها بنفسك", "Design your cake, step by step.": "صمّم تورتتك خطوة بخطوة.",
+  "Choose the shape, the size, the flavour and the decoration. We bake it to order.": "اختر الشكل والحجم والنكهة والتزيين، ونخبزها لك حسب الطلب.",
+  "Loading the cake builder…": "جارٍ تحميل صانع التورتات…", "We couldn’t load the cake builder": "تعذّر تحميل صانع التورتات",
+  "The cake builder is closed right now": "صانع التورتات مغلق حاليًا", "Have a look at our ready-made cakes meanwhile.": "ألقِ نظرة على تورتاتنا الجاهزة في الوقت الحالي.",
+  "Shape": "الشكل", "Size": "الحجم", "Cake": "الكيكة", "Height": "الارتفاع", "Flavour": "النكهة", "Nuts": "المكسرات", "Fruits": "الفواكه",
+  "Decoration": "التزيين", "Colour": "اللون", "Theme": "الشخصية", "· optional": "· اختياري", "· up to 3": "· حتى 3",
+  "None": "بدون", "Plain": "سادة", "Included": "مشمول", "Serves 8": "تكفي 8", "Happy birthday!": "كل سنة وانت طيب!",
+  "Up to 24 characters": "حتى 24 حرفًا", "Up to 24 characters · + EGP 250": "حتى 24 حرفًا · + 250 ج.م",
+  "Your cake": "تورتتك", "Pricing your cake…": "جارٍ تسعير تورتتك…", "Add to cart · EGP 800": "أضف إلى السلة · 800 ج.م",
+  "Pick a shape to see the price.": "اختر الشكل لترى السعر.", "Pick a size to see the price.": "اختر الحجم لترى السعر.",
+  "Pick the cake to see the price.": "اختر الكيكة لترى السعر.", "Pick a height to see the price.": "اختر الارتفاع لترى السعر.",
+  "Pick a flavour to see the price.": "اختر النكهة لترى السعر.", "Pick a colour to see the price.": "اختر اللون لترى السعر.",
+  "Pick a theme to see the price.": "اختر الشخصية لترى السعر.",
+  "Made to order: 48 hours’ notice.": "تُصنع حسب الطلب: نحتاج 48 ساعة مسبقًا.",
+  "Collect from {}, or have it delivered.": "استلمها من {}، أو اطلب توصيلها.",
+  "Your custom cake is in the cart": "تورتتك الخاصة في السلة", "Custom cake": "تورتة حسب الطلب", "Pick up to 2 themes": "اختر حتى 2 شخصيات",
+  "One of your picks is no longer available. Choose again.": "أحد اختياراتك لم يعد متاحًا. اختر من جديد.",
+  "That size isn’t made in this shape.": "هذا الحجم غير متوفر بهذا الشكل.",
+  "That size, cake and height can’t be made together.": "لا يمكن صنع هذا الحجم وهذه الكيكة وهذا الارتفاع معًا.",
+  "That decoration isn’t made in this size.": "هذا التزيين غير متوفر بهذا الحجم.",
+  "Pick a colour for this decoration.": "اختر لونًا لهذا التزيين.", "This decoration comes in one colour only.": "هذا التزيين بلون واحد فقط.",
+  "Pick a theme for this decoration.": "اختر شخصية لهذا التزيين.", "This decoration takes no theme.": "هذا التزيين بدون شخصية.",
+  "That’s too many themes for one cake.": "عدد الشخصيات كثير على تورتة واحدة.", "The message is too long.": "الرسالة طويلة جدًا.",
+  "Not for custom cakes": "غير متاح للتورتات الخاصة", "· Too soon for a custom cake": "· مبكر جدًا لتورتة خاصة",
+  "A custom cake needs 48 hours’ notice. Pick a later delivery time.": "التورتة الخاصة تحتاج 48 ساعة مسبقًا. اختر موعد توصيل لاحقًا.",
+  "No branch makes custom cakes for pickup. Choose delivery.": "لا يوجد فرع يصنع التورتات الخاصة للاستلام. اختر التوصيل.",
+  "This branch doesn’t make custom cakes. Choose another branch.": "هذا الفرع لا يصنع التورتات الخاصة. اختر فرعًا آخر.",
+  "A custom cake needs more notice. Pick a later time.": "التورتة الخاصة تحتاج وقتًا أطول. اختر موعدًا لاحقًا."
+});

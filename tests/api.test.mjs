@@ -125,3 +125,22 @@ test('a body that is not a JSON object is refused before the key is used', async
   assert.equal(res.status, 422);
   assert.deepEqual(calls, []);
 });
+
+test('pricing a cake or a box goes to the public door, without the key or the shopper', async () => {
+  const body = '{"design":{"shapeId":1}}';
+  await call('/public/custom-cake/price?lang=ar', { method: 'POST', headers: { authorization: 'Bearer shopper-jwt' }, body });
+  assert.equal(calls[0].url, `${API}/public/eg/custom-cake/price?lang=ar`);
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].body, body);
+  assert.equal(calls[0].headers.authorization, undefined);
+  await call('/public/builders/gift-box/price', { method: 'POST', body: '{"sizeId":8}' });
+  assert.equal(calls[1].url, `${API}/public/eg/builders/gift-box/price`);
+});
+
+test('no other public door takes a POST', async () => {
+  for (const path of ['/public/products', '/public/custom-cake/options', '/public/builders/gift-box', '/public/builders/../checkout/price']) {
+    const res = await call(path, { method: 'POST', body: '{}' });
+    assert.equal(res.status, 405, path);
+  }
+  assert.equal(calls.length, 0);
+});

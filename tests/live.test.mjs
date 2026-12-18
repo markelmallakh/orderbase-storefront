@@ -204,6 +204,19 @@ test('the popup is read with the catalogue; when it cannot be read there is none
   assert.equal(none.window.TortaData.POPUPS.length, 0);
 });
 
+test('the cake builder is linked only while it has something to build', async () => {
+  const open = load({ ...API, 'public/custom-cake/options': { data: { leadTimeHours: 48, shapes: [{ id: 1 }], prices: [{ sizeId: 1, typeId: 1, heightId: 1, price: 800 }], styles: [{ image: 'https://m/s.png' }] } } });
+  await open.ready;
+  assert.equal(open.window.TortaData.CAKE.leadTimeHours, 48);
+  assert.equal(open.window.TortaData.CAKE.image, 'https://m/s.png');
+  const empty = load({ ...API, 'public/custom-cake/options': { data: { shapes: [], prices: [] } } });
+  await empty.ready;
+  assert.equal(empty.window.TortaData.CAKE, null);
+  const down = load({ ...API, 'public/custom-cake/options': new Error('offline') });
+  await down.ready;
+  assert.equal(down.window.TortaData.CAKE, null);
+});
+
 async function detailOf(description, more = {}) {
   const responses = { ...API, 'public/products/TORTA-C02': { data: { ...API['public/products?perPage=100'].data[0], description, ...more } } };
   const { window, ready } = load(responses, null, '/torta-store/standard/product.html', '?id=c02');
