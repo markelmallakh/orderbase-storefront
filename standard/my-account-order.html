@@ -30,6 +30,7 @@
   <script defer src="assets/app.js"></script>
   <script defer src="../shared/torta-content.js"></script>
   <script defer src="assets/store-media.js"></script>
+  <script defer src="../shared/torta-after.js"></script>
 </head>
 <body data-page="account" data-account="orders" data-section="order">
 <div id="site-header"></div>
@@ -39,18 +40,35 @@
 
 <div class="row wrap" style="margin-top:-14px"><span class="muted" data-o-date></span><span data-o-status></span></div>
 <div class="panel"><div class="panel__head"><h3>Order status</h3></div><div data-o-track></div></div>
+<div class="panel" data-o-live hidden><div class="panel__head"><h3>Your rider</h3></div><div class="info-card" data-o-live-info></div><div class="tmap__map" data-o-live-map style="height:320px;min-height:0;margin-top:12px;border-radius:var(--r-lg);overflow:hidden"></div></div>
 <div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start" data-o-grid>
   <div class="panel"><div class="panel__head"><h3>Items</h3></div><div data-o-lines></div><div class="totals" style="margin-top:12px" data-o-totals></div></div>
   <div class="stack">
     <div class="panel"><div class="panel__head"><h3>Shipping</h3></div><p class="muted" style="font-size:14px" data-o-ship></p><p style="font-size:14px;margin-top:6px">Nour Hassan · +20 1000000000<br><span class="muted">Street name, Building 12, Fifth Settlement, New Cairo</span></p></div>
     <div class="panel"><div class="panel__head"><h3>Payment</h3></div><p style="font-size:14px" data-o-payment></p></div>
-    <div class="stack"><button class="btn btn--primary btn--block" data-o-reorder><span data-i="refresh" class="i-18"></span>Reorder</button><a class="btn btn--secondary btn--block" href="#" onclick="window.print();return false"><span data-i="note" class="i-18"></span>Download invoice</a><button class="btn btn--danger btn--block" data-o-cancel>Cancel order</button></div>
+    <div class="stack"><button class="btn btn--primary btn--block" data-o-reorder><span data-i="refresh" class="i-18"></span>Reorder</button><a class="btn btn--secondary btn--block" href="#" data-o-invoice><span data-i="note" class="i-18"></span>Download invoice</a><button class="btn btn--danger btn--block" data-o-cancel hidden>Cancel order</button></div>
   </div>
 </div>
+<div class="panel" data-o-help><div class="panel__head"><h3>Need help?</h3></div><p class="muted" style="font-size:14px">Something not right with this order? Tell us and our team replies here.</p><div class="row wrap" style="margin-top:12px"><button type="button" class="btn btn--secondary btn--sm" data-o-help-open><span data-i="chat" class="i-16"></span>Get help with this order</button><button type="button" class="btn btn--secondary btn--sm" data-o-refund-open><span data-i="refresh" class="i-16"></span>Ask for a refund or return</button></div><div data-o-threads></div></div>
 <style>@media (max-width: 899px){[data-o-grid]{grid-template-columns:1fr !important}}</style>
 
 </div>
 </main>
+<div class="modal" data-modal="order-help" role="dialog" aria-label="Get help with this order">
+  <form>
+    <div class="modal__head"><div><h3 data-help-title>Get help with this order</h3><p class="modal__sub" data-help-sub>Tell us what went wrong. Our team replies here and by email.</p></div><button type="button" class="icon-btn" data-close aria-label="Close"><span data-i="close"></span></button></div>
+    <div class="modal__body stack">
+      <label class="field"><span class="field__label">What is it about?</span><select class="select" name="topic"></select></label>
+      <label class="field"><span class="field__label">Tell us more</span><textarea class="textarea" name="message" required minlength="3" maxlength="2000" placeholder="What happened?"></textarea></label>
+    </div>
+    <div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancel</button><button class="btn btn--primary">Send</button></div>
+  </form>
+</div>
+<div class="modal modal--sm" data-modal="order-cancel" role="dialog" aria-label="Cancel order">
+  <div class="modal__head"><div><h3>Cancel this order?</h3><p class="modal__sub">Anything you paid comes back to you.</p></div><button type="button" class="icon-btn" data-close aria-label="Close"><span data-i="close"></span></button></div>
+  <div class="modal__body"><p class="muted" style="font-size:14px"><span>You can cancel until</span> <b data-cancel-until></b></p></div>
+  <div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Keep my order</button><button type="button" class="btn btn--danger" data-cancel-confirm>Cancel order</button></div>
+</div>
 <div id="site-footer"></div>
 </body>
 </html>

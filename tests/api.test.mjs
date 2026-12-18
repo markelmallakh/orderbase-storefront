@@ -83,6 +83,7 @@ test('the key opens only the listed doors', async () => {
     ['/demo-users', 'POST'],
     ['/checkout/orders', 'GET'],
     ['/carts/x', 'PUT'],
+    ['/carts/x', 'GET'],
     ['/anything', 'GET'],
   ]) {
     const res = await call(path, {
@@ -94,8 +95,9 @@ test('the key opens only the listed doors', async () => {
   assert.deepEqual(calls, []);
 });
 
-test('the basket feed, Contact us, the newsletter and the loyalty reads are open to the browser', async () => {
+test('the basket feed and its read-back, Contact us, the newsletter and the loyalty reads are open to the browser', async () => {
   await call('/carts/CRT-ABC123', { method: 'PUT', body: '{"lines":[]}' });
+  await call('/carts/CRT-ABC123');
   await call('/forms/contact', { method: 'POST', body: '{"message":"hi"}' });
   await call('/forms/subscribe', { method: 'POST', body: '{"email":"a@b.co"}' });
   await call('/loyalty/products');
@@ -103,6 +105,7 @@ test('the basket feed, Contact us, the newsletter and the loyalty reads are open
     calls.map((c) => `${c.method} ${c.url}`),
     [
       `PUT ${API}/integrations/eg/carts/CRT-ABC123`,
+      `GET ${API}/integrations/eg/carts/CRT-ABC123`,
       `POST ${API}/integrations/eg/forms/contact`,
       `POST ${API}/integrations/eg/forms/subscribe`,
       `GET ${API}/integrations/eg/loyalty/products`,

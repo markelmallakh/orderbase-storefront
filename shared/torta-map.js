@@ -281,5 +281,5 @@
     if (cb) cb(loc);
   }
 
-  window.TortaMap = { open: open, close: close, zoneAt: zoneAt, zoneFor: zoneFor, ZONES: ZONES, money: money };
+  window.TortaMap = { open: open, close: close, zoneAt: zoneAt, zoneFor: zoneFor, ZONES: ZONES, money: money, leaflet: loadLeaflet, TILES: TILES };
 })();

@@ -3555,9 +3555,10 @@ TortaLive.ready(function () {
       else placed.payment = PAY_LABELS[o.method] || placed.payment;
       Store.setLastOrder(placed);
       Store.setPendingOrder(null);
+      var closing = LIVE.converted(r.data.id);
       LIVE.newCartRef();
       persist("cart", []); persist("bundles", []); persist("cakes", []); persist("builds", []); persist("giftcards", []);
-      return LIVE.attribute(r.data.id).then(function () { location.href = "thank-you.html"; });
+      return Promise.all([closing, LIVE.attribute(r.data.id)]).then(function () { location.href = "thank-you.html"; });
     });
   }
 
@@ -3992,7 +3993,7 @@ TortaLive.ready(function () {
         (tt.walletUsed ? '<div><span>Paid from wallet</span><span class="neg">− ' + money(tt.walletUsed) + "</span></div>" : "");
       $("[data-o-payment]").textContent = o.payment;
       $("[data-o-ship]").textContent = o.ship;
-      // Cancelling is the shop's call (Contact us): the account has no cancel of its own
+      // Hidden until ../shared/torta-after.js finds the order still inside its cancel window
       $("[data-o-cancel]").hidden = true;
       $("[data-o-reorder]").addEventListener("click", function () {
         o.items.forEach(function (it) { if (byId(it[0])) addToCart(it[0], it[1], it[2], true); });

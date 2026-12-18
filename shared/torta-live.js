@@ -21,7 +21,7 @@
    it says so with a retry, and nothing pretends to have loaded.
 
    API: window.TortaLive
-     ready(fn) · api(method, path, body) · signedIn() · signIn(res) · signOut()
+     ready(fn) · api(method, path, body) · page(path) · signedIn() · signIn(res) · signOut()
      account  { me, addresses, favourites, wallet, points, vouchers, orders }
      reloadAccount() · placesFor(loc) · orderView(apiOrder) · feedCart(cart)
      addressFromApi(a) · addressToApi(a, districtId) · country()
@@ -65,6 +65,18 @@
         err.status = 0;
         throw err;
       });
+  }
+  // A page the API answers as HTML rather than JSON (the order's invoice), with the shopper's token
+  function page(path) {
+    var t = token();
+    return fetch(API + path, { headers: t ? { authorization: "Bearer " + t } : {} }).then(function (res) {
+      return res.text().then(function (body) {
+        if (res.ok) return body;
+        var err = new Error("Something went wrong. Please try again.");
+        err.status = res.status;
+        throw err;
+      });
+    });
   }
   // Public reads come back in the shopper's language (names, descriptions, banners, categories)
   var get = function (path) {
@@ -522,6 +534,15 @@
     return api("POST", "attribution", body).catch(function () { /* attribution never blocks a thank-you page */ });
   }
 
+  // The basket became this order: the admin closes its open cart and credits a recovery
+  // send from the last seven days. Read before newCartRef() starts the next basket.
+  function converted(orderId) {
+    var ref = null;
+    try { ref = localStorage.getItem(CART_REF); } catch (e) {}
+    if (!ref) return Promise.resolve();
+    return api("POST", "carts/converted", { cartReference: ref, orderId: orderId }).catch(function () { /* like attribution, never blocks a thank-you page */ });
+  }
+
   // A sized bundle item is named "Tiramisu Jar (TORTA-J01-1)": the shopper is shown the name alone
   function bundle(b) {
     var bare = function (s) { return typeof s === "string" ? s.replace(/\s*\([A-Z0-9]+(?:-[A-Z0-9]+)+\)$/, "") : s; };
@@ -622,9 +643,9 @@
   window.TortaLive = {
     ready: ready, api: api, account: account, signedIn: signedIn, signIn: signIn, signOut: signOut,
     reloadAccount: reloadAccount, placesFor: placesFor, orderView: orderView, feedCart: feedCart,
-    newCartRef: newCartRef, cartRef: cartRef, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
+    newCartRef: newCartRef, cartRef: cartRef, converted: converted, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
     addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId,
     search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine, purchase: purchase,
-    get: get, bundle: bundle, country: country
+    get: get, bundle: bundle, country: country, page: page
   };
 })();
