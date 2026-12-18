@@ -2748,6 +2748,7 @@ TortaLive.ready(function () {
       var designs = r.data;
       if (!designs.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("gift", "i-28") + '</div><h3>Gift cards aren’t on sale right now</h3><p class="muted">Send a cake as a gift instead: turn on “Send as a gift” at checkout.</p><a class="btn btn--primary" href="shop.html">Shop the cakes</a></div>'; return; }
       var d = designs[0], amount = null;
+      var gcb = $("[data-gcb]"); if (gcb) TortaLoyalty.balance(gcb, money);
       function range(x) { return x.minAmount != null && x.maxAmount != null; }
       function paint() {
         box.innerHTML = '<form class="pdp" data-gc-form novalidate><div class="gallery gallery--single"><div class="gallery__main">' +
@@ -2817,7 +2818,7 @@ TortaLive.ready(function () {
   /* ---------- CHECKOUT (OrderBase blueprint) ---------- */
   Pages.checkout = function () {
     var form = $("[data-checkout-form]");
-    var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false, cards: [], giftPicks: {} };
+    var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false, giftWrap: false, giftCard: null, cards: [], giftPicks: {} };
     // A signed-in shopper's details are their account's; a guest types their own
     if (LIVE.signedIn()) {
       ["first", "last", "email"].forEach(function (k, i) { if (form.elements[k]) form.elements[k].value = [USER.first, USER.last, USER.email][i]; });
@@ -2843,7 +2844,8 @@ TortaLive.ready(function () {
     // offers). Until it answers, the summary shows the catalogue subtotal and nothing else.
     var quote = null, quoteSeq = 0, quoteTimer = null;
     // What the quote and the order both price: the cart's lines (extras, money or points), gift
-    // cards bought, bundles, the gifts picked and the gift-card codes paying (docs/api/checkout-quote.md)
+    // cards bought, bundles, the gifts picked, the gift-card codes and the wallet paying, and a gift's
+    // wrap and card (docs/api/checkout-quote.md)
     function basket(withMessages) {
       var b = { lines: [] };
       Store.cart().forEach(function (l) {
@@ -2864,6 +2866,8 @@ TortaLive.ready(function () {
       if (bds.length) b.builds = bds.map(function (x) { return { design: x.design, quantity: x.qty }; });
       if (Object.keys(state.giftPicks).length) b.giftPicks = state.giftPicks;
       if (state.cards.length) b.giftCardCodes = state.cards.slice();
+      if (state.walletApplied && LIVE.signedIn()) b.wallet = true;
+      if (giftPriced()) b.gift = { wrap: state.giftWrap, cardId: state.giftCard };
       return b;
     }
     function deliveryOf() {
@@ -2947,7 +2951,7 @@ TortaLive.ready(function () {
       var delivery = quote ? quote.shippingFee : 0;
       var discount = quote ? quote.discount : 0;
       var walletBal = Store.wallet();
-      var walletUsed = 0;
+      var walletUsed = quote ? quote.wallet || 0 : 0;
       var total = quote ? quote.total : sub;
       $("[data-summary-total]").classList.remove("is-busy");
       if (delivLoc) delivLoc.fee = quote && selected("shiptype") !== "pickup" ? quote.shippingFee : null;
@@ -2955,16 +2959,21 @@ TortaLive.ready(function () {
       $("[data-summary-delivery]").innerHTML = selected("shiptype") === "pickup" ? '<b class="text-success">Free</b>' : !delivLoc ? '<span class="muted">Pin your location</span>' : !quote ? '<span class="muted">' + (state.quoteError ? esc(state.quoteError) : "Working it out…") + "</span>" : delivery ? money(delivery) : '<b class="text-success">Free</b>';
       $("[data-summary-discount-row]").hidden = !discount;
       $("[data-summary-discount]").textContent = "− " + money(discount);
-      $("[data-summary-wallet-row]").hidden = !walletUsed;
-      $("[data-summary-wallet]").textContent = "− " + money(walletUsed);
+      var gq = quote && quote.gift;
+      $("[data-summary-wrap-row]").hidden = !(gq && gq.wrap);
+      $("[data-summary-wrap]").textContent = gq && gq.wrap ? money(gq.wrapFee) : "";
+      $("[data-summary-card-row]").hidden = !(gq && gq.card);
+      $("[data-summary-card]").textContent = gq && gq.card ? money(gq.card.price) : "";
       $("[data-summary-total]").textContent = money(total);
-      // Points spent (never part of the total), gift-card payments and what is left to pay
+      // Points spent (never part of the total), gift-card and wallet payments and what is left to pay
       var pts = quote ? quote.points : cartPoints(), cards = quote ? quote.giftCards || [] : [], due = quote ? quote.due : total;
       $("[data-summary-points-row]").hidden = !pts;
       $("[data-summary-points]").textContent = pts.toLocaleString("en-US") + " pts";
       var cb = $("[data-summary-cards]");
-      cb.hidden = !cards.length;
-      cb.innerHTML = cards.map(function (c) { return '<div><span>Gift card ' + esc(c.code) + '</span><span class="neg">− ' + money(c.amount) + "</span></div>"; }).join("") + (cards.length ? '<div class="grand"><span>Left to pay</span><span>' + money(due) + "</span></div>" : "");
+      cb.hidden = !cards.length && !walletUsed;
+      cb.innerHTML = cards.map(function (c) { return '<div><span>Gift card ' + esc(c.code) + '</span><span class="neg">− ' + money(c.amount) + "</span></div>"; }).join("") +
+        (walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(walletUsed) + "</span></div>" : "") +
+        (cards.length || walletUsed ? '<div class="grand"><span>Left to pay</span><span>' + money(due) + "</span></div>" : "");
       paintGifts();
       $$("[data-earn-points]").forEach(function (el) { el.textContent = earnOn(total).toLocaleString(); });
       var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub, !!(quote && quote.shippingFee === 0 && quote.shippingSaved > 0));
@@ -3220,8 +3229,31 @@ TortaLive.ready(function () {
         if (on_("pickup")) { pickup.classList.remove("is-disabled"); setMeta("pickup", savedPickupMeta || "Choose store", savedPickupPrompt); }
         if (on_("cod")) { cod.classList.remove("is-disabled"); setMeta("cod", "Pay when it arrives", false); if (!selected("payment")) select("payment", "cod"); }
       }
+      if (gx) gx.hidden = !state.gift || !gifting;
       syncSummary();
     });
+
+    // ---- Gift wrap and greeting cards: the Gifting plugin's, priced by the quote (gift-orders.md) ----
+    var gx = $("[data-gift-extras]"), gifting = null;
+    function paintCards() { $("[data-gift-cards]").innerHTML = TortaLoyalty.cardsHTML(gifting, state.giftCard, money, icon); }
+    // The quote is sent the gift only once it can price it: a store that asks for a card has one picked
+    function giftPriced() { return state.gift && !!gifting && (state.giftWrap || state.giftCard != null) && (gifting.cardRule !== "required" || state.giftCard != null); }
+    if (gx) TortaLoyalty.gifting().then(function (g) {
+      if (!g.enabled) return;
+      gifting = g;
+      $("[data-gift-wrap-fee]").textContent = g.wrapFee ? money(g.wrapFee) : "Free";
+      $("[data-gift-cards-field]").hidden = !g.cards.length;
+      $("[data-gift-card-optional]").hidden = g.cardRule === "required";
+      paintCards();
+      gx.hidden = !state.gift;
+    });
+    if (gx) {
+      $("[data-gift-wrap]").addEventListener("change", function (e) { state.giftWrap = e.target.checked; syncSummary(); });
+      $("[data-gift-cards]").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-gift-card]"); if (!b || b.disabled) return;
+        state.giftCard = b.dataset.giftCard ? +b.dataset.giftCard : null; paintCards(); syncSummary();
+      });
+    }
 
     // ---- Promo ----
     var promo = $("[data-promo]"), pInput = $("[data-promo-input]", promo), pMsg = $("[data-promo-msg]", promo), pBtn = $("[data-promo-apply]", promo);
@@ -3300,12 +3332,11 @@ TortaLive.ready(function () {
     paintNote();
 
     // ---- Wallet ----
-    // Orders cannot be paid from the wallet yet (the checkout API has no wallet payment): the
-    // option stays off and says so rather than taking a balance nobody will charge.
+    // Paying from the wallet (wallet.md): offered to a signed-in shopper with a balance; the quote
+    // says what it pays after any gift card, and what is left to pay another way.
     var wRow = $("[data-wallet-toggle]").closest("[data-feat]") || $("[data-wallet-toggle]").closest("label");
-    if (wRow) wRow.hidden = true;
+    if (wRow) wRow.hidden = !on_("wallet") || !LIVE.signedIn() || !(Store.wallet() > 0);
     $("[data-wallet-toggle]").addEventListener("change", function (e) {
-      if (e.target.checked) { e.target.checked = false; toast("Paying with your wallet isn’t available yet", "error"); return; }
       state.walletApplied = e.target.checked; syncSummary();
     });
 
@@ -3350,8 +3381,9 @@ TortaLive.ready(function () {
         return false;
       }
       if (noWayToPay()) { toast("Choose a way to pay", "error"); return false; }
-      // The rider collects the whole order, so cash cannot pay what a gift card leaves (checkout-orders.md)
-      if (state.cards.length && state.totals && state.totals.due > 0 && selected("payment") === "cod") { toast("A gift card can’t be mixed with cash on delivery. Pay the rest by card.", "error"); return false; }
+      // The rider collects the whole order, so cash cannot pay what a gift card or the wallet leaves (checkout-orders.md)
+      if ((state.cards.length || (state.totals && state.totals.walletUsed)) && state.totals && state.totals.due > 0 && selected("payment") === "cod") { toast(state.cards.length ? "A gift card can’t be mixed with cash on delivery. Pay the rest by card." : "Your wallet can’t be mixed with cash on delivery. Pay the rest by card.", "error"); return false; }
+      if (state.gift && gifting && gifting.cardRule === "required" && gifting.cards.length && state.giftCard == null) { toast("Pick a greeting card for your gift", "error"); return false; }
       return true;
     }
 
@@ -3400,7 +3432,7 @@ TortaLive.ready(function () {
         if (selected("date") !== "asap" && state.slot) body.deliverySlot = state.slot;
       }
       if (state.gift) {
-        body.gift = { recipient: { name: val("recipient"), phone: "0" + val("recipient_phone").replace(/\D/g, "").replace(/^0/, "") }, message: val("gift_message") || undefined };
+        body.gift = { recipient: { name: val("recipient"), phone: "0" + val("recipient_phone").replace(/\D/g, "").replace(/^0/, "") }, message: val("gift_message") || undefined, wrap: state.giftWrap, cardId: state.giftCard };
       }
       return body;
     }
@@ -3429,12 +3461,17 @@ TortaLive.ready(function () {
     var start = new Date(); start.setDate(start.getDate() + dayOff); start.setHours(10 + i * 2, 0, 0, 0);
     return { start: start.toISOString(), end: new Date(start.getTime() + 2 * 3600e3).toISOString() };
   }
+  // A gift's wrap and card, as rows of a total they are part of (the order's `gift`, gift-orders.md)
+  function giftFeesHTML(g) {
+    return (g && g.wrap ? "<div><span>Gift wrap</span><span>" + money(g.wrapFee) + "</span></div>" : "") +
+      (g && g.card ? "<div><span>Greeting card</span><span>" + money(g.card.price) + "</span></div>" : "");
+  }
   function placeOrder(o) {
     return LIVE.api("POST", "checkout/orders", o.body).then(function (r) {
       var placed = LIVE.orderView(r.data);
       placed.lines = o.lines; placed.bundles = o.bundles || []; placed.cakes = o.cakes || []; placed.builds = o.builds || []; placed.giftcards = o.giftcards || []; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
       placed.totals.points = o.totals.points || 0; placed.totals.giftCards = o.totals.giftCards || []; placed.totals.gifts = o.totals.gifts || [];
-      placed.totals.due = o.totals.giftCards && o.totals.giftCards.length ? o.totals.due : placed.totals.total;
+      placed.totals.due = (o.totals.giftCards && o.totals.giftCards.length) || placed.totals.walletUsed ? o.totals.due : placed.totals.total;
       if (o.method === "card" && o.cardLast4) placed.payment = "Card •••• " + o.cardLast4 + (r.data.paymentStatus === "paid" ? " · paid" : "");
       else placed.payment = PAY_LABELS[o.method] || placed.payment;
       Store.setLastOrder(placed);
@@ -3547,11 +3584,12 @@ TortaLive.ready(function () {
     var t = o.totals;
     $("[data-ty-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(t.sub) + "</span></div><div><span>Delivery</span><span>" + (t.delivery ? money(t.delivery) : "Free") + "</span></div>" +
       (t.discount ? '<div><span>Discount</span><span class="neg">− ' + money(t.discount) + "</span></div>" : "") +
-      (t.walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(t.walletUsed) + "</span></div>" : "") +
+      giftFeesHTML(t.gift) +
       (t.points ? "<div><span>Paid with points</span><span>" + t.points.toLocaleString("en-US") + " pts</span></div>" : "") +
       '<div class="grand"><span>' + (o.raw && o.raw.paymentStatus === "paid" ? "Total paid" : "Total to pay") + '</span><span>' + money(t.total) + "</span></div>" +
       (t.giftCards || []).map(function (c) { return "<div><span>Gift card " + esc(c.code) + '</span><span class="neg">− ' + money(c.amount) + "</span></div>"; }).join("") +
-      (t.giftCards && t.giftCards.length ? '<div class="grand"><span>Left to pay</span><span>' + money(t.due) + "</span></div>" : "");
+      (t.walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(t.walletUsed) + "</span></div>" : "") +
+      ((t.giftCards && t.giftCards.length) || t.walletUsed ? '<div class="grand"><span>Left to pay</span><span>' + money(t.due) + "</span></div>" : "");
     $("[data-ty-points]").textContent = earnOn(t.total - t.delivery);
     var tyPts = $("[data-ty-points]").closest("[data-feat]"); if (tyPts && !LIVE.signedIn()) tyPts.hidden = true;
     printReceipt(o);
@@ -3871,7 +3909,8 @@ TortaLive.ready(function () {
         var known = byId(it[0]), p = known || { id: it[0], name: it[3].name, img: it[3].image }, each = known ? unitPrice(p, it[2]) : it[3].unitPrice;
         return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" })) + '<div>' + (known ? '<a class="line__name" href="product.html?id=' + p.id + '">' + esc(p.name) + "</a>" : '<span class="line__name">' + esc(p.name) + "</span>") + '<div class="line__meta" style="margin-bottom:0">' + (it[2] ? '<span class="vtag">' + esc(it[2]) + "</span>" : "") + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(each) + ' each</span></div></div><span class="price">' + money(it[3].total != null ? it[3].total : each * it[1]) + "</span></div>";
       }).join("");
-      $("[data-o-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(tt.sub) + "</span></div>" + (tt.discount ? '<div><span>Discount</span><span class="neg">− ' + money(tt.discount) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (tt.delivery ? money(tt.delivery) : "Free") + '</span></div><div class="grand"><span>Total</span><span>' + money(tt.total) + "</span></div>";
+      $("[data-o-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(tt.sub) + "</span></div>" + (tt.discount ? '<div><span>Discount</span><span class="neg">− ' + money(tt.discount) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (tt.delivery ? money(tt.delivery) : "Free") + "</span></div>" + giftFeesHTML(tt.gift) + '<div class="grand"><span>Total</span><span>' + money(tt.total) + "</span></div>" +
+        (tt.walletUsed ? '<div><span>Paid from wallet</span><span class="neg">− ' + money(tt.walletUsed) + "</span></div>" : "");
       $("[data-o-payment]").textContent = o.payment;
       $("[data-o-ship]").textContent = o.ship;
       // Cancelling is the shop's call (Contact us): the account has no cancel of its own
@@ -3949,6 +3988,10 @@ TortaLive.ready(function () {
         $("[data-tx]").innerHTML = l.length ? l.map(txHTML).join("") : '<p class="muted" style="padding:14px 0">Nothing here yet.</p>';
       }
       AccountSections.walletPaint = paint;
+      // The admin's wallet rules and points rate, in the words the page already uses (wallet.md)
+      var rules = $("[data-wallet-rules]"); if (rules) rules.textContent = TortaLoyalty.rulesText(ACCT.wallet && ACCT.wallet.rules, money);
+      var pr = TortaLoyalty.rate(), way = $("[data-wallet-points-way]");
+      if (way) { if (pr) way.textContent = "Every " + pr + " points you redeem becomes " + money(1) + " of credit."; else way.closest(".way").hidden = true; }
       $("[data-tx-tabs]").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; f = b.dataset.f; $$("[data-f]", this).forEach(function (x) { x.classList.toggle("is-active", x === b); }); paint(); });
       paint();
     },
@@ -3956,13 +3999,16 @@ TortaLive.ready(function () {
       function paint() {
         var pts = Store.points();
         $$("[data-points-amt]").forEach(function (el) { el.textContent = pts.toLocaleString(); });
-        $("[data-points-value]").textContent = money(pts / CONFIG.pointsPerCurrency);
+        var r = TortaLoyalty.rate();
+        $("[data-points-value]").parentNode.hidden = !r;
+        if (r) $("[data-points-value]").textContent = money(Math.floor(pts / r * 100) / 100);
+        $("[data-points-history]").innerHTML = TortaLoyalty.historyHTML(ACCT.points && ACCT.points.history, icon) || '<p class="muted" style="padding:14px 0">Nothing here yet.</p>';
         paintTier();
         var cur = tierOf().cur;
         $("[data-tiers]").innerHTML = TIERS.map(function (t) { var on = t === cur, done = t.from < cur.from || on; return '<div class="tier-card tier-card--' + t.name.toLowerCase() + (on ? " is-current" : "") + (done ? " is-done" : "") + '"><span class="tier-card__medal">' + icon("star", "i-24") + "</span><b>" + t.name + '</b><span class="tier-card__from">' + (on ? "Your tier" : t.from ? "From " + t.from.toLocaleString() + " points" : "Starting tier") + '</span><span class="tier-card__perk">' + t.perk + "</span></div>"; }).join("");
       }
-      // ---- Redeem points → wallet ----
-      var STEP = 100, rate = CONFIG.pointsPerCurrency, modal = $('[data-modal="redeem"]');
+      // ---- Redeem points → wallet, at the shopper's tier rate (shop/me/points/convert) ----
+      var STEP = 100, rate = TortaLoyalty.rate(), modal = $('[data-modal="redeem"]');
       var inp = $("[data-rd-input]", modal), err = $("[data-rd-error]", modal), confirmBtn = $("[data-rd-confirm]", modal);
       function maxPts() { return Math.floor(Store.points() / STEP) * STEP; }
       function parse() { return parseInt(String(inp.value).replace(/[^\d]/g, ""), 10) || 0; }
@@ -3986,13 +4032,19 @@ TortaLive.ready(function () {
         sync(); openOverlay("redeem");
         setTimeout(function () { inp.focus(); inp.select(); }, 80);
       }
-      // Turning points into wallet credit happens at the shop for now: the account has no
-      // conversion of its own, so the button is not offered.
-      $("[data-redeem-open]").hidden = true;
+      // Offered only where points turn into wallet credit (the brand's "Points to wallet" model)
+      $("[data-redeem-open]").hidden = !rate;
+      $("[data-redeem-open]").addEventListener("click", openRedeem);
+      confirmBtn.addEventListener("click", function () {
+        var n = sync(); if (!n) return;
+        confirmBtn.disabled = true;
+        TortaLoyalty.convert(n).then(function (d) {
+          closeOverlay("redeem"); toast(money(d.credited) + " added to your wallet"); paint();
+        }, function (e) { err.textContent = e.message; err.hidden = false; confirmBtn.disabled = false; });
+      });
       inp.addEventListener("input", function () { var n = parse(); inp.value = n ? n.toLocaleString() : ""; sync(); });
       $("[data-rd-all]", modal).addEventListener("click", function () { inp.value = maxPts().toLocaleString(); sync(); inp.focus(); });
       $("[data-redeem-form]").addEventListener("submit", function (e) { e.preventDefault(); confirmBtn.click(); });
-      $("[data-points-history]").innerHTML = ORDERS.filter(function (o) { return o.step === 3; }).slice(0, 8).map(function (o) { return { t: "Order #" + o.id, a: Math.floor(o.totals.total), d: o.date, i: "box" }; }).map(function (x) { return '<div class="tx"><span class="tx__icon ' + (x.a > 0 ? "tx__icon--in" : "tx__icon--out") + '">' + icon(x.i, "i-20") + '</span><div class="tx__body">' + x.t + "<small>" + x.d + '</small></div><span class="tx__amt ' + (x.a > 0 ? "text-success" : "text-error") + '">' + (x.a > 0 ? "+ " : "− ") + Math.abs(x.a).toLocaleString() + " points</span></div>"; }).join("");
       paint();
 
     },

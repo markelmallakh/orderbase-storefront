@@ -144,3 +144,22 @@ test('no other public door takes a POST', async () => {
   }
   assert.equal(calls.length, 0);
 });
+
+test('the gift-card balance check gets the key and the shopper’s address for its limit', async () => {
+  await call('/gift-cards/balance', {
+    method: 'POST',
+    headers: { 'cf-connecting-ip': '203.0.113.7' },
+    body: '{"code":"GC-1"}',
+  });
+  assert.equal(calls[0].url, `${API}/integrations/eg/gift-cards/balance`);
+  assert.equal(calls[0].headers.authorization, 'Bearer the-key');
+  assert.equal(calls[0].headers['x-client-ip'], '203.0.113.7');
+  const res = await call('/gift-cards/balance');
+  assert.equal(res.status, 404);
+});
+
+test('the gifting settings are a public read', async () => {
+  await call('/public/gifting?lang=ar');
+  assert.equal(calls[0].url, `${API}/public/eg/gifting?lang=ar`);
+  assert.equal(calls[0].headers.authorization, undefined);
+});

@@ -394,7 +394,7 @@
       payment: payment,
       ship: o.deliveryType === "pickup" ? "Pickup — " + (o.branchName || "branch") + (o.pickupCode ? " · code " + o.pickupCode : "") : "Delivery — " + addr,
       when: o.slotStart ? o.slotStart + (o.slotEnd ? " – " + o.slotEnd.slice(-5) : "") : "As soon as possible",
-      totals: { sub: o.subtotal, delivery: o.shippingFee, discount: o.discount, walletUsed: 0, total: o.total },
+      totals: { sub: o.subtotal, delivery: o.shippingFee, discount: o.discount, walletUsed: o.walletDiscount || o.walletPaid || 0, gift: o.gift || null, total: o.total },
       raw: o
     };
   }
