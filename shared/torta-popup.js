@@ -61,17 +61,8 @@
     return { href: u, away: false };
   }
 
-  var CSS = ".tpop{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:20px;background:rgba(20,14,12,.55);opacity:0;transition:opacity .25s}" +
-    ".tpop.is-open{opacity:1}" +
-    ".tpop__card{position:relative;width:min(460px,100%);max-height:calc(100vh - 40px);border-radius:var(--r-lg,20px);overflow:hidden;background:var(--paper,#fff);box-shadow:var(--shadow-lg,0 30px 60px -20px rgba(0,0,0,.45));transform:translateY(12px) scale(.98);transition:transform .3s cubic-bezier(.2,.8,.2,1)}" +
-    ".tpop.is-open .tpop__card{transform:none}" +
-    ".tpop__card img{display:block;width:100%;height:auto;max-height:calc(100vh - 40px);object-fit:cover}" +
-    ".tpop__card a{display:block}" +
-    ".tpop__close{position:absolute;top:10px;inset-inline-end:10px;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:rgba(255,255,255,.92);color:#1d1b26;box-shadow:0 2px 8px rgba(0,0,0,.18)}" +
-    ".tpop__close:hover{background:#fff}" +
-    ".tpop__close svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}" +
-    "@media (prefers-reduced-motion:reduce){.tpop,.tpop__card{transition:none}}";
-
+  // The look is the store's own: the designer's centred popup (.modal--welcome, the
+  // first-visit location prompt) on the shared .backdrop, styled by each design's CSS.
   function busy() {
     // Another overlay is open (cart, menu, location, a sheet) or the page has locked its scroll
     return !!document.querySelector("[data-overlay].is-open, [data-modal].is-open") || document.body.classList.contains("no-scroll");
@@ -79,16 +70,13 @@
 
   function show(p, picture) {
     var link = linkOf(p.link), key = keyOf(p), last = document.activeElement;
-    var style = document.createElement("style");
-    style.textContent = CSS;
-    document.head.appendChild(style);
+    var back = document.querySelector(".backdrop");
     var root = document.createElement("div");
-    root.className = "tpop";
+    root.className = "modal modal--welcome modal--promo";
+    root.setAttribute("data-modal", "promo");
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
     root.setAttribute("aria-label", p.text || "Offer");
-    var card = document.createElement("div");
-    card.className = "tpop__card";
     picture.alt = p.text || "";
     if (link) {
       var a = document.createElement("a");
@@ -96,15 +84,14 @@
       if (link.away) { a.target = "_blank"; a.rel = "noopener"; }
       a.appendChild(picture);
       a.addEventListener("click", function () { set("localStorage", key, "followed"); close(true); });
-      card.appendChild(a);
-    } else card.appendChild(picture);
+      root.appendChild(a);
+    } else root.appendChild(picture);
     var x = document.createElement("button");
     x.type = "button";
-    x.className = "tpop__close";
+    x.className = "icon-btn modal--promo__close";
     x.setAttribute("aria-label", "Close");
-    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-    card.appendChild(x);
-    root.appendChild(card);
+    x.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    root.appendChild(x);
     document.body.appendChild(root);
     var closed = false;
     function close(followed) {
@@ -112,18 +99,27 @@
       closed = true;
       if (!followed) set("localStorage", key, String(Date.now()));
       document.removeEventListener("keydown", onKey);
+      if (back) back.removeEventListener("click", onBack);
       root.classList.remove("is-open");
-      setTimeout(function () { root.remove(); style.remove(); }, 260);
+      if (back) back.classList.remove("is-open");
+      document.body.classList.remove("no-scroll");
+      setTimeout(function () { root.remove(); }, 260);
       if (last && last.focus) try { last.focus({ preventScroll: true }); } catch (e) {}
     }
+    function onBack() { close(false); }
     function onKey(e) {
       if (e.key === "Escape") close(false);
-      if (e.key === "Tab") { e.preventDefault(); (document.activeElement === x && link ? card.querySelector("a") : x).focus(); }
+      if (e.key === "Tab") { e.preventDefault(); (document.activeElement === x && link ? root.querySelector("a") : x).focus(); }
     }
     x.addEventListener("click", function () { close(false); });
-    root.addEventListener("click", function (e) { if (e.target === root) close(false); });
+    if (back) back.addEventListener("click", onBack);
     document.addEventListener("keydown", onKey);
-    requestAnimationFrame(function () { root.classList.add("is-open"); x.focus({ preventScroll: true }); });
+    requestAnimationFrame(function () {
+      if (back) back.classList.add("is-open");
+      document.body.classList.add("no-scroll");
+      root.classList.add("is-open");
+      x.focus({ preventScroll: true });
+    });
   }
 
   TortaLive.ready(function () {

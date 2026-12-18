@@ -673,7 +673,7 @@ TortaLive.ready(function () {
       var top = navLink(m, on ? ' class="is-active" aria-current="page"' : "");
       if (!m.children.length) return top;
       return '<span class="topdrop" data-topdrop>' + navLink(m, ' class="topdrop__link' + (on ? " is-active" : "") + '" aria-haspopup="true"', esc(m.label) + icon("down", "i-16")) +
-        '<span class="topdrop__panel">' + m.children.map(function (c) { return navLink(c); }).join("") + "</span></span>";
+        '<span class="navdrop__panel"><span class="navdrop__list">' + m.children.map(function (c) { return navLink(c); }).join("") + "</span></span></span>";
     }).join("");
     var locMenu = '<div class="locmenu" data-locmenu>' +
       '<button type="button" class="locmenu__toggle" data-loc-toggle aria-haspopup="true" aria-expanded="false"><span class="locmenu__tag">Location</span>' + icon("truck", "i-18") +
@@ -2433,7 +2433,7 @@ TortaLive.ready(function () {
     }
     function plus(n) { return n ? "+ " + money(n) : "Included"; }
     function group(n, title, body, note) {
-      return '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + n + "</span>" + esc(title) + (note ? " <span>· " + esc(note) + "</span>" : "") + "</div>" + body + "</section>";
+      return '<section class="cake-step"><div class="step-tab is-current cake-step__head"><span class="step-tab__num">' + n + "</span><span>" + esc(title) + "</span>" + (note ? ' <span class="muted">· ' + esc(note) + "</span>" : "") + "</div>" + body + "</section>";
     }
     function paintSteps() {
       settle();
@@ -2447,15 +2447,15 @@ TortaLive.ready(function () {
         if (opts.nuts.length) html += group(++n, "Nuts", '<div class="seg seg--sizes">' + choice("nutsId", null, "None", "", !d.nutsId) + opts.nuts.map(function (x) { return choice("nutsId", x.id, x.name, plus(x.price), d.nutsId === x.id); }).join("") + "</div>", "optional");
         if (opts.fruits.length) html += group(++n, "Fruits", '<div class="seg seg--sizes">' + choice("fruitsId", null, "None", "", !d.fruitsId) + opts.fruits.map(function (x) { return choice("fruitsId", x.id, x.name, plus(x.price), d.fruitsId === x.id); }).join("") + "</div>", "optional");
         var sts = styles();
-        if (sts.length) html += group(++n, "Decoration", '<div class="cake-cards">' + ('<button type="button" class="cake-card cake-card--plain' + (!d.styleId ? " is-active" : "") + '" data-step="styleId" data-id="" aria-pressed="' + !d.styleId + '"><span>Plain</span><small>Included</small></button>') + sts.map(function (x) {
-          return '<button type="button" class="cake-card' + (d.styleId === x.id ? " is-active" : "") + '" data-step="styleId" data-id="' + x.id + '" aria-pressed="' + (d.styleId === x.id) + '">' + (x.image ? '<img src="' + esc(x.image) + '" alt="" loading="lazy">' : "") + "<span>" + esc(x.name) + "</span><small>" + plus(stylePrice(x, d.sizeId)) + "</small></button>";
+        if (sts.length) html += group(++n, "Decoration", '<div class="optrow-group">' + ('<button type="button" class="optrow' + (!d.styleId ? " is-selected" : "") + '" data-step="styleId" data-id="" aria-pressed="' + !d.styleId + '"><span class="optrow__body"><span class="optrow__title">Plain</span><span class="optrow__sub">Included</span></span><span class="optrow__radio"></span></button>') + sts.map(function (x) {
+          return '<button type="button" class="optrow' + (d.styleId === x.id ? " is-selected" : "") + '" data-step="styleId" data-id="' + x.id + '" aria-pressed="' + (d.styleId === x.id) + '">' + (x.image ? '<span class="optrow__icon"><img src="' + esc(x.image) + '" alt="" loading="lazy"></span>' : "") + '<span class="optrow__body"><span class="optrow__title">' + esc(x.name) + '</span><span class="optrow__sub">' + plus(stylePrice(x, d.sizeId)) + '</span></span><span class="optrow__radio"></span></button>';
         }).join("") + "</div>", "optional");
         if (st && st.usesColour) html += group(++n, "Colour", '<div class="swatches cake-swatches">' + opts.colours.map(function (x) {
           return '<button type="button" class="swatch' + (d.colourId === x.id ? " is-active" : "") + '" style="background:' + esc(/^#[0-9a-f]{3,8}$/i.test(x.hex || "") ? x.hex : "#ddd") + '" data-step="colourId" data-id="' + x.id + '" aria-pressed="' + (d.colourId === x.id) + '" aria-label="' + esc(x.name) + '" title="' + esc(x.name + (x.price ? " · + " + money(x.price) : "")) + '"></button>';
         }).join("") + '</div><p class="muted cake-swatch-name">' + esc(d.colourId ? byKey(opts.colours, d.colourId).name : "") + "</p>");
-        if (st && st.usesThemes) html += group(++n, "Theme", '<div class="cake-cards">' + opts.themes.map(function (x) {
+        if (st && st.usesThemes) html += group(++n, "Theme", '<div class="optrow-group">' + opts.themes.map(function (x) {
           var on = (d.themeIds || []).indexOf(x.id) > -1;
-          return '<button type="button" class="cake-card' + (on ? " is-active" : "") + '" data-step="themeIds" data-id="' + x.id + '" aria-pressed="' + on + '">' + (x.image ? '<img src="' + esc(x.image) + '" alt="" loading="lazy">' : "") + "<span>" + esc(x.name) + "</span><small>" + plus(x.price) + "</small></button>";
+          return '<button type="button" class="optrow' + (on ? " is-selected" : "") + '" data-step="themeIds" data-id="' + x.id + '" aria-pressed="' + (on) + '">' + (x.image ? '<span class="optrow__icon"><img src="' + esc(x.image) + '" alt="" loading="lazy"></span>' : "") + '<span class="optrow__body"><span class="optrow__title">' + esc(x.name) + '</span><span class="optrow__sub">' + plus(x.price) + '</span></span><span class="optrow__radio"></span></button>';
         }).join("") + "</div>", (opts.themeMax || 1) > 1 ? "up to " + opts.themeMax : "");
         var sz = byKey(opts.sizes, d.sizeId), mp = sz ? sz.messagePrice : 0;
         html += group(++n, "Message on the cake", '<label class="field"><input class="input" type="text" data-cake-msg maxlength="' + (opts.messageMax || 30) + '" value="' + esc(d.message || "") + '" placeholder="Happy birthday!" aria-label="Message on the cake"><small class="muted">Up to ' + (opts.messageMax || 30) + " characters" + (mp ? " · + " + money(mp) : "") + "</small></label>", "optional");
@@ -2468,8 +2468,8 @@ TortaLive.ready(function () {
       if (!pic) { var st = byKey(opts.styles, d.styleId), sh = byKey(opts.shapes, d.shapeId); pic = (st && st.image) || (sh && sh.image) || ""; }
       sum.innerHTML = '<div class="cake-sum__pic">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : icon("star", "i-28")) + "</div>" +
         "<h3>Your cake</h3>" +
-        (data ? '<div class="cake-sum__lines">' + data.lines.map(function (l) { return '<div class="row between"><span><small class="muted">' + esc(l.label) + "</small><b>" + esc(l.value) + "</b></span><span>" + (l.price ? money(l.price) : "") + "</span></div>"; }).join("") + "</div>" +
-          '<div class="row between cake-sum__total"><span>Price</span><b>' + money(data.unitPrice) + "</b></div>"
+        (data ? '<div class="totals">' + data.lines.map(function (l) { return '<div class="row between"><span><small class="muted">' + esc(l.label) + "</small><b>" + esc(l.value) + "</b></span><span>" + (l.price ? money(l.price) : "") + "</span></div>"; }).join("") +
+          '<div class="grand"><span>Price</span><span>' + money(data.unitPrice) + "</span></div></div>"
         : need ? '<p class="muted">' + esc(need) + " to see the price.</p>"
         : priceErr ? '<p class="text-error" role="alert">' + esc(priceErr) + "</p>"
         : '<p class="muted" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span> Pricing your cake…</p>') +
@@ -2482,7 +2482,7 @@ TortaLive.ready(function () {
       ["shapes", "types", "sizes", "heights", "prices", "flavours", "nuts", "fruits", "styles", "colours", "themes"].forEach(function (k) { opts[k] = opts[k] || []; });
       if (!opts.shapes.length || !opts.prices.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("star", "i-28") + '</div><h3>The cake builder is closed right now</h3><p class="muted">Have a look at our ready-made cakes meanwhile.</p><a class="btn btn--primary" href="shop.html?cat=cakes">Shop cakes</a></div>'; return; }
       if (opts.shapes.length === 1) d.shapeId = opts.shapes[0].id;
-      box.innerHTML = '<div class="cake"><div class="cake__steps" data-cake-steps></div><aside class="cake__sum" data-cake-summary aria-live="polite"></aside></div>';
+      box.innerHTML = '<div class="cart-layout cake"><div class="cake__steps" data-cake-steps></div><aside class="summary cake__sum" data-cake-summary aria-live="polite"></aside></div>';
       paintSteps(); price();
       box.addEventListener("click", function (e) {
         var b = e.target.closest("[data-step]"), q = e.target.closest("[data-cake-qty]"), add = e.target.closest("[data-cake-add]");
@@ -2587,26 +2587,26 @@ TortaLive.ready(function () {
       }
       function paintSteps() {
         var s = size(), n = filled(), cap = s ? s.capacity : 0, html = "", k = 0;
-        html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + "</span>Size</div>" + '<div class="seg seg--sizes">' + b.sizes.map(function (x) {
+        html += '<section class="cake-step"><div class="step-tab is-current cake-step__head"><span class="step-tab__num">' + (++k) + '</span><span>Size</span></div>' + '<div class="seg seg--sizes">' + b.sizes.map(function (x) {
           return '<button type="button" data-b-size="' + x.id + '"' + (x.id === st.sizeId ? ' class="is-active" aria-pressed="true"' : ' aria-pressed="false"') + "><span>" + esc(x.name) + "</span><small>" + (b.guests && x.guests ? "For " + x.guests + " guests · " : "") + esc(amount(b, x.capacity)) + " · " + money(x.price) + "</small></button>";
         }).join("") + "</div></section>";
         if (s) {
           var groups = [], by = {};
           b.items.forEach(function (it) { var g = it.group || ""; if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(it); });
-          html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + '</span>Fill it <span>· ' + esc(amount(b, n)) + " of " + esc(amount(b, cap)) + "</span></div>" +
-            '<div class="bld-meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + cap + '" aria-valuenow="' + n + '"><i style="width:' + Math.min(100, Math.round(n / cap * 100)) + '%"></i></div>' +
+          html += '<section class="cake-step"><div class="step-tab is-current cake-step__head"><span class="step-tab__num">' + (++k) + '</span><span>Fill it</span></div>' +
+            '<div class="ship-meter bld-meter' + (n >= cap ? " is-done" : "") + '"><span class="ship-meter__icon">' + icon(n >= cap ? "check" : "box", "i-16") + '</span><div class="ship-meter__main"><span class="ship-meter__text">' + esc(amount(b, n) + " of " + amount(b, cap)) + '</span><div class="ship-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + cap + '" aria-valuenow="' + n + '"><span style="width:' + Math.min(100, Math.round(n / cap * 100)) + '%"></span></div></div></div>' +
             groups.map(function (g) {
-              return (g && groups.length > 1 ? '<h4 class="bld-group">' + esc(g) + "</h4>" : "") + '<div class="bld-items">' + by[g].map(function (it) {
+              return (g && groups.length > 1 ? '<div class="opt-label bld-group">' + esc(g) + "</div>" : "") + '<div class="bld-lines">' + by[g].map(function (it) {
                 var have = st.picks[it.id] || 0;
-                return '<div class="bld-item">' + photo(it.image) + '<div class="bld-item__text"><b>' + esc(it.name) + "</b><small class=\"muted\">" + each(b, it) + "</small></div>" +
+                return '<div class="line bld-line">' + photo(it.image) + '<div><div class="line__name">' + esc(it.name) + '</div><div class="muted bld-line__each">' + each(b, it) + "</div></div>" +
                   '<div class="qty qty--sm"><button type="button" data-b-dec="' + it.id + '" aria-label="Less ' + esc(it.name) + '"' + (have ? "" : " disabled") + ">" + icon("minus", "i-16") + "</button><span>" + esc(have ? amount(b, have) : "0") + '</span><button type="button" data-b-inc="' + it.id + '" aria-label="More ' + esc(it.name) + '"' + (n + b.step <= cap ? "" : " disabled") + ">" + icon("plus", "i-16") + "</button></div></div>";
               }).join("") + "</div>";
             }).join("") + "</section>";
-          if (b.ribbons.length) html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + "</span>Ribbon</div>" + '<div class="seg seg--sizes">' + b.ribbons.map(function (x) {
+          if (b.ribbons.length) html += '<section class="cake-step"><div class="step-tab is-current cake-step__head"><span class="step-tab__num">' + (++k) + '</span><span>Ribbon</span></div>' + '<div class="seg seg--sizes">' + b.ribbons.map(function (x) {
             return '<button type="button" data-b-ribbon="' + x.id + '"' + (x.id === st.ribbonId ? ' class="is-active" aria-pressed="true"' : ' aria-pressed="false"') + "><span>" + esc(x.name) + "</span><small>" + (x.price ? "+ " + money(x.price) : "Included") + "</small></button>";
           }).join("") + "</div></section>";
-          if (b.card) html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + '</span>Card message <span>· optional</span></div><label class="field"><textarea class="input" rows="2" maxlength="200" data-b-text="card" aria-label="Card message" placeholder="Happy Eid!">' + esc(st.card) + "</textarea></label></section>";
-          if (b.note) html += '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + (++k) + '</span>A note for us <span>· optional</span></div><label class="field"><textarea class="input" rows="2" maxlength="200" data-b-text="note" aria-label="A note for us" placeholder="Less syrup, please">' + esc(st.note) + "</textarea></label></section>";
+          if (b.card) html += '<section class="cake-step"><div class="step-tab is-current cake-step__head"><span class="step-tab__num">' + (++k) + '</span><span>Card message</span> <span class="muted">· optional</span></div><label class="field"><textarea class="input" rows="2" maxlength="200" data-b-text="card" aria-label="Card message" placeholder="Happy Eid!">' + esc(st.card) + "</textarea></label></section>";
+          if (b.note) html += '<section class="cake-step"><div class="step-tab is-current cake-step__head"><span class="step-tab__num">' + (++k) + '</span><span>A note for us</span> <span class="muted">· optional</span></div><label class="field"><textarea class="input" rows="2" maxlength="200" data-b-text="note" aria-label="A note for us" placeholder="Less syrup, please">' + esc(st.note) + "</textarea></label></section>";
         }
         $("[data-b-steps]", box).innerHTML = html;
       }
@@ -2614,10 +2614,10 @@ TortaLive.ready(function () {
         var sum = $("[data-b-sum]", box), wantMore = need(), s = size();
         sum.innerHTML = '<div class="cake-sum__pic">' + (s && s.image ? '<img src="' + esc(s.image) + '" alt="">' : b.image ? '<img src="' + esc(b.image) + '" alt="">' : icon("box", "i-28")) + "</div>" +
           "<h3>" + esc(priced ? priced.name : b.name) + "</h3>" +
-          (priced ? '<div class="cake-sum__lines">' + (priced.size ? '<div class="row between"><span><small class="muted">Size</small><b>' + esc(priced.size.name) + "</b></span><span>" + money(priced.size.price) + "</span></div>" : "") +
+          (priced ? '<div class="totals">' + (priced.size ? '<div class="row between"><span><small class="muted">Size</small><b>' + esc(priced.size.name) + "</b></span><span>" + money(priced.size.price) + "</span></div>" : "") +
             priced.lines.map(function (l) { return '<div class="row between"><span><small class="muted">' + esc(amount(b, l.amount)) + "</small><b>" + esc(l.name) + "</b></span><span>" + money(l.price) + "</span></div>"; }).join("") +
-            (priced.ribbon ? '<div class="row between"><span><small class="muted">Ribbon</small><b>' + esc(priced.ribbon.name) + "</b></span><span>" + (priced.ribbon.price ? money(priced.ribbon.price) : "") + "</span></div>" : "") + "</div>" +
-            '<div class="row between cake-sum__total"><span>Price</span><b>' + money(priced.unitPrice) + "</b></div>"
+            (priced.ribbon ? '<div class="row between"><span><small class="muted">Ribbon</small><b>' + esc(priced.ribbon.name) + "</b></span><span>" + (priced.ribbon.price ? money(priced.ribbon.price) : "") + "</span></div>" : "") +
+            '<div class="grand"><span>Price</span><span>' + money(priced.unitPrice) + "</span></div></div>"
           : wantMore ? '<p class="muted">' + esc(wantMore) + " to see the price.</p>"
           : priceErr ? '<p class="text-error" role="alert">' + esc(priceErr) + "</p>"
           : '<p class="muted" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span> Working out the price…</p>') +
@@ -2625,7 +2625,7 @@ TortaLive.ready(function () {
           '<button type="button" class="btn btn--primary btn--lg btn--block" disabled aria-describedby="bld-soon">Add to cart · coming soon</button>' +
           '<p class="muted cake-sum__note" id="bld-soon">' + icon("clock", "i-16") + "<span><span>Ordering a build online is coming soon.</span> <span>Made to order: " + (b.leadTimeHours || 24) + " hours’ notice.</span></span></p>";
       }
-      box.innerHTML = '<div class="cake"><div class="cake__steps" data-b-steps></div><aside class="cake__sum" data-b-sum aria-live="polite"></aside></div>';
+      box.innerHTML = '<div class="cart-layout cake"><div class="cake__steps" data-b-steps></div><aside class="summary cake__sum" data-b-sum aria-live="polite"></aside></div>';
       paintSteps(); price();
       box.addEventListener("click", function (e) {
         var sz = e.target.closest("[data-b-size]"), inc = e.target.closest("[data-b-inc]"), dec = e.target.closest("[data-b-dec]"), rb = e.target.closest("[data-b-ribbon]");
