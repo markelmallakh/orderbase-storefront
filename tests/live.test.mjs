@@ -176,6 +176,34 @@ test('bundles and gift-card designs are read with the catalogue; a failure only 
   assert.deepEqual(JSON.parse(JSON.stringify(window.TortaData.GIFT_CARDS)), []);
 });
 
+test('the logos, header menu and footer are the admin\'s, and nothing of the store\'s own stands in', async () => {
+  const store = { data: { ...API['public/store'].data, logo: 'https://m/logo.svg', logoDark: null,
+    menu: [{ label: 'Shop', url: 'shop.html', children: [{ label: 'Cakes', url: 'shop.html?cat=cakes' }] }, { label: '', url: 'x.html' }],
+    footer: { about: 'A Cairo pâtisserie', logo: null, columns: [{ title: 'Help', links: [{ label: 'FAQs', url: 'faqs.html' }] }], social: [{ platform: 'instagram', url: 'https://instagram.com/t' }] } } };
+  const { window, ready } = load({ ...API, 'public/store': store });
+  await ready;
+  const C = window.TortaData.CONFIG;
+  assert.equal(C.logo, 'https://m/logo.svg');
+  assert.equal(C.logoDark, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(C.menu)), [store.data.menu[0]]);
+  assert.equal(C.footer.columns[0].links[0].url, 'faqs.html');
+  // An admin with no menu set gets no menu, not the store's old fixed links
+  const bare = load();
+  await bare.ready;
+  assert.deepEqual(JSON.parse(JSON.stringify(bare.window.TortaData.CONFIG.menu)), []);
+  assert.equal(bare.window.TortaData.CONFIG.logo, null);
+});
+
+test('the popup is read with the catalogue; when it cannot be read there is none', async () => {
+  const popup = { image: 'https://m/p.jpg', text: 'Gift boxes', link: 'shop.html?cat=gifts', startsAt: '2026-12-18 00:00:00', endsAt: '2027-01-17 23:59:59' };
+  const one = load({ ...API, 'public/popups': { data: [popup] } });
+  await one.ready;
+  assert.equal(one.window.TortaData.POPUPS[0].link, 'shop.html?cat=gifts');
+  const none = load({ ...API, 'public/popups': new Error('offline') });
+  await none.ready;
+  assert.equal(none.window.TortaData.POPUPS.length, 0);
+});
+
 async function detailOf(description, more = {}) {
   const responses = { ...API, 'public/products/TORTA-C02': { data: { ...API['public/products?perPage=100'].data[0], description, ...more } } };
   const { window, ready } = load(responses, null, '/torta-store/standard/product.html', '?id=c02');

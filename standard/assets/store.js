@@ -90,8 +90,9 @@ TortaLive.ready(function () {
     config: {
       brand: cfg.brand || "Torta",
       tagline: cfg.tagline || "Pâtisserie · Cairo",
-      logo: "../shared/logo.svg",
-      logoDark: "../shared/logo-light.svg",
+      // The admin's logos (Settings → General); none set and the header writes the brand's name
+      logo: cfg.logo || null,
+      logoDark: cfg.logoDark || null,
       currency: cfg.currency || "EGP",
       deliveryFee: cfg.deliveryFee,
       freeShippingAt: cfg.freeShippingAt,

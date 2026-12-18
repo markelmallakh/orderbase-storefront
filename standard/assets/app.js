@@ -293,6 +293,12 @@ TortaLive.ready(function () {
     insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor"/>',
     fb: '<path d="M14.5 8.5H16V5h-2.5C11 5 10 6.6 10 9v2H8v3.5h2V21h3.5v-6.5H16l.5-3.5h-3V9.2c0-.5.3-.7 1-.7z"/>',
     tiktok: '<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5M14 4c.5 2.7 2.3 4.3 5 4.5"/>',
+    xsoc: '<path d="M5 4.5 19 19.5M19 4.5l-5.6 6.1M10.6 13.4 5 19.5"/>',
+    youtube: '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor"/>',
+    snapchat: '<path d="M12 4c2.8 0 4.5 2 4.5 4.6v2.2l1.8-.6.4 1.3-2.2 1c.6 1.8 1.9 3 3.5 3.5l-.3 1.2c-.8.2-1.5.3-2 .6-.3.4-.3 1.1-.7 1.3-.5.2-1.3-.3-2.4 0-1 .3-1.6 1.4-2.6 1.4s-1.6-1.1-2.6-1.4c-1.1-.3-1.9.2-2.4 0-.4-.2-.4-.9-.7-1.3-.5-.3-1.2-.4-2-.6L3.8 16c1.6-.5 2.9-1.7 3.5-3.5l-2.2-1 .4-1.3 1.8.6V8.6C7.5 6 9.2 4 12 4z"/>',
+    linkedin: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 10.5V17M8 7.5v.01M11.5 17v-6.5M11.5 13.2c0-1.6 1-2.7 2.4-2.7s2.1 1 2.1 2.6V17"/>',
+    whatsapp: '<path d="M4.5 19.5 5.6 16A8 8 0 1 1 8.4 18.6z"/><path d="M9.2 8.6c.2-.4.6-.4.8 0l.6 1.4c.1.3 0 .5-.2.7l-.4.4c.5 1 1.3 1.8 2.3 2.3l.4-.4c.2-.2.5-.3.7-.2l1.4.6c.4.2.4.6 0 .8-.6.6-1.5.8-2.3.5a7 7 0 0 1-3.8-3.8c-.3-.8-.1-1.7.5-2.3z"/>',
+    web: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5S9.6 5.8 12 3.5z"/>',
     google: '<path d="M20.5 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h4.8a4.2 4.2 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.6-3.9 2.6-6.6z"/><path d="M12 21c2.4 0 4.5-.8 5.9-2.2L15 16.6c-.8.6-1.8.9-3 .9-2.3 0-4.3-1.6-5-3.7H4v2.3A9 9 0 0 0 12 21z"/><path d="M7 13.8a5.4 5.4 0 0 1 0-3.6V7.9H4a9 9 0 0 0 0 8.2z"/><path d="M12 6.5c1.3 0 2.5.5 3.4 1.3L18 5.3A9 9 0 0 0 4 7.9l3 2.3c.7-2.1 2.7-3.7 5-3.7z"/>',
     apple: '<path d="M16.4 12.6c0-2.2 1.8-3.2 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.8 1.1 1.6 2.3 2.8 2.2 1.1 0 1.6-.7 2.9-.7s1.7.7 2.9.7 2-1.1 2.7-2.2c.9-1.2 1.2-2.4 1.2-2.5-.1 0-2.5-.9-2.5-3.6zM14.2 6c.6-.8 1-1.8.9-2.8-.9 0-2 .6-2.6 1.4-.6.6-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.3z"/>'
   };
@@ -517,16 +523,43 @@ TortaLive.ready(function () {
     return [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))
       .concat((D.BUNDLES || []).length ? [["bundles.html", "Bundles"]] : []).concat((D.GIFT_CARDS || []).length ? [["gift-card.html", "Gift cards"]] : []);
   }
-  // A third value names the dashboard feature that shows the link (data-feat, hidden by torta-control.js when off)
-  var INFO_NAV = [["about.html", "About"], ["branches.html", "Branches", "branches"], ["blog.html", "Blog", "blog"], ["faqs.html", "FAQs"], ["contact.html", "Contact us"]];
+  // Settings → General in the admin: the header's links, the footer, the logos (torta-live.js D.CONFIG).
+  // A link to one of the store's own pages is hidden with its dashboard feature (data-feat, torta-control.js).
+  var FEAT_OF = { "branches.html": "branches", "blog.html": "blog", "blog-post.html": "blog", "my-account.html": "accounts", "my-account-orders.html": "accounts",
+    "my-account-wallet.html": "wallet", "my-account-points.html": "points", "my-account-favorites.html": "wishlist", "my-account-vouchers.html": "accounts" };
+  // The admin types a link as it likes: one of the store's pages, a full web address, mail or phone. Anything
+  // else (a script, a stray word) is not a link at all.
+  function safeUrl(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    if (/^(https?:|mailto:|tel:)/i.test(u)) return u;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u) || /^\/\//.test(u)) return "";
+    return u;
+  }
+  function isExternal(u) { return /^https?:/i.test(u) && u.indexOf(location.origin + "/") !== 0; }
+  function navLink(item, extra, inner) {
+    var u = safeUrl(item.url), page = (u.split(/[?#]/)[0].split("/").pop() || "");
+    var attrs = (u ? ' href="' + esc(u) + '"' : "") + (u && isExternal(u) ? ' target="_blank" rel="noopener"' : "") + feat(FEAT_OF[page]) + (extra || "");
+    return u ? "<a" + attrs + ">" + (inner != null ? inner : esc(item.label)) + "</a>" : "<span" + attrs + ">" + (inner != null ? inner : esc(item.label)) + "</span>";
+  }
+  var MENU = ((window.TortaData.CONFIG || {}).menu || []).map(function (m) { return { label: m.label, url: m.url, children: (m.children || []).filter(function (c) { return c && c.label; }) }; });
+  // The menu as one list, each link once: a parent, then its children
+  function menuFlat() { var out = []; MENU.forEach(function (m) { out.push(m); m.children.forEach(function (c) { out.push({ label: c.label, url: c.url, child: true }); }); }); return out; }
+  function isHere(u, here) { u = safeUrl(u); return !!u && !isExternal(u) && (here === u || (u.indexOf("?") < 0 && here.split("?")[0] === u)); }
   function feat(k) { return k ? ' data-feat="' + k + '"' : ""; }
+  // Footer social accounts: the admin's platform key → the name read aloud and the icon
+  var SOCIAL = { instagram: ["Instagram", "insta"], facebook: ["Facebook", "fb"], tiktok: ["TikTok", "tiktok"], x: ["X", "xsoc"], youtube: ["YouTube", "youtube"],
+    snapchat: ["Snapchat", "snapchat"], linkedin: ["LinkedIn", "linkedin"], whatsapp: ["WhatsApp", "whatsapp"], web: ["Website", "web"] };
   // Is a dashboard feature switched on? (true when the control layer isn't loaded)
   function on_(k) { return !window.TortaCtl || TortaCtl.feature(k); }
   function flashInfo() { return window.TortaCtl ? TortaCtl.flash() : null; }
-  function logoHTML() {
-    if (CONFIG.logo) {
-      return '<a href="index.html" class="logo" aria-label="' + CONFIG.brand + ' home"><img class="logo-img' + (CONFIG.logoDark ? " logo-img--light" : "") + '" src="' + CONFIG.logo + '" alt="' + CONFIG.brand + '">' +
-        (CONFIG.logoDark ? '<img class="logo-img logo-img--dark" src="' + CONFIG.logoDark + '" alt="" aria-hidden="true">' : "") + "</a>";
+  // The admin's logo (Settings → General), its dark-mode one beside it; the footer may name its own.
+  // With no logo set, the brand's name is the logo.
+  function logoHTML(own) {
+    var main = own || CONFIG.logo, dark = own ? null : CONFIG.logoDark;
+    if (main) {
+      return '<a href="index.html" class="logo" aria-label="' + esc(CONFIG.brand) + ' home"><img class="logo-img' + (dark ? " logo-img--light" : "") + '" src="' + esc(main) + '" alt="' + esc(CONFIG.brand) + '">' +
+        (dark ? '<img class="logo-img logo-img--dark" src="' + esc(dark) + '" alt="" aria-hidden="true">' : "") + "</a>";
     }
     return '<a href="index.html" class="logo" aria-label="' + CONFIG.brand + ' home"><span class="logo__mark">' + CONFIG.brand[0] + "</span><span>" + CONFIG.brand + "<small>" + CONFIG.tagline + "</small></span></a>";
   }
@@ -629,7 +662,14 @@ TortaLive.ready(function () {
         '<div class="navdrop__panel"><div class="navdrop__list">' + c.subs.map(function (sb) { return '<a href="' + subHref(c, sb) + '">' + sb + "</a>"; }).join("") + "</div>" +
         '<a class="navdrop__all" href="' + n[0] + '">Shop all ' + c.name.toLowerCase() + icon("arrow", "i-16") + "</a></div></div>";
     }).join("");
-    var info = INFO_NAV.map(function (n) { return '<a href="' + n[0] + '"' + feat(n[2]) + (here.indexOf(n[0]) === 0 || (n[0] === "blog.html" && here.indexOf("blog-post.html") === 0) ? ' class="is-active"' : "") + ">" + n[1] + "</a>"; }).join("");
+    // The admin's header links; a link with links under it opens them as a small list
+    var info = MENU.map(function (m) {
+      var on = isHere(m.url, here) || (safeUrl(m.url) === "blog.html" && here.indexOf("blog-post.html") === 0);
+      var top = navLink(m, on ? ' class="is-active" aria-current="page"' : "");
+      if (!m.children.length) return top;
+      return '<span class="topdrop" data-topdrop>' + navLink(m, ' class="topdrop__link' + (on ? " is-active" : "") + '" aria-haspopup="true"', esc(m.label) + icon("down", "i-16")) +
+        '<span class="topdrop__panel">' + m.children.map(function (c) { return navLink(c); }).join("") + "</span></span>";
+    }).join("");
     var locMenu = '<div class="locmenu" data-locmenu>' +
       '<button type="button" class="locmenu__toggle" data-loc-toggle aria-haspopup="true" aria-expanded="false"><span class="locmenu__tag">Location</span>' + icon("truck", "i-18") +
       '<span class="locmenu__text"><span data-loc-street>Street 9</span> <b data-loc-place>| New Cairo, Cairo</b></span></button>' +
@@ -642,7 +682,7 @@ TortaLive.ready(function () {
       '<span class="locbar__text"><small>Location</small> <b><span data-loc-street>Street 9</span> <span data-loc-place>| New Cairo, Cairo</span></b></span>' + icon("down", "i-16") + "</button></div></div>";
     var cats = CATEGORIES.map(function (c) { var h = "shop.html?cat=" + c.slug; return '<a href="' + h + '"' + (h === here ? ' class="is-active"' : "") + ">" + c.name + "</a>"; }).join("");
     var quick = '<div class="quickmenu" data-quickmenu><button type="button" class="icon-btn" data-quick-toggle aria-haspopup="true" aria-expanded="false" aria-label="Quick links">' + icon("menu") + "</button>" +
-      '<div class="quickmenu__panel"><p class="quickmenu__title">Quick links</p>' + INFO_NAV.map(function (n) { return '<a href="' + n[0] + '"' + feat(n[2]) + ">" + n[1] + icon("right", "i-16") + "</a>"; }).join("") +
+      '<div class="quickmenu__panel"><p class="quickmenu__title">Quick links</p>' + menuFlat().map(function (n) { return navLink(n, n.child ? ' class="is-child"' : "", esc(n.label) + icon("right", "i-16")); }).join("") +
       '<hr data-feat="accounts"><a href="my-account-orders.html" data-feat="accounts">Track my order' + icon("right", "i-16") + '</a><a href="my-account.html" data-feat="accounts">My account' + icon("right", "i-16") + "</a></div></div>";
     var fl = flashInfo();
     mount.outerHTML =
@@ -806,16 +846,21 @@ TortaLive.ready(function () {
       mount.outerHTML = '<footer class="footer"><div class="container footer__bottom"><span>© 2026 ' + CONFIG.brand + '. All rights reserved.</span><span class="row"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="returns.html">Returns</a></span></div></footer>';
       return;
     }
-    function col(title, links, k) { return "<div" + feat(k) + "><h4>" + title + "</h4><ul>" + links.map(function (l) { return "<li" + feat(l[2]) + '><a href="' + l[0] + '">' + l[1] + "</a></li>"; }).join("") + "</ul></div>"; }
+    // Settings → General → Footer: its text, logo, columns of links and social accounts, as the admin set them
+    var FOOT = (window.TortaData.CONFIG || {}).footer || {};
+    function col(title, links) { return links.length ? "<div><h4>" + esc(title || "") + "</h4><ul>" + links.map(function (l) { return "<li>" + navLink(l) + "</li>"; }).join("") + "</ul></div>" : ""; }
+    var social = (FOOT.social || []).map(function (x) {
+      var u = safeUrl(x.url); if (!/^https?:/i.test(u)) return "";
+      var k = SOCIAL[x.platform] || SOCIAL.web;
+      return '<a href="' + esc(u) + '" target="_blank" rel="noopener" aria-label="' + k[0] + '">' + icon(k[1], "i-18") + "</a>";
+    }).filter(Boolean);
     mount.outerHTML =
       '<footer class="footer footer--plain">' +
       '<div class="container">' +
-      '<div class="footer__cols"><div class="footer__brand">' + logoHTML() +
-      '<p class="footer__about">Torta is a Cairo pâtisserie. Cakes, dessert jars, biscuits, petits desserts and gift boxes, delivered across Cairo and Giza.</p>' +
-      '<div class="socials"><a href="#" aria-label="Instagram">' + icon("insta", "i-18") + '</a><a href="#" aria-label="Facebook">' + icon("fb", "i-18") + '</a><a href="#" aria-label="TikTok">' + icon("tiktok", "i-18") + "</a></div></div>" +
-      col("Shop", [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))) +
-      col("Account", [["my-account.html", "My account"], ["my-account-orders.html", "Orders"], ["my-account-wallet.html", "Wallet", "wallet"], ["my-account-points.html", "Loyalty points", "points"]], "accounts") +
-      col("Help", [["faqs.html", "FAQs"], ["contact.html", "Contact us"], ["branches.html", "Branches", "branches"], ["blog.html", "Blog & recipes", "blog"], ["returns.html", "Return policy"], ["terms.html", "Terms & conditions"], ["privacy.html", "Privacy policy"]]) +
+      '<div class="footer__cols"><div class="footer__brand">' + logoHTML(FOOT.logo) +
+      (FOOT.about ? '<p class="footer__about">' + esc(FOOT.about) + "</p>" : "") +
+      (social.length ? '<div class="socials">' + social.join("") + "</div>" : "") + "</div>" +
+      (FOOT.columns || []).map(function (c) { return col(c.title, (c.links || []).filter(function (l) { return l && l.label; })); }).join("") +
       '<div class="footer__news-col" data-feat="newsletter"><h4>Newsletter</h4><p>Offers and new desserts, once a week.</p><form data-demo-form="Thanks — you are subscribed!"><input class="input" type="email" required placeholder="Email address" aria-label="Email" /><button class="btn btn--primary">Subscribe</button></form></div>' +
       '</div><div class="footer__bottom"><span>© 2026 ' + CONFIG.brand + '. All rights reserved.</span><span class="pay-logos"><span data-feat="card">VISA</span><span data-feat="card">MC</span><span data-feat="card">MEEZA</span><span data-feat="cod">COD</span></span><span class="footer__credit">Powered by <b>OrderBase</b></span></div></div>' +
       "</footer>";
@@ -837,7 +882,7 @@ TortaLive.ready(function () {
       '<button type="button" class="msheet__loc" data-open="location" data-mi style="--i:1">' + icon("truck", "i-20") + '<span class="msheet__loctext"><small>Deliver to</small><b><span data-loc-street>Street 9</span> <span data-loc-place>| New Cairo, Cairo</span></b></span>' + icon("right", "i-16") + "</button>" +
       '<nav class="msheet__nav" aria-label="Shop"><ul class="msheet__cats">' +
       catNav().map(function (n, k) { return '<li data-mi style="--i:' + (k + 2) + '"><a href="' + n[0] + '">' + n[1] + icon("arrow", "i-18") + "</a></li>"; }).join("") + "</ul>" +
-      '<ul class="msheet__pages">' + INFO_NAV.concat([["my-account-orders.html", "Track my order", "accounts"]]).map(function (n, k) { return '<li data-mi style="--i:' + (k + 13) + '"' + feat(n[2]) + '><a href="' + n[0] + '">' + n[1] + "</a></li>"; }).join("") + "</ul></nav>" +
+      '<ul class="msheet__pages">' + menuFlat().concat([{ label: "Track my order", url: "my-account-orders.html" }]).map(function (n, k) { return '<li data-mi style="--i:' + (k + 13) + '"' + (n.child ? ' class="is-child"' : "") + ">" + navLink(n) + "</li>"; }).join("") + "</ul></nav>" +
       '<div class="msheet__auth" data-feat="accounts" data-mi style="--i:19">' + (LIVE.signedIn() ? '<a class="btn btn--primary btn--block btn--lg" href="my-account.html">My account</a><a class="btn btn--secondary btn--block btn--lg" href="login.html" data-sign-out>Log out</a>' : '<a class="btn btn--primary btn--block btn--lg" href="login.html">Log in</a><a class="btn btn--secondary btn--block btn--lg" href="register.html">Create account</a>') + '</div>' +
       langLink("msheet__lang", 'data-mi style="--i:20" ') +
       "</div></aside>" +
