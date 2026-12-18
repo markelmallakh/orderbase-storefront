@@ -181,7 +181,7 @@
       deliveryFee: store.delivery ? store.delivery.fee : 0,
       freeShippingAt: store.delivery && store.delivery.freeAbove != null ? store.delivery.freeAbove : Infinity,
       announcement: text,
-      phone: (store.contacts || {}).phone || "", email: (store.contacts || {}).email || "", whatsapp: (store.contacts || {}).whatsapp || ""
+      phone: (store.contacts || {}).phone || "", email: (store.contacts || {}).email || ""
     };
     // Codes are checked by the checkout quote; this only names the one the announcement offers
     D.PROMO_CODES = {};

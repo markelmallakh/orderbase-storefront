@@ -93,18 +93,6 @@ body.is-soldout [data-p-add], body.is-soldout [data-p-buy] { opacity: .5; cursor
   html[data-f-announcement="off"] .topbar { display: none; }
 }
 
-/* WhatsApp chat (dashboard "whatsapp") */
-.wa-fab { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 18px 0 14px; border-radius: 999px; background: var(--whatsapp); color: var(--on-whatsapp); font-weight: 700; font-size: 14px; box-shadow: var(--shadow-lg); transition: transform .2s var(--ease), bottom .25s var(--ease); }
-.wa-fab svg { width: 26px; height: 26px; }
-.wa-fab:hover { transform: translateY(-2px); }
-.wa-fab:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-@media (max-width: 767px) {
-  .wa-fab { width: 52px; padding: 0; justify-content: center; }
-  .wa-fab__label { display: none; }
-  body.sticky-buy-on .wa-fab { bottom: 84px; }
-}
-body[data-page="checkout"] .wa-fab, body[data-page="payment"] .wa-fab { display: none; }
-
 /* A page whose feature is switched off in the dashboard */
 .gate { max-width: 580px; margin: 0 auto; text-align: center; display: grid; justify-items: center; gap: 10px; padding: var(--s-8) 0; }
 .gate .eyebrow { margin-bottom: 0; }
