@@ -152,3 +152,25 @@ test('a sized product added without a size is sold in its first size', async () 
   await ready;
   assert.equal(window.TortaLive.lineOf({ id: 'c02', qty: 1, v: '' }).variationId, 7);
 });
+
+test('a checkout line sends its extras, one each per unit, and pays with points when asked', async () => {
+  const { window, ready } = load({
+    ...API,
+    loyalty: { data: { model: 'points_price', tiers: [] } },
+    'loyalty/products': { data: [{ productId: 44, points: 900, variations: [{ variationId: 8, points: 1800 }] }] },
+  });
+  await ready;
+  const L = window.TortaLive;
+  const line = L.quoteLine({ id: 'c02', qty: 2, v: 'Large', x: [{ id: 4, n: 'Candles', p: 15 }], pts: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(line)), { productId: 44, variationId: 8, quantity: 2, extras: [{ extraId: 4, quantity: 1 }], payWith: 'points' });
+  assert.equal(L.pointsOf({ apiId: 44, sizes: ['Small', 'Large'], sizeIds: [7, 8] }, 'Large'), 1800);
+  // A size without a points price cannot be paid with points
+  assert.equal(L.pointsOf({ apiId: 44, sizes: ['Small', 'Large'], sizeIds: [7, 8] }, 'Small'), 0);
+});
+
+test('bundles and gift-card designs are read with the catalogue; a failure only hides them', async () => {
+  const { window, ready } = load({ ...API, 'public/bundles': { data: [{ id: 1, slug: 'trio' }] }, 'public/gift-cards': new Error('offline') });
+  await ready;
+  assert.equal(window.TortaData.BUNDLES.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(window.TortaData.GIFT_CARDS)), []);
+});

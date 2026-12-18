@@ -193,6 +193,11 @@ TortaLive.ready(function () {
   // change. Everything else is the shopper's account in the admin (shared/torta-live.js).
   var Store = {
     cart: function () { return load("cart", []); },
+    // Bundles and gift cards are not products: each keeps what the cart shows, the quote prices it
+    bundles: function () { return load("bundles", []); },
+    setBundles: function (b) { persist("bundles", b); emit("cart"); },
+    giftCards: function () { return load("giftcards", []); },
+    setGiftCards: function (g) { persist("giftcards", g); emit("cart"); },
     setCart: function (c) { persist("cart", c); emit("cart"); LIVE.feedCart(c); },
     favs: function () { return LIVE.signedIn() ? ACCT.favourites.slice() : load("favs", []); },
     viewed: function () { return load("viewed", []); },
@@ -507,7 +512,11 @@ TortaLive.ready(function () {
      ================================================================ */
   // Main row = product categories (built from CATEGORIES). Info pages sit small in the top bar.
   function subHref(c, sub) { return "shop.html?cat=" + c.slug + "&sub=" + encodeURIComponent(sub.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")); }
-  function catNav() { return [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; })); }
+  function catNav() {
+    var D = window.TortaData;
+    return [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))
+      .concat((D.BUNDLES || []).length ? [["bundles.html", "Bundles"]] : []).concat((D.GIFT_CARDS || []).length ? [["gift-card.html", "Gift cards"]] : []);
+  }
   // A third value names the dashboard feature that shows the link (data-feat, hidden by torta-control.js when off)
   var INFO_NAV = [["about.html", "About"], ["branches.html", "Branches", "branches"], ["blog.html", "Blog", "blog"], ["faqs.html", "FAQs"], ["contact.html", "Contact us"]];
   function feat(k) { return k ? ' data-feat="' + k + '"' : ""; }
@@ -1137,18 +1146,35 @@ TortaLive.ready(function () {
     return out.concat(v ? v.split(" · ") : []);
   }
   function vTagsHTML(p, v) { return vTags(p, v).map(function (t) { return '<span class="vtag' + (/^Message: /.test(t) ? " vtag--msg" : "") + '">' + esc(t) + "</span>"; }).join(""); }
+  // A line's extras (x: [{ id, n, p }], one of each per unit) and whether it is paid with points (pts)
+  function extrasSum(x) { return (x || []).reduce(function (s, e) { return s + e.p; }, 0); }
+  function extrasKey(x) { return (x || []).map(function (e) { return e.id; }).sort().join(","); }
+  function lineMoney(p, l) { return (l.pts ? 0 : unitPrice(p, l.v)) + extrasSum(l.x); }
   function cartLines() {
-    return Store.cart().map(function (l) { var p = byId(l.id); return p ? { p: p, qty: l.qty, v: l.v, price: unitPrice(p, l.v), old: unitOld(p, l.v) } : null; }).filter(Boolean);
+    return Store.cart().map(function (l) {
+      var p = byId(l.id); if (!p) return null;
+      var pts = LIVE.pointsOf(p, l.v), x = extrasSum(l.x), old = unitOld(p, l.v);
+      return { p: p, qty: l.qty, v: l.v, x: l.x || [], pts: !!l.pts && pts > 0, ptsEach: pts, price: lineMoney(p, l), old: l.pts || !old ? 0 : old + x };
+    }).filter(Boolean);
   }
-  function cartSubtotal() { return cartLines().reduce(function (s, l) { return s + l.price * l.qty; }, 0); }
-  function cartCount() { return cartLines().reduce(function (s, l) { return s + l.qty; }, 0); }
-  function addToCart(id, qty, v, silent) {
+  // Bundles and gift cards, in the cart's shape
+  function otherLines() {
+    return Store.bundles().map(function (b, i) {
+      return { kind: "bundle", i: i, name: b.name, qty: b.qty, price: b.price, img: b.img, tags: b.picks.map(function (k) { return k.quantity + " × " + k.name; }) };
+    }).concat(Store.giftCards().map(function (g, i) {
+      return { kind: "gc", i: i, name: g.name + " gift card", qty: 1, price: g.amount, img: g.img, tags: ["For " + g.recipientName] };
+    }));
+  }
+  function cartSubtotal() { return cartLines().concat(otherLines()).reduce(function (s, l) { return s + l.price * l.qty; }, 0); }
+  function cartCount() { return cartLines().concat(otherLines()).reduce(function (s, l) { return s + l.qty; }, 0); }
+  function cartPoints() { return cartLines().reduce(function (s, l) { return s + (l.pts ? l.ptsEach * l.qty : 0); }, 0); }
+  function addToCart(id, qty, v, silent, x) {
     var pr = byId(id);
     if (!pr) return;
     if (pr.soldOut) { toast(esc(pr.name) + " is sold out today", "error"); return; }
     var c = Store.cart(), found = null;
-    c.forEach(function (l) { if (l.id === id && (l.v || "") === (v || "")) found = l; });
-    if (found) found.qty += qty; else c.push({ id: id, qty: qty, v: v || "" });
+    c.forEach(function (l) { if (l.id === id && (l.v || "") === (v || "") && extrasKey(l.x) === extrasKey(x)) found = l; });
+    if (found) found.qty += qty; else c.push(x && x.length ? { id: id, qty: qty, v: v || "", x: x } : { id: id, qty: qty, v: v || "" });
     Store.setCart(c);
     if (!silent) { toast(esc(byId(id).name) + " added to cart"); openOverlay("cart"); }
   }
@@ -1157,9 +1183,31 @@ TortaLive.ready(function () {
     if (qty <= 0) c.splice(index, 1); else c[index].qty = qty;
     Store.setCart(c);
   }
+  function extrasTagsHTML(x) { return (x || []).map(function (e) { return '<span class="vtag vtag--extra">+ ' + esc(e.n) + "</span>"; }).join(""); }
+  // "Pay with points" on a line that has a points price; a guest is told to sign in (a guest has none)
+  function ptsToggleHTML(l, i) {
+    if (!l.ptsEach || !on_("points")) return "";
+    if (!LIVE.signedIn()) return '<a class="vtag vtag--pts" href="login.html?next=cart.html">Sign in to pay ' + l.ptsEach.toLocaleString("en-US") + " points each</a>";
+    return '<label class="vtag vtag--pts"><input type="checkbox" data-line-pts="' + i + '"' + (l.pts ? " checked" : "") + "> Pay with " + (l.ptsEach * l.qty).toLocaleString("en-US") + " points</label>";
+  }
+  function otherLineHTML(o) {
+    var img = o.img ? '<div class="ph ph--photo" data-obm="1" style="aspect-ratio:1/1"><img class="is-loaded" src="' + esc(o.img) + '" alt=""></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("gift", "i-28") + "</div>";
+    var ref = o.kind + ":" + o.i;
+    return '<div class="line line--' + o.kind + '">' + img + "<div>" +
+      '<span class="line__name">' + esc(o.name) + '</span><div class="line__meta">' + o.tags.map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">' + o.qty + " × " + o.price.toLocaleString("en-US") + "</span></div>" +
+      (o.kind === "bundle" ? '<div class="qty qty--sm"><button data-other-dec="' + ref + '" aria-label="Decrease">' + icon("minus", "i-16") + "</button><span>" + o.qty + '</span><button data-other-inc="' + ref + '" aria-label="Increase">' + icon("plus", "i-16") + "</button></div>" : "") +
+      '</div><div class="line__price"><span class="price">' + money(o.price * o.qty) + '</span><div><button class="line__remove" data-other-remove="' + ref + '">' + icon("trash", "i-16") + "Remove</button></div></div></div>";
+  }
+  function otherQty(ref, d) {
+    var k = ref.split(":"), i = +k[1];
+    if (k[0] === "gc") { var g = Store.giftCards(); g.splice(i, 1); Store.setGiftCards(g); return; }
+    var b = Store.bundles(); b[i].qty += d;
+    if (d === 0 || b[i].qty <= 0) b.splice(i, 1);
+    Store.setBundles(b);
+  }
   function lineHTML(l, i, big) {
-    var tags = vTagsHTML(l.p, l.v) + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
-    var price = l.old ? '<span class="price price--sale">' + money(l.price * l.qty) + '</span><div class="price__old" style="margin:0">' + money(l.old * l.qty) + "</div>" : '<span class="price">' + money(l.price * l.qty) + "</span>";
+    var tags = vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + ptsToggleHTML(l, i) + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
+    var price = l.pts ? '<span class="price">' + (l.ptsEach * l.qty).toLocaleString("en-US") + " pts" + (l.price ? " + " + money(l.price * l.qty) : "") + "</span>" : l.old ? '<span class="price price--sale">' + money(l.price * l.qty) + '</span><div class="price__old" style="margin:0">' + money(l.old * l.qty) + "</div>" : '<span class="price">' + money(l.price * l.qty) + "</span>";
     return '<div class="line" data-line-id="' + l.p.id + '"><a href="product.html?id=' + l.p.id + '">' + ph(false, { ar: "1 / 1" }) + "</a><div>" +
       '<a class="line__name" href="product.html?id=' + l.p.id + '">' + esc(l.p.name) + '</a><div class="line__meta">' + tags + '<span class="vtag">' + l.qty + " × " + l.price.toLocaleString("en-US") + "</span></div>" +
       '<div class="qty qty--sm"><button data-qty-dec="' + i + '" aria-label="Decrease">' + icon("minus", "i-16") + "</button><span>" + l.qty + '</span><button data-qty-inc="' + i + '" aria-label="Increase">' + icon("plus", "i-16") + "</button></div>" +
@@ -1205,8 +1253,9 @@ TortaLive.ready(function () {
     var body = $("[data-cart-drawer]"), foot = $("[data-cart-foot]");
     if (body) {
       $("[data-cart-items-label]").textContent = count ? "(" + count + ")" : "";
-      body.innerHTML = lines.length ? lines.map(function (l, i) { return lineHTML(l, i); }).join("") + upsellHTML(lines) : emptyCartHTML();
-      foot.hidden = !lines.length;
+      var others = otherLines();
+      body.innerHTML = lines.length || others.length ? lines.map(function (l, i) { return lineHTML(l, i); }).join("") + others.map(otherLineHTML).join("") + upsellHTML(lines) : emptyCartHTML();
+      foot.hidden = !count;
       foot.innerHTML = shipMeterHTML(sub) + '<div class="totals"><div class="grand" style="border:0;padding:0"><span>Subtotal</span><span>' + money(sub) + '</span></div></div><p class="muted" style="font-size:12px;margin-top:-4px">Delivery and discounts are calculated at checkout.</p>' +
         '<a href="checkout.html" class="btn btn--primary btn--lg btn--block">Checkout</a><button type="button" class="btn btn--secondary btn--block" data-close>Continue shopping</button>';
     }
@@ -1236,9 +1285,20 @@ TortaLive.ready(function () {
       if (up) { addToCart(up.dataset.upsellAdd, 1, "", true); toast(esc(byId(up.dataset.upsellAdd).name) + " added to cart"); return; }
       var inc = e.target.closest("[data-qty-inc]"), dec = e.target.closest("[data-qty-dec]"), rm = e.target.closest("[data-qty-remove]");
       var c = Store.cart();
+      var oi = e.target.closest("[data-other-inc]"), od = e.target.closest("[data-other-dec]"), orm = e.target.closest("[data-other-remove]");
+      if (oi) return otherQty(oi.dataset.otherInc, 1);
+      if (od) return otherQty(od.dataset.otherDec, -1);
+      if (orm) { otherQty(orm.dataset.otherRemove, 0); toast("Item removed"); return; }
       if (inc) setQty(+inc.dataset.qtyInc, c[+inc.dataset.qtyInc].qty + 1);
       else if (dec) setQty(+dec.dataset.qtyDec, c[+dec.dataset.qtyDec].qty - 1);
       else if (rm) { setQty(+rm.dataset.qtyRemove, 0); toast("Item removed"); }
+    });
+    // Pay a line with points, or with money again
+    document.addEventListener("change", function (e) {
+      var t = e.target.closest("[data-line-pts]"); if (!t) return;
+      var c = Store.cart(), l = c[+t.dataset.linePts];
+      if (t.checked) l.pts = true; else delete l.pts;
+      Store.setCart(c);
     });
     on("cart", renderCart);
     renderCart();
@@ -2106,7 +2166,36 @@ TortaLive.ready(function () {
     // Cake personalisation (dashboard feature "personalize"): the message travels in the cart line's variant
     if (p.cat === "cakes") html += '<label class="field pdp__msg" data-feat="personalize"><span class="field__label">Message on the cake <span class="field__opt">(optional)</span></span>' +
       '<input class="input" maxlength="40" data-p-message placeholder="e.g. Happy birthday, Salma!" autocomplete="off"><small class="muted">Piped in chocolate on top · up to 40 characters · free</small></label>';
+    // Extras (Catalog → Product Extras): candles, toppers, add-ons, one of each per unit, inside each
+    // group's minimum and maximum picks
+    var XG = p.extras || [];
+    if (XG.length) html += '<div class="pdp-extras" data-extras>' + XG.map(function (g, gi) {
+      var c = g.category || {}, mn = c.minPicks || 0, mx = c.maxPicks || 0;
+      var rule = mn && mx ? (mn === mx ? "Pick " + mn : "Pick " + mn + "–" + mx) : mn ? "Pick at least " + mn : mx ? "Up to " + mx : "Optional";
+      return '<fieldset class="pdp-extras__group" data-xg="' + gi + '"><legend class="opt-label">' + esc(c.name || "Extras") + ' <small class="muted">· ' + rule + "</small></legend>" +
+        g.extras.map(function (e) { return '<label class="check pdp-extra"><input type="checkbox" data-extra="' + e.id + '"><span>' + esc(e.name) + '</span><span class="muted">+ ' + money(e.price) + "</span></label>"; }).join("") + "</fieldset>";
+    }).join("") + "</div>";
     opts.innerHTML = html;
+    function pickedExtras() {
+      var out = [];
+      XG.forEach(function (g) { g.extras.forEach(function (e) { var b = $('[data-extra="' + e.id + '"]', opts); if (b && b.checked) out.push({ id: e.id, n: e.name, p: e.price }); }); });
+      return out;
+    }
+    // The maximum stops more ticks; the minimum is checked when adding
+    opts.addEventListener("change", function (e) {
+      var box = e.target.closest("[data-extra]"); if (!box) return;
+      var fs = box.closest("[data-xg]"), mx = (XG[+fs.dataset.xg].category || {}).maxPicks || 0;
+      var ticked = $$("[data-extra]:checked", fs).length;
+      $$("[data-extra]", fs).forEach(function (b) { b.disabled = !!mx && !b.checked && ticked >= mx; });
+      paintPrice();
+    });
+    function extrasShort() {
+      for (var gi = 0; gi < XG.length; gi++) {
+        var mn = (XG[gi].category || {}).minPicks || 0, fs = $('[data-xg="' + gi + '"]', opts);
+        if (mn && $$("[data-extra]:checked", fs).length < mn) return "Pick at least " + mn + " from " + ((XG[gi].category || {}).name || "the extras");
+      }
+      return "";
+    }
     function variant() {
       var v = [sel.size, sel.color].filter(Boolean).join(" · ");
       var m = $("[data-p-message]");
@@ -2115,10 +2204,17 @@ TortaLive.ready(function () {
       return v;
     }
     function paintPrice() {
-      var now = unitPrice(p, sel.size), was = unitOld(p, sel.size);
+      var xs = XG.length ? extrasSum(pickedExtras()) : 0;
+      var now = unitPrice(p, sel.size) + xs, was = unitOld(p, sel.size) ? unitOld(p, sel.size) + xs : 0;
       $("[data-p-price]").innerHTML = was ? '<span class="price--sale">' + money(now) + '</span><span class="price__old" style="font-size:18px">' + money(was) + '</span><span class="pill pill--error">Save ' + Math.round((1 - now / was) * 100) + "%</span>" : money(now);
       $$("[data-sticky-price]").forEach(function (el) { el.textContent = money(now); });
       $$("[data-p-points]").forEach(function (el) { el.textContent = earnOn(now).toLocaleString(); });
+      // Products priced in points: the points price beside the money one (chosen per line in the cart)
+      var pts = LIVE.pointsOf(p, sel.size), pp = $("[data-p-ptsprice]");
+      if (pts && on_("points")) {
+        if (!pp) { pp = document.createElement("p"); pp.className = "pdp__ptsprice"; pp.setAttribute("data-p-ptsprice", ""); $("[data-p-price]").insertAdjacentElement("afterend", pp); }
+        pp.innerHTML = icon("coins", "i-16") + "<span>or <b>" + pts.toLocaleString("en-US") + " points</b>" + (xs ? " + " + money(xs) + " for the extras" : "") + " · choose at checkout</span>";
+      } else if (pp) pp.remove();
     }
     opts.addEventListener("click", function (e) {
       var c = e.target.closest("[data-color]"), s = e.target.closest("[data-size]");
@@ -2160,9 +2256,9 @@ TortaLive.ready(function () {
       var so = $("[data-p-soldout]"); if (so) so.hidden = false;
     }
     $$("[data-p-add]").forEach(function (b) {
-      b.addEventListener("click", function () { addToCart(p.id, qty, variant()); });
+      b.addEventListener("click", function () { var s = extrasShort(); if (s) { toast(s, "error"); return; } addToCart(p.id, qty, variant(), false, pickedExtras()); });
     });
-    $("[data-p-buy]").addEventListener("click", function () { if (p.soldOut) return; addToCart(p.id, qty, variant(), true); location.href = "checkout.html"; });
+    $("[data-p-buy]").addEventListener("click", function () { if (p.soldOut) return; var s = extrasShort(); if (s) { toast(s, "error"); return; } addToCart(p.id, qty, variant(), true, pickedExtras()); location.href = "checkout.html"; });
 
     // Tabs
     var tabs = $$("[data-ptab]");
@@ -2183,20 +2279,143 @@ TortaLive.ready(function () {
     bindRails();
   };
 
+  // Bundles (Offers → Bundles, docs/api/bundles.md): the list, and one bundle with its picks.
+  // A fixed set is its own items; a pick bundle needs exactly its number, each item within its limit.
+  Pages.bundles = function () {
+    var box = $("[data-bundles]"), slug = param("slug");
+    var T = LIVE.txt;
+    function wait() { box.innerHTML = '<div class="empty" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><p class="muted">Loading bundles…</p></div>'; }
+    function fail(e) { box.innerHTML = '<div class="empty" role="alert"><div class="empty__icon">' + icon("alert", "i-28") + "</div><h3>We couldn’t load the bundles</h3><p class=\"muted\">" + esc(e.message) + '</p><button type="button" class="btn btn--secondary" data-retry>Try again</button></div>'; $("[data-retry]", box).addEventListener("click", go); }
+    function img(b) { return b.image ? '<div class="ph ph--photo" data-obm="1" style="aspect-ratio:1/1"><img class="is-loaded" src="' + esc(b.image) + '" alt=""></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("box", "i-28") + "</div>"; }
+    function priceOf(b, picks) {
+      if (b.type !== "percentage-bundle") return b.price;
+      var sum = 0;
+      b.items.forEach(function (it) { sum += it.price * (picks[it.id] || 0); });
+      return Math.round(sum * (100 - b.discountPercentage)) / 100;
+    }
+    function ruleOf(b) { return b.type === "fixed-bundle" ? "A set of " + b.requiredQuantity : "Pick any " + b.requiredQuantity + (b.type === "percentage-bundle" ? ", " + b.discountPercentage + "% off their prices" : ""); }
+    function list(all) {
+      if (!all.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>No bundles right now</h3><p class="muted">New boxes come often. Have a look at the shop meanwhile.</p><a class="btn btn--primary" href="shop.html">Shop all products</a></div>'; return; }
+      box.innerHTML = '<div class="grid g-3">' + all.map(function (b) {
+        return '<article class="pcard' + (b.soldOut ? " pcard--soldout" : "") + '"><div class="pcard__media"><a href="bundles.html?slug=' + encodeURIComponent(b.slug) + '" class="pcard__img" tabindex="-1" aria-hidden="true">' + img(b) + "</a>" + (b.soldOut ? '<span class="pcard__soldout">Sold out</span>' : "") + "</div>" +
+          '<div class="pcard__body"><div class="pcard__price"><span class="pcard__amt"><b>' + (b.type === "percentage-bundle" ? "−" + b.discountPercentage + "%" : money(b.price)) + "</b></span>" + (b.separatePrice && b.price ? '<s class="pcard__old">' + money(b.separatePrice) + "</s>" : "") + "</div>" +
+          '<a class="pcard__name" href="bundles.html?slug=' + encodeURIComponent(b.slug) + '">' + esc(T(b.name)) + '</a><span class="pcard__meta">' + esc(ruleOf(b)) + "</span></div></article>";
+      }).join("") + "</div>";
+    }
+    function one(b) {
+      var name = T(b.name), fixed = b.type === "fixed-bundle", picks = {};
+      document.title = name + " — " + CONFIG.brand;
+      $("[data-page-title]").textContent = name;
+      var here = $("[data-crumb-here]"); if (here) here.innerHTML = '<a href="bundles.html">Bundles</a>' + icon("right") + esc(name);
+      $("[data-page-lede]").textContent = ruleOf(b) + (b.separatePrice && b.price ? " · " + money(b.separatePrice) + " bought one by one" : "");
+      if (fixed) b.items.forEach(function (it) { picks[it.id] = it.maxQuantity || 1; });
+      function total() { var n = 0; Object.keys(picks).forEach(function (k) { n += picks[k]; }); return n; }
+      function paint() {
+        var n = total(), need = b.requiredQuantity, ok = !b.soldOut && n === need;
+        box.innerHTML = '<div class="pdp"><div class="gallery gallery--single"><div class="gallery__main">' + img(b) + "</div></div><div>" +
+          '<div class="pdp__price">' + money(priceOf(b, picks)) + (b.type === "percentage-bundle" && !n ? ' <small class="muted">for what you pick</small>' : "") + "</div>" +
+          (b.soldOut ? '<p class="pdp__soldout">' + icon("clock", "i-18") + "<span><b>Sold out.</b> " + esc(b.soldOut) + "</span></p>" : "") +
+          '<div class="opt-label">' + (fixed ? "In the box" : "Your picks <b>" + n + " of " + need + "</b>") + "</div>" +
+          '<div class="stack bundle-picks">' + b.items.map(function (it) {
+            var q = picks[it.id] || 0, max = it.maxQuantity || need;
+            return '<div class="row between bundle-pick' + (it.available === false ? " is-off" : "") + '"><span><b>' + esc(T(it.name)) + "</b><small class=\"muted\" style=\"display:block\">" + money(it.price) + (it.available === false ? " · not available" : !fixed && it.maxQuantity ? " · up to " + it.maxQuantity : "") + "</small></span>" +
+              (fixed ? "<span>× " + q + "</span>" : '<div class="qty qty--sm"><button type="button" data-pick-dec="' + it.id + '" aria-label="One less"' + (q ? "" : " disabled") + ">" + icon("minus", "i-16") + "</button><span>" + q + '</span><button type="button" data-pick-inc="' + it.id + '" aria-label="One more"' + (q >= max || n >= need || it.available === false ? " disabled" : "") + ">" + icon("plus", "i-16") + "</button></div>") + "</div>";
+          }).join("") + "</div>" +
+          '<button type="button" class="btn btn--primary btn--lg btn--block" data-bundle-add' + (ok ? "" : " disabled") + ">" + (b.soldOut ? "Sold out" : ok ? "Add to cart" : "Pick " + (need - n) + " more") + "</button></div></div>";
+      }
+      box.addEventListener("click", function (e) {
+        var inc = e.target.closest("[data-pick-inc]"), dec = e.target.closest("[data-pick-dec]"), add = e.target.closest("[data-bundle-add]");
+        if (inc) { picks[inc.dataset.pickInc] = (picks[inc.dataset.pickInc] || 0) + 1; paint(); }
+        if (dec) { picks[dec.dataset.pickDec] = Math.max(0, (picks[dec.dataset.pickDec] || 0) - 1); paint(); }
+        if (add && !add.disabled) {
+          var chosen = b.items.filter(function (it) { return picks[it.id]; }).map(function (it) { return { itemId: it.id, quantity: picks[it.id], name: T(it.name) }; });
+          var all = Store.bundles(), key = JSON.stringify(chosen), same = all.filter(function (x) { return x.bundleId === b.id && JSON.stringify(x.picks) === key; })[0];
+          if (same) same.qty++; else all.push({ bundleId: b.id, slug: b.slug, name: name, price: priceOf(b, picks), img: b.image || "", qty: 1, picks: chosen });
+          Store.setBundles(all);
+          toast(esc(name) + " added to cart"); openOverlay("cart");
+          if (!fixed) { picks = {}; paint(); }
+        }
+      });
+      paint();
+    }
+    function go() {
+      wait();
+      LIVE.api("GET", "public/bundles" + (slug ? "/" + encodeURIComponent(slug) : "")).then(function (r) { if (slug) one(r.data); else list(r.data); }, function (e) {
+        if (slug && e.status === 404) { box.innerHTML = '<div class="empty"><h3>This bundle has ended</h3><p class="muted">It isn’t on sale any more.</p><a class="btn btn--primary" href="bundles.html">See the bundles on sale</a></div>'; return; }
+        fail(e);
+      });
+    }
+    go();
+  };
+
+  // Buy a gift card (docs/api/gift-cards.md §3): a design, an amount, who it is for and a message.
+  // It goes in the cart as a gift-card line; nothing is on sale while the plugin is off.
+  Pages["gift-card"] = function () {
+    var box = $("[data-giftcard]"), T = LIVE.txt;
+    $("[data-page-lede]").textContent = "Sent by email or WhatsApp to the person you choose, once your order is paid.";
+    box.innerHTML = '<div class="empty" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><p class="muted">Loading gift cards…</p></div>';
+    LIVE.api("GET", "public/gift-cards").then(function (r) {
+      var designs = r.data;
+      if (!designs.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("gift", "i-28") + '</div><h3>Gift cards aren’t on sale right now</h3><p class="muted">Send a cake as a gift instead: turn on “Send as a gift” at checkout.</p><a class="btn btn--primary" href="shop.html">Shop the cakes</a></div>'; return; }
+      var d = designs[0], amount = null;
+      function range(x) { return x.minAmount != null && x.maxAmount != null; }
+      function paint() {
+        box.innerHTML = '<form class="pdp" data-gc-form novalidate><div class="gallery gallery--single"><div class="gallery__main">' +
+          (d.imageUrl ? '<div class="ph ph--photo" data-obm="1" style="aspect-ratio:3/2"><img class="is-loaded" src="' + esc(d.imageUrl) + '" alt=""></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:3/2;display:grid;place-items:center">' + icon("gift", "i-28") + "</div>") +
+          '</div></div><div class="stack">' +
+          (designs.length > 1 ? '<div><div class="opt-label">Design</div><div class="seg">' + designs.map(function (x, k) { return '<button type="button" data-gc-design="' + k + '"' + (x === d ? ' class="is-active"' : "") + ">" + esc(T(x.name)) + "</button>"; }).join("") + "</div></div>" : '<h2 style="margin:0">' + esc(T(d.name)) + "</h2>") +
+          '<div><div class="opt-label">Amount</div>' + (d.amounts.length ? '<div class="seg">' + d.amounts.map(function (a) { return '<button type="button" data-gc-amount="' + a + '"' + (amount === a ? ' class="is-active"' : "") + ">" + money(a) + "</button>"; }).join("") + "</div>" : "") +
+          (range(d) ? '<label class="field" style="margin-top:10px"><span class="field__label">' + (d.amounts.length ? "Or another amount" : "Amount") + " (" + money(d.minAmount) + " – " + money(d.maxAmount) + ')</span><input class="input" type="number" name="amount" min="' + d.minAmount + '" max="' + d.maxAmount + '" step="1"' + (amount != null && d.amounts.indexOf(amount) < 0 ? ' value="' + amount + '"' : "") + "></label>" : "") + "</div>" +
+          '<div class="form-row"><label class="field"><span class="field__label">Their name</span><input class="input" name="recipientName" required maxlength="80"></label>' +
+          '<label class="field"><span class="field__label">Their email</span><input class="input" type="email" name="recipientEmail"></label></div>' +
+          '<label class="field"><span class="field__label">Or their phone <span class="field__opt">(for WhatsApp)</span></span><div class="phone"><span class="phone__code">🇪🇬 +20</span><input class="input" type="tel" name="recipientPhone" pattern="[0-9]{10}"></div></label>' +
+          '<label class="field"><span class="field__label">Message <span class="field__opt">(optional)</span></span><textarea class="textarea" name="message" rows="3" maxlength="250"></textarea></label>' +
+          (d.validDays ? '<p class="muted" style="font-size:13px">Valid for ' + d.validDays + " days from when it’s sent.</p>" : "") +
+          '<p class="text-error" data-gc-err role="alert" hidden></p><button type="submit" class="btn btn--primary btn--lg btn--block">Add to cart</button></div></form>';
+      }
+      box.addEventListener("click", function (e) {
+        var ds = e.target.closest("[data-gc-design]"), am = e.target.closest("[data-gc-amount]");
+        if (ds) { d = designs[+ds.dataset.gcDesign]; amount = null; paint(); }
+        if (am) { amount = +am.dataset.gcAmount; $$("[data-gc-amount]", box).forEach(function (b) { b.classList.toggle("is-active", b === am); }); var f = $('[name="amount"]', box); if (f) f.value = ""; }
+      });
+      box.addEventListener("input", function (e) { if (e.target.name === "amount") { amount = e.target.value ? +e.target.value : null; $$("[data-gc-amount]", box).forEach(function (b) { b.classList.remove("is-active"); }); } });
+      box.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var f = e.target, el = f.elements, err = $("[data-gc-err]", f);
+        var bad = function (m) { err.hidden = false; err.textContent = m; };
+        err.hidden = true;
+        if (amount == null) return bad("Choose an amount.");
+        if (d.amounts.indexOf(amount) < 0 && !(range(d) && amount >= d.minAmount && amount <= d.maxAmount)) return bad("Choose one of the amounts, or one between " + money(d.minAmount) + " and " + money(d.maxAmount) + ".");
+        if (!f.checkValidity()) { f.reportValidity(); return; }
+        var email = el.recipientEmail.value.trim(), phone = el.recipientPhone.value.replace(/\D/g, "").replace(/^0/, "");
+        if (!email && !phone) return bad("Add their email or their phone, so the card reaches them.");
+        var g = Store.giftCards();
+        g.push({ designId: d.id, name: T(d.name), img: d.imageUrl || "", amount: amount, recipientName: el.recipientName.value.trim(), recipientEmail: email || null, recipientPhone: phone ? "0" + phone : null, message: el.message.value.trim() || null });
+        Store.setGiftCards(g);
+        toast("Gift card added to cart"); openOverlay("cart");
+        amount = null; paint();
+      });
+      paint();
+    }, function (e) {
+      box.innerHTML = '<div class="empty" role="alert"><div class="empty__icon">' + icon("alert", "i-28") + "</div><h3>We couldn’t load the gift cards</h3><p class=\"muted\">" + esc(e.message) + '</p><button type="button" class="btn btn--secondary" onclick="location.reload()">Try again</button></div>';
+    });
+  };
+
   Pages.cart = function () {
     var list = $("[data-cart-page]"), sum = $("[data-cart-summary]");
     function paint() {
-      var lines = cartLines(), sub = cartSubtotal();
-      $("[data-cart-layout]").hidden = !lines.length;
-      $("[data-cart-empty]").hidden = !!lines.length;
+      var lines = cartLines(), sub = cartSubtotal(), any = cartCount() > 0, pts = cartPoints();
+      $("[data-cart-layout]").hidden = !any;
+      $("[data-cart-empty]").hidden = any;
       $("[data-cart-empty]").innerHTML = emptyCartHTML();
-      list.innerHTML = lines.map(function (l, i) { return lineHTML(l, i, true); }).join("");
+      list.innerHTML = lines.map(function (l, i) { return lineHTML(l, i, true); }).join("") + otherLines().map(otherLineHTML).join("");
       // Delivery is priced at checkout by the admin's quote, from where it goes
       var delivery = 0;
       var saved = lines.reduce(function (s, l) { return s + (l.old ? (l.old - l.price) * l.qty : 0); }, 0);
       $("[data-cart-meter]").innerHTML = shipMeterHTML(sub);
       sum.innerHTML = '<div><span>Subtotal (' + cartCount() + ' items)</span><span>' + money(sub) + "</span></div>" +
         (saved ? '<div><span>You save</span><span class="neg">− ' + money(saved) + "</span></div>" : "") +
+        (pts ? "<div><span>Paid with points</span><span>" + pts.toLocaleString("en-US") + " pts</span></div>" : "") +
         "<div><span>Delivery</span><span>" + (sub >= CONFIG.freeShippingAt ? '<b class="text-success">Free</b>' : '<span class="muted">At checkout</span>') + "</span></div>" +
         '<div class="grand"><span>Total<small>Including VAT</small></span><span>' + money(sub + delivery) + "</span></div>";
     }
@@ -2208,7 +2427,7 @@ TortaLive.ready(function () {
   /* ---------- CHECKOUT (OrderBase blueprint) ---------- */
   Pages.checkout = function () {
     var form = $("[data-checkout-form]");
-    var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false };
+    var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false, cards: [], giftPicks: {} };
     // A signed-in shopper's details are their account's; a guest types their own
     if (LIVE.signedIn()) {
       ["first", "last", "email"].forEach(function (k, i) { if (form.elements[k]) form.elements[k].value = [USER.first, USER.last, USER.email][i]; });
@@ -2219,17 +2438,40 @@ TortaLive.ready(function () {
     // ---- Summary: lines + ONE owner of money math ----
     function renderLines() {
       var lines = cartLines();
-      if (!lines.length) { location.href = "cart.html"; return; }
+      if (!cartCount()) { location.href = "cart.html"; return; }
       $("[data-summary-lines]").innerHTML = lines.map(function (l) {
-        var tags = vTagsHTML(l.p, l.v) + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
+        var tags = vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + (l.pts ? '<span class="vtag vtag--pts">' + (l.ptsEach * l.qty).toLocaleString("en-US") + " points</span>" : "") + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
         return '<div class="line" data-line-id="' + l.p.id + '" style="grid-template-columns:64px 1fr auto">' + ph(false, { ar: "1 / 1" }) + '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__meta" style="margin-bottom:0">' + tags + '<span class="vtag">x' + l.qty + '</span><span class="vtag vtag--each">' + money(l.price) + ' each</span></div></div><div class="line__price">' +
           (l.old ? '<span class="price price--sale">' + money(l.price * l.qty) + '</span><div class="price__old" style="margin:0">' + money(l.old * l.qty) + "</div>" : '<span class="price">' + money(l.price * l.qty) + "</span>") + "</div></div>";
+      }).join("") + otherLines().map(function (o) {
+        var img = o.img ? '<div class="ph ph--photo" data-obm="1" style="aspect-ratio:1/1"><img class="is-loaded" src="' + esc(o.img) + '" alt=""></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon(o.kind === "gc" ? "gift" : "box", "i-24") + "</div>";
+        return '<div class="line" style="grid-template-columns:64px 1fr auto">' + img + '<div><div class="line__name">' + esc(o.name) + '</div><div class="line__meta" style="margin-bottom:0">' + o.tags.map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">x' + o.qty + '</span></div></div><div class="line__price"><span class="price">' + money(o.price * o.qty) + "</span></div></div>";
       }).join("");
       $("[data-summary-count]").textContent = "(" + cartCount() + ")";
     }
     // ONE owner of the money: the admin's checkout quote (coupons, the zone's fee, free delivery,
     // offers). Until it answers, the summary shows the catalogue subtotal and nothing else.
     var quote = null, quoteSeq = 0, quoteTimer = null;
+    // What the quote and the order both price: the cart's lines (extras, money or points), gift
+    // cards bought, bundles, the gifts picked and the gift-card codes paying (docs/api/checkout-quote.md)
+    function basket(withMessages) {
+      var b = { lines: [] };
+      Store.cart().forEach(function (l) {
+        var x = LIVE.quoteLine(l); if (!x) return;
+        if (x.payWith && !LIVE.signedIn()) delete x.payWith;
+        var m = withMessages && /(?:^| · )Message: (.*)$/.exec(l.v || "");
+        if (m) x.cakeMessage = m[1];
+        b.lines.push(x);
+      });
+      Store.giftCards().forEach(function (g) {
+        b.lines.push({ quantity: 1, giftCard: { designId: g.designId, amount: g.amount, recipientName: g.recipientName, recipientEmail: g.recipientEmail || null, recipientPhone: g.recipientPhone || null, message: g.message || null } });
+      });
+      var bs = Store.bundles();
+      if (bs.length) b.bundles = bs.map(function (x) { return { bundleId: x.bundleId, quantity: x.qty, picks: x.picks.map(function (k) { return { itemId: k.itemId, quantity: k.quantity }; }) }; });
+      if (Object.keys(state.giftPicks).length) b.giftPicks = state.giftPicks;
+      if (state.cards.length) b.giftCardCodes = state.cards.slice();
+      return b;
+    }
     function deliveryOf() {
       if (selected("shiptype") === "pickup") return state.branchId ? { type: "pickup", branchId: state.branchId } : null;
       return delivLoc ? { type: "delivery", lat: delivLoc.lat, lng: delivLoc.lng } : null;
@@ -2237,9 +2479,9 @@ TortaLive.ready(function () {
     function requestQuote(then) {
       clearTimeout(quoteTimer);
       quoteTimer = setTimeout(function () {
-        var d = deliveryOf(), lines = Store.cart().map(LIVE.lineOf).filter(Boolean), seq = ++quoteSeq;
-        if (!d || !lines.length) { quote = null; paintSummary(); if (then) then(null); return; }
-        var body = { channel: "web", delivery: d, lines: lines.map(function (l) { return { productId: l.productId, variationId: l.variationId, quantity: l.quantity }; }) };
+        var d = deliveryOf(), seq = ++quoteSeq, bk = basket(false);
+        if (!d || (!bk.lines.length && !bk.bundles)) { quote = null; paintSummary(); if (then) then(null); return; }
+        var body = Object.assign({ channel: "web", delivery: d }, bk);
         if (state.promo) body.couponCode = state.promo;
         $("[data-summary-total]").classList.add("is-busy");
         LIVE.api("POST", "checkout/quote", body).then(function (r) {
@@ -2268,11 +2510,72 @@ TortaLive.ready(function () {
       $("[data-summary-wallet-row]").hidden = !walletUsed;
       $("[data-summary-wallet]").textContent = "− " + money(walletUsed);
       $("[data-summary-total]").textContent = money(total);
+      // Points spent (never part of the total), gift-card payments and what is left to pay
+      var pts = quote ? quote.points : cartPoints(), cards = quote ? quote.giftCards || [] : [], due = quote ? quote.due : total;
+      $("[data-summary-points-row]").hidden = !pts;
+      $("[data-summary-points]").textContent = pts.toLocaleString("en-US") + " pts";
+      var cb = $("[data-summary-cards]");
+      cb.hidden = !cards.length;
+      cb.innerHTML = cards.map(function (c) { return '<div><span>Gift card ' + esc(c.code) + '</span><span class="neg">− ' + money(c.amount) + "</span></div>"; }).join("") + (cards.length ? '<div class="grand"><span>Left to pay</span><span>' + money(due) + "</span></div>" : "");
+      paintGifts();
       $$("[data-earn-points]").forEach(function (el) { el.textContent = earnOn(total).toLocaleString(); });
       var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub, !!(quote && quote.shippingFee === 0 && quote.shippingSaved > 0));
       $$("[data-wallet-balance]").forEach(function (el) { el.textContent = money(walletBal); });
-      state.totals = { sub: sub, delivery: delivery, discount: discount, walletUsed: walletUsed, total: total, priced: !!quote };
+      state.totals = { sub: sub, delivery: delivery, discount: discount, walletUsed: walletUsed, total: total, priced: !!quote, points: pts, giftCards: cards, due: due,
+        gifts: quote ? quote.lines.filter(function (l) { return l.giftId; }).map(function (l) { return { name: l.name, qty: l.quantity }; }) : [] };
       if ($("[data-cta-label]")) syncCta();
+    }
+
+    // ---- Gifts the order earns: shown as lines; a pick-your-gift lets the shopper choose ----
+    function paintGifts() {
+      var box = $("[data-summary-gifts]"); if (!box) return;
+      var gl = quote ? quote.lines.filter(function (l) { return l.giftId; }) : [], picks = quote ? (quote.gifts || []).filter(function (g) { return g.choices && g.choices.length; }) : [];
+      // A gift product the branch cannot give says why; free delivery on a pickup needs no note
+      var off = quote ? (quote.gifts || []).filter(function (g) { return !g.given && g.reason && g.kind !== "free_shipping"; }) : [];
+      box.hidden = !gl.length && !picks.length && !off.length;
+      box.innerHTML = gl.map(function (l) {
+        return '<div class="co-gift">' + icon("gift", "i-18") + "<span><b>" + esc(l.name) + "</b> × " + l.quantity + '</span><span class="pill pill--success">Gift</span></div>';
+      }).join("") + picks.map(function (g) {
+        var n = g.pickCount || 1, mine = state.giftPicks[g.id];
+        return '<fieldset class="co-gift-pick" data-pick-n="' + n + '"><legend>' + esc(g.name) + ": pick " + (n > 1 ? n + " gifts" : "your gift") + "</legend>" + g.choices.map(function (c, k) {
+          var id = c.productId != null ? c.productId : c.id, chosen = mine ? mine.indexOf(id) > -1 : k < n;
+          return '<label class="check"><input type="' + (n > 1 ? "checkbox" : "radio") + '" name="gp-' + g.id + '" data-gift-pick="' + g.id + '" value="' + id + '"' + (chosen ? " checked" : "") + "><span>" + esc(c.name || ("Product " + id)) + "</span></label>";
+        }).join("") + "</fieldset>";
+      }).join("") + off.map(function (g) { return '<p class="muted co-gift-off">' + esc(g.name) + ": " + esc(g.reason) + "</p>"; }).join("");
+    }
+    $("[data-summary-gifts]").addEventListener("change", function (e) {
+      var r = e.target.closest("[data-gift-pick]"); if (!r) return;
+      var fs = r.closest("[data-pick-n]"), n = +fs.dataset.pickN, ids = $$("[data-gift-pick]:checked", fs).map(function (x) { return +x.value; });
+      if (ids.length > n) { r.checked = false; toast("Pick up to " + n, "error"); return; }
+      state.giftPicks[r.dataset.giftPick] = ids;
+      requestQuote();
+    });
+    // ---- Gift-card codes: shown only while gift cards are on sale (the plugin is on) ----
+    var gcBox = $("[data-gc-box]");
+    if (gcBox && (window.TortaData.GIFT_CARDS || []).length) {
+      gcBox.hidden = false;
+      var gcIn = $("[data-gc-input]", gcBox), gcMsg = $("[data-gc-msg]", gcBox), gcBtn = $("[data-gc-apply]", gcBox), gcList = $("[data-gc-list]", gcBox);
+      var paintCards = function () {
+        gcList.innerHTML = state.cards.map(function (c, k) { return '<span class="vtag">' + esc(c) + ' <button type="button" class="link" data-gc-remove="' + k + '" aria-label="Remove ' + esc(c) + '">' + icon("close", "i-16") + "</button></span>"; }).join("");
+      };
+      var applyCard = function () {
+        var code = gcIn.value.trim().toUpperCase();
+        gcMsg.hidden = true;
+        if (!code) { gcMsg.hidden = false; gcMsg.className = "promo__msg text-error"; gcMsg.textContent = "Enter the gift card’s code first."; return; }
+        if (state.cards.indexOf(code) > -1) { gcIn.value = ""; return; }
+        if (!deliveryOf()) { gcMsg.hidden = false; gcMsg.className = "promo__msg text-error"; gcMsg.textContent = "Choose delivery or pickup first, so we can price the order."; return; }
+        state.cards.push(code); gcBtn.disabled = true;
+        requestQuote(function (q, err) {
+          gcBtn.disabled = false;
+          if (!q) { state.cards.pop(); gcMsg.hidden = false; gcMsg.className = "promo__msg text-error"; gcMsg.textContent = err ? err.message : "We couldn’t check that card."; requestQuote(); return; }
+          var hit = (q.giftCards || []).filter(function (c) { return c.code.toUpperCase() === code; })[0];
+          gcIn.value = ""; paintCards();
+          gcMsg.hidden = false; gcMsg.className = "promo__msg text-success"; gcMsg.textContent = hit ? "Gift card applied: " + money(hit.amount) + " off what you pay." : "Gift card added.";
+        });
+      };
+      gcBtn.addEventListener("click", applyCard);
+      gcIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyCard(); } });
+      gcList.addEventListener("click", function (e) { var b = e.target.closest("[data-gc-remove]"); if (!b) return; state.cards.splice(+b.dataset.gcRemove, 1); paintCards(); gcMsg.hidden = true; syncSummary(); });
     }
 
     // ---- Option rows ----
@@ -2534,9 +2837,9 @@ TortaLive.ready(function () {
     // ---- One page: the CTA depends on the payment method ----
     // Card (with something left to pay) → "Continue to payment" → payment.html
     // Cash on delivery / bank transfer / fully paid by wallet → "Place order" right here
-    function needsCardPage() { return selected("payment") === "card" && (!state.totals || state.totals.total > 0); }
+    function needsCardPage() { return selected("payment") === "card" && (!state.totals || state.totals.due > 0); }
     // Nothing left to pay with: no payment method switched on (or COD off for a gift) and the wallet doesn't cover it
-    function noWayToPay() { return !selected("payment") && (!state.totals || state.totals.total > 0); }
+    function noWayToPay() { return !selected("payment") && (!state.totals || state.totals.due > 0); }
     function syncCta() {
       var card = needsCardPage(), stuck = noWayToPay();
       $("[data-cta-label]").textContent = card ? "Continue to payment" : stuck ? "No payment method available" : "Place order";
@@ -2567,6 +2870,8 @@ TortaLive.ready(function () {
       if (selected("date") === "later" && $('[data-opt-meta="later"]').classList.contains("optrow__meta--prompt")) { toast("Pick a delivery date & time", "error"); openOverlay("schedule"); return false; }
       if (cartLines().some(function (l) { return l.p.soldOut; })) { toast("Something in your cart just sold out — remove it to continue", "error"); return false; }
       if (noWayToPay()) { toast("Choose a way to pay", "error"); return false; }
+      // The rider collects the whole order, so cash cannot pay what a gift card leaves (checkout-orders.md)
+      if (state.cards.length && state.totals && state.totals.due > 0 && selected("payment") === "cod") { toast("A gift card can’t be mixed with cash on delivery. Pay the rest by card.", "error"); return false; }
       return true;
     }
 
@@ -2580,7 +2885,7 @@ TortaLive.ready(function () {
         body: orderBody(ship, pay), totals: t, method: pay, gift: state.gift, promo: state.promo,
         ship: ship === "pickup" ? "Pickup — " + $('[data-opt-meta="pickup"]').textContent : "Delivery — " + $('[data-opt-meta="deliver"]').textContent,
         when: selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
-        lines: Store.cart(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
+        lines: Store.cart(), bundles: Store.bundles(), giftcards: Store.giftCards(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
       };
       var btn = $("[data-checkout-submit]");
       btn.disabled = true;
@@ -2597,15 +2902,9 @@ TortaLive.ready(function () {
     function orderBody(ship, pay) {
       var el = form.elements, val = function (n) { return el[n] ? String(el[n].value || "").trim() : ""; };
       var body = {
-        channel: "web", paymentMethod: pay, deliveryType: ship === "pickup" ? "pickup" : "delivery",
-        lines: Store.cart().map(function (l) {
-          var x = LIVE.lineOf(l); if (!x) return null;
-          var m = /(?:^| · )Message: (.*)$/.exec(l.v || "");
-          var line = { productId: x.productId, variationId: x.variationId, quantity: x.quantity };
-          if (m) line.cakeMessage = m[1];
-          return line;
-        }).filter(Boolean)
+        channel: "web", paymentMethod: pay, deliveryType: ship === "pickup" ? "pickup" : "delivery"
       };
+      Object.assign(body, basket(true));
       if (state.promo) body.couponCode = state.promo;
       if (noteText) body.note = noteText;
       if (!LIVE.signedIn()) {
@@ -2653,13 +2952,15 @@ TortaLive.ready(function () {
   function placeOrder(o) {
     return LIVE.api("POST", "checkout/orders", o.body).then(function (r) {
       var placed = LIVE.orderView(r.data);
-      placed.lines = o.lines; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
+      placed.lines = o.lines; placed.bundles = o.bundles || []; placed.giftcards = o.giftcards || []; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
+      placed.totals.points = o.totals.points || 0; placed.totals.giftCards = o.totals.giftCards || []; placed.totals.gifts = o.totals.gifts || [];
+      placed.totals.due = o.totals.giftCards && o.totals.giftCards.length ? o.totals.due : placed.totals.total;
       if (o.method === "card" && o.cardLast4) placed.payment = "Card •••• " + o.cardLast4 + (r.data.paymentStatus === "paid" ? " · paid" : "");
       else placed.payment = PAY_LABELS[o.method] || placed.payment;
       Store.setLastOrder(placed);
       Store.setPendingOrder(null);
       LIVE.newCartRef();
-      persist("cart", []);
+      persist("cart", []); persist("bundles", []); persist("giftcards", []);
       return LIVE.attribute(r.data.id).then(function () { location.href = "thank-you.html"; });
     });
   }
@@ -2670,8 +2971,9 @@ TortaLive.ready(function () {
     var t = o.totals;
     // A simulated hosted payment page (MPGS-style): no gateway, nothing is charged, and the card
     // number never leaves this page. The admin records the order as paid by card with a demo note.
-    $("[data-pay-label]").textContent = "Pay " + money(t.total);
-    $("[data-gw-amount]").textContent = money(t.total);
+    var payNow = t.due != null ? t.due : t.total;
+    $("[data-pay-label]").textContent = "Pay " + money(payNow);
+    $("[data-gw-amount]").textContent = money(payNow);
     // The admin numbers the order when it is placed, after this page
     $("[data-gw-order]").textContent = "Numbered when paid";
     $("[data-gw-merchant]").textContent = CONFIG.brand;
@@ -2717,7 +3019,7 @@ TortaLive.ready(function () {
       setTimeout(function () {
         placeOrder(o).catch(function (err) {
           veil.hidden = true; veil.classList.remove("is-ok"); btn.disabled = false;
-          $("[data-pay-label]").textContent = "Pay " + money(t.total);
+          $("[data-pay-label]").textContent = "Pay " + money(payNow);
           toast(err.message, "error");
         });
       }, 1900);
@@ -2748,15 +3050,24 @@ TortaLive.ready(function () {
     $$("[data-ty-id]").forEach(function (el) { el.textContent = "#" + o.id; });
     $("[data-ty-email]").textContent = o.email || USER.email;
     $("[data-ty-grid]").innerHTML = "<div><small>Shipping</small><b>" + esc(o.ship) + "</b></div><div><small>When</small><b>" + esc(o.when) + "</b></div><div><small>Payment</small><b>" + esc(o.payment) + "</b></div>";
-    var lines = o.lines.map(function (l) { var p = byId(l.id); return p ? { p: p, qty: l.qty, v: l.v, price: unitPrice(p, l.v) } : null; }).filter(Boolean);
+    var lines = o.lines.map(function (l) { var p = byId(l.id); return p ? { p: p, qty: l.qty, v: l.v, x: l.x || [], pts: l.pts ? LIVE.pointsOf(p, l.v) : 0, price: lineMoney(p, l) } : null; }).filter(Boolean);
     $("[data-ty-lines]").innerHTML = lines.map(function (l) {
-      return '<div class="line" data-line-id="' + l.p.id + '" style="grid-template-columns:56px 1fr auto">' + ph(false, { ar: "1 / 1" }) + '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + vTagsHTML(l.p, l.v) + '<span class="vtag">x' + l.qty + '</span><span class="vtag vtag--each">' + money(l.price) + ' each</span></div></div><span class="price">' + money(l.price * l.qty) + "</span></div>";
+      return '<div class="line" data-line-id="' + l.p.id + '" style="grid-template-columns:56px 1fr auto">' + ph(false, { ar: "1 / 1" }) + '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + (l.pts ? '<span class="vtag vtag--pts">' + (l.pts * l.qty).toLocaleString("en-US") + " points</span>" : "") + '<span class="vtag">x' + l.qty + '</span><span class="vtag vtag--each">' + money(l.price) + ' each</span></div></div><span class="price">' + money(l.price * l.qty) + "</span></div>";
+    }).join("") + (o.bundles || []).map(function (b) {
+      return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("box", "i-24") + '</div><div><div class="line__name">' + esc(b.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + b.picks.map(function (k) { return '<span class="vtag">' + k.quantity + " × " + esc(k.name) + "</span>"; }).join("") + '<span class="vtag">x' + b.qty + '</span></div></div><span class="price">' + money(b.price * b.qty) + "</span></div>";
+    }).join("") + (o.giftcards || []).map(function (g) {
+      return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("gift", "i-24") + '</div><div><div class="line__name">' + esc(g.name) + ' gift card</div><div class="line__meta" style="margin:4px 0 0"><span class="vtag">For ' + esc(g.recipientName) + '</span></div></div><span class="price">' + money(g.amount) + "</span></div>";
+    }).join("") + ((o.totals && o.totals.gifts) || []).map(function (g) {
+      return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("gift", "i-24") + '</div><div><div class="line__name">' + esc(g.name) + '</div><div class="line__meta" style="margin:4px 0 0"><span class="vtag">x' + g.qty + '</span></div></div><span class="pill pill--success">Gift</span></div>';
     }).join("");
     var t = o.totals;
     $("[data-ty-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(t.sub) + "</span></div><div><span>Delivery</span><span>" + (t.delivery ? money(t.delivery) : "Free") + "</span></div>" +
       (t.discount ? '<div><span>Discount</span><span class="neg">− ' + money(t.discount) + "</span></div>" : "") +
       (t.walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(t.walletUsed) + "</span></div>" : "") +
-      '<div class="grand"><span>' + (o.raw && o.raw.paymentStatus === "paid" ? "Total paid" : "Total to pay") + '</span><span>' + money(t.total) + "</span></div>";
+      (t.points ? "<div><span>Paid with points</span><span>" + t.points.toLocaleString("en-US") + " pts</span></div>" : "") +
+      '<div class="grand"><span>' + (o.raw && o.raw.paymentStatus === "paid" ? "Total paid" : "Total to pay") + '</span><span>' + money(t.total) + "</span></div>" +
+      (t.giftCards || []).map(function (c) { return "<div><span>Gift card " + esc(c.code) + '</span><span class="neg">− ' + money(c.amount) + "</span></div>"; }).join("") +
+      (t.giftCards && t.giftCards.length ? '<div class="grand"><span>Left to pay</span><span>' + money(t.due) + "</span></div>" : "");
     $("[data-ty-points]").textContent = earnOn(t.total - t.delivery);
     var tyPts = $("[data-ty-points]").closest("[data-feat]"); if (tyPts && !LIVE.signedIn()) tyPts.hidden = true;
     printReceipt(o);

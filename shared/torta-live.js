@@ -34,6 +34,9 @@
   var TOKEN = "ob-torta-token";
   var CART_REF = "ob-torta-cart-ref";
   var LANDING = "ob-torta-landing";
+  var LANG = "ob-torta-lang";
+  // The shopper's language: English unless they chose Arabic (remembered in this browser)
+  function lang() { try { return localStorage.getItem(LANG) === "ar" ? "ar" : "en"; } catch (e) { return "en"; } }
 
   /* ---------------- HTTP ---------------- */
   function token() { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } }
@@ -212,10 +215,26 @@
       get("public/branches"), get("public/banners"), get("public/flash-sale"),
       detail ? get("public/products/" + encodeURIComponent(detail)).catch(function (e) { if (e.status === 404) return null; throw e; }) : null,
       // The earn rate a visitor is told; without it the store still sells, it just names no points
-      get("loyalty").catch(function () { return null; })
+      get("loyalty").catch(function () { return null; }),
+      // Offers → Bundles, and the gift-card designs on sale (an empty list: the plugin is off).
+      // Either failing only hides its link; its own page asks again and says what went wrong.
+      get("public/bundles").catch(function () { return null; }),
+      get("public/gift-cards").catch(function () { return null; })
     ]).then(function (x) {
       applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
       D.LOYALTY = x[7] ? x[7].data : null;
+      D.BUNDLES = x[8] ? x[8].data : [];
+      D.GIFT_CARDS = x[9] ? x[9].data : [];
+      D.POINTS = {};
+      // Under "Products priced in points", the products with a points price (docs/api/loyalty.md)
+      if (!D.LOYALTY || D.LOYALTY.model !== "points_price") return;
+      return get("loyalty/products").then(function (r) {
+        r.data.forEach(function (p) {
+          var v = {};
+          (p.variations || []).forEach(function (x) { v[x.variationId] = x.points; });
+          D.POINTS[p.productId] = { points: p.points, variations: v, sized: (p.variations || []).length > 0 };
+        });
+      }, function () { /* without the list nothing is offered for points; money still works */ });
     });
   }
 
@@ -247,6 +266,26 @@
         });
         return order.map(function (n) { return { name: n, values: by[n].values }; });
       });
+  }
+
+  /* ---------------- basket lines for the checkout ---------------- */
+  // Text the API sends in both languages ({ en, ar }) as the shopper's
+  function txt(t) { return t && typeof t === "object" ? t[lang()] || t.en || "" : t || ""; }
+  // A line's points price, or 0 when it cannot be paid with points (docs/api/loyalty.md)
+  function pointsOf(p, v) {
+    var x = p && (D.POINTS || {})[p.apiId];
+    if (!x) return 0;
+    if (!x.sized) return p.sizes ? 0 : x.points;
+    return x.variations[sizeId(p, v)] || 0;
+  }
+  // The cart line as the quote and the order take it: extras per unit, money or points
+  function quoteLine(l) {
+    var base = lineOf(l);
+    if (!base) return null;
+    var out = { productId: base.productId, variationId: base.variationId, quantity: base.quantity };
+    if (l.x && l.x.length) out.extras = l.x.map(function (e) { return { extraId: e.id, quantity: 1 }; });
+    if (l.pts) out.payWith = "points";
+    return out;
   }
 
   /* ---------------- the shopper's account ---------------- */
@@ -413,6 +452,6 @@
     reloadAccount: reloadAccount, placesFor: placesFor, orderView: orderView, feedCart: feedCart,
     newCartRef: newCartRef, cartRef: cartRef, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
     addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId,
-    search: search, optionsOf: optionsOf
+    search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine
   };
 })();
