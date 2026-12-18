@@ -2981,11 +2981,12 @@ TortaLive.ready(function () {
       var pts = quote ? quote.points : cartPoints(), cards = quote ? quote.giftCards || [] : [], due = quote ? quote.due : total;
       $("[data-summary-points-row]").hidden = !pts;
       $("[data-summary-points]").textContent = pts.toLocaleString("en-US") + " pts";
+      // Drawn as rows of the totals themselves, after the grand total, so they take its row layout
       var cb = $("[data-summary-cards]");
-      cb.hidden = !cards.length && !walletUsed;
-      cb.innerHTML = cards.map(function (c) { return '<div><span>Gift card ' + esc(c.code) + '</span><span class="neg">− ' + money(c.amount) + "</span></div>"; }).join("") +
+      $$("[data-pay-row]").forEach(function (r) { r.remove(); });
+      cb.insertAdjacentHTML("beforebegin", (cards.map(function (c) { return '<div><span>Gift card ' + esc(c.code) + '</span><span class="neg">− ' + money(c.amount) + "</span></div>"; }).join("") +
         (walletUsed ? '<div><span>Wallet</span><span class="neg">− ' + money(walletUsed) + "</span></div>" : "") +
-        (cards.length || walletUsed ? '<div class="grand"><span>Left to pay</span><span>' + money(due) + "</span></div>" : "");
+        (cards.length || walletUsed ? '<div class="grand"><span>Left to pay</span><span>' + money(due) + "</span></div>" : "")).replace(/<div/g, "<div data-pay-row"));
       paintGifts();
       $$("[data-earn-points]").forEach(function (el) { el.textContent = earnOn(total).toLocaleString(); });
       var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub, !!(quote && quote.shippingFee === 0 && quote.shippingSaved > 0));
@@ -3247,7 +3248,7 @@ TortaLive.ready(function () {
 
     // ---- Gift wrap and greeting cards: the Gifting plugin's, priced by the quote (gift-orders.md) ----
     var gx = $("[data-gift-extras]"), gifting = null;
-    function paintCards() { $("[data-gift-cards]").innerHTML = TortaLoyalty.cardsHTML(gifting, state.giftCard, money, icon); }
+    function paintGreetingCards() { $("[data-gift-cards]").innerHTML = TortaLoyalty.cardsHTML(gifting, state.giftCard, money, icon); }
     // The quote is sent the gift only once it can price it: a store that asks for a card has one picked
     function giftPriced() { return state.gift && !!gifting && (state.giftWrap || state.giftCard != null) && (gifting.cardRule !== "required" || state.giftCard != null); }
     if (gx) TortaLoyalty.gifting().then(function (g) {
@@ -3256,14 +3257,14 @@ TortaLive.ready(function () {
       $("[data-gift-wrap-fee]").textContent = g.wrapFee ? money(g.wrapFee) : "Free";
       $("[data-gift-cards-field]").hidden = !g.cards.length;
       $("[data-gift-card-optional]").hidden = g.cardRule === "required";
-      paintCards();
+      paintGreetingCards();
       gx.hidden = !state.gift;
     });
     if (gx) {
       $("[data-gift-wrap]").addEventListener("change", function (e) { state.giftWrap = e.target.checked; syncSummary(); });
       $("[data-gift-cards]").addEventListener("click", function (e) {
         var b = e.target.closest("[data-gift-card]"); if (!b || b.disabled) return;
-        state.giftCard = b.dataset.giftCard ? +b.dataset.giftCard : null; paintCards(); syncSummary();
+        state.giftCard = b.dataset.giftCard ? +b.dataset.giftCard : null; paintGreetingCards(); syncSummary();
       });
     }
 
