@@ -137,6 +137,17 @@ test('an admin order reads as the account pages expect', async () => {
   assert.equal(v.ship, 'Delivery — 9 Road, Maadi, Cairo');
 });
 
+test('a box built keeps what it was made of on the account\'s order', async () => {
+  const { window, ready } = load();
+  await ready;
+  const build = { builder: 'gift-box', name: { en: 'Gift Box · Box of 12' }, size: { name: { en: 'Box of 12' } }, lines: [{ name: { en: 'French macaron' }, amountText: '12 pieces', price: 300 }], ribbon: null, card: null, note: null, image: null };
+  const v = window.TortaLive.orderView({ id: 13, stage: 0, items: [{ productId: 0, quantity: 1, name: 'Gift Box · Box of 12', unitPrice: 375, total: 375, build }] });
+  assert.equal(v.items[0][3].build.lines[0].amountText, '12 pieces');
+  assert.equal(v.items[0][3].unitPrice, 375);
+  const plain = window.TortaLive.orderView({ id: 14, stage: 0, items: [{ productId: 44, sku: 'TORTA-C02', quantity: 1, name: 'Red velvet', unitPrice: 450, total: 450 }] });
+  assert.equal(plain.items[0][3].build, null);
+});
+
 test('a basket line carries the admin\'s product, size and cake message', async () => {
   const { window, ready } = load();
   await ready;

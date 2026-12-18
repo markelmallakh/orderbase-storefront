@@ -389,7 +389,7 @@
       steps: o.steps, cancelled: o.stage == null,
       items: (o.items || []).map(function (it) {
         var p = byApi[it.productId];
-        return [p ? p.id : storeId(it.sku, it.productId), it.quantity, "", { name: it.name, image: it.image, unitPrice: it.unitPrice, total: it.total }];
+        return [p ? p.id : storeId(it.sku, it.productId), it.quantity, "", { name: it.name, image: it.image, unitPrice: it.unitPrice, total: it.total, build: it.build || null }];
       }),
       payment: payment,
       ship: o.deliveryType === "pickup" ? "Pickup — " + (o.branchName || "branch") + (o.pickupCode ? " · code " + o.pickupCode : "") : "Delivery — " + addr,

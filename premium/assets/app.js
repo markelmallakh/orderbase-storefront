@@ -199,6 +199,9 @@ TortaLive.ready(function () {
     // Custom cakes (Build your own): each keeps its design; the quote and the order price it from that
     cakes: function () { return load("cakes", []); },
     setCakes: function (c) { persist("cakes", c); emit("cart"); },
+    // Boxes and trays built (Build your own): each keeps its design; the quote and the order price it from that
+    builds: function () { return load("builds", []); },
+    setBuilds: function (b) { persist("builds", b); emit("cart"); },
     giftCards: function () { return load("giftcards", []); },
     setGiftCards: function (g) { persist("giftcards", g); emit("cart"); },
     setCart: function (c) { persist("cart", c); emit("cart"); LIVE.feedCart(c); },
@@ -1215,6 +1218,8 @@ TortaLive.ready(function () {
       return { kind: "bundle", i: i, name: b.name, qty: b.qty, price: b.price, img: b.img, tags: b.picks.map(function (k) { return k.quantity + " × " + k.name; }) };
     }).concat(Store.cakes().map(function (c, i) {
       return { kind: "cake", i: i, name: "Custom cake", qty: c.qty, price: c.price, img: c.img, tags: c.tags || [] };
+    })).concat(Store.builds().map(function (b, i) {
+      return { kind: "build", i: i, name: b.name, qty: b.qty, price: b.price, img: b.img, tags: b.tags || [] };
     })).concat(Store.giftCards().map(function (g, i) {
       return { kind: "gc", i: i, name: g.name + " gift card", qty: 1, price: g.amount, img: g.img, tags: ["For " + g.recipientName] };
     }));
@@ -1249,7 +1254,7 @@ TortaLive.ready(function () {
     var ref = o.kind + ":" + o.i;
     return '<div class="line line--' + o.kind + '">' + img + "<div>" +
       '<span class="line__name">' + esc(o.name) + '</span><div class="line__meta">' + o.tags.map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">' + o.qty + " × " + o.price.toLocaleString("en-US") + "</span></div>" +
-      (o.kind === "bundle" || o.kind === "cake" ? '<div class="qty qty--sm"><button data-other-dec="' + ref + '" aria-label="Decrease">' + icon("minus", "i-16") + "</button><span>" + o.qty + '</span><button data-other-inc="' + ref + '" aria-label="Increase">' + icon("plus", "i-16") + "</button></div>" : "") +
+      (o.kind === "bundle" || o.kind === "cake" || o.kind === "build" ? '<div class="qty qty--sm"><button data-other-dec="' + ref + '" aria-label="Decrease">' + icon("minus", "i-16") + "</button><span>" + o.qty + '</span><button data-other-inc="' + ref + '" aria-label="Increase">' + icon("plus", "i-16") + "</button></div>" : "") +
       '</div><div class="line__price"><span class="price">' + money(o.price * o.qty) + '</span><div><button class="line__remove" data-other-remove="' + ref + '">' + icon("trash", "i-16") + "Remove</button></div></div></div>";
   }
   function otherQty(ref, d) {
@@ -1259,6 +1264,11 @@ TortaLive.ready(function () {
       var c = Store.cakes(); c[i].qty = Math.min(20, c[i].qty + d);
       if (d === 0 || c[i].qty <= 0) c.splice(i, 1);
       Store.setCakes(c); return;
+    }
+    if (k[0] === "build") {
+      var bd = Store.builds(); bd[i].qty = Math.min(20, bd[i].qty + d);
+      if (d === 0 || bd[i].qty <= 0) bd.splice(i, 1);
+      Store.setBuilds(bd); return;
     }
     var b = Store.bundles(); b[i].qty += d;
     if (d === 0 || b[i].qty <= 0) b.splice(i, 1);
@@ -2525,7 +2535,7 @@ TortaLive.ready(function () {
 
   // Box and tray builders (docs/api/builders.md): Oriental Tray, Kahk Box, Gift Box, Dessert Platter.
   // The shopper picks a size and fills it, exactly, in the builder's steps; the admin prices the build.
-  // The basket can't take a build yet (the admin's next wave), so the page prices it and says so.
+  // The build goes in the basket as its design; the quote and the order price it again (builders.md §5).
   Pages.builder = function () {
     var box = $("[data-builder]"), key = param("key"), q = TortaI18n.lang === "ar" ? "?lang=ar" : "";
     var WHY = {
@@ -2538,8 +2548,13 @@ TortaLive.ready(function () {
     function closed() { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>This builder is closed right now</h3><p class="muted">Have a look at the shop meanwhile.</p><a class="btn btn--primary" href="builder.html">See what you can build</a></div>'; }
     function photo(src, ar) { return src ? '<div class="ph ph--photo" data-obm="1" style="aspect-ratio:' + (ar || "1/1") + '"><img class="is-loaded" src="' + esc(src) + '" alt="" loading="lazy"></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:' + (ar || "1/1") + ';display:grid;place-items:center">' + icon("box", "i-28") + "</div>"; }
     // 250 → "250 g", 1500 → "1.5 kg"; pieces as they are
-    function amount(b, n) { return b.unit === "g" ? (n >= 1000 ? (n / 1000).toLocaleString("en-US") + " kg" : n + " g") : n + (n === 1 ? " piece" : " pieces"); }
-    function each(b, it) { return money(it.price) + (b.unit === "g" ? " / kg" : " each"); }
+    function amount(b, n) { return b.unit === "g" ? (n >= 1000 ? (n / 1000).toLocaleString("en-US") + " kg" : n + " g") : b.unit === "scoop" ? n + (n === 1 ? " scoop" : " scoops") : n + (n === 1 ? " piece" : " pieces"); }
+    // A cart tag is kept as written, so its amount is written in the page's language
+    function tagAmount(b, n) {
+      if (TortaI18n.lang !== "ar") return amount(b, n);
+      return b.unit === "g" ? (n >= 1000 ? (n / 1000).toLocaleString("en-US") + " كجم" : n + " جم") : b.unit === "scoop" ? n + (n === 1 ? " بولة" : " بولات") : n + " قطعة";
+    }
+    function each(b, it) { return money(it.price) + (b.unit === "g" ? " / kg" : b.unit === "scoop" ? " a scoop" : " each"); }
     function list(all) {
       if (!all.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("box", "i-28") + '</div><h3>Nothing to build right now</h3><p class="muted">Have a look at the shop meanwhile.</p><a class="btn btn--primary" href="shop.html">Shop all products</a></div>'; return; }
       box.innerHTML = '<div class="grid g-3">' + all.map(function (b) {
@@ -2554,7 +2569,7 @@ TortaLive.ready(function () {
       var here = $("[data-crumb-here]"); if (here) here.innerHTML = '<a href="builder.html">Build your own</a>' + icon("right") + esc(b.name);
       $("[data-page-lede]").textContent = b.intro || "";
       if (!b.sizes.length || !b.items.length) { closed(); return; }
-      var st = { sizeId: b.sizes.length === 1 ? b.sizes[0].id : null, picks: {}, ribbonId: null, card: "", note: "" }, priced = null, priceErr = null, seq = 0, timer = null;
+      var st = { sizeId: b.sizes.length === 1 ? b.sizes[0].id : null, picks: {}, ribbonId: null, card: "", note: "" }, priced = null, pricedDesign = null, priceErr = null, seq = 0, timer = null, qty = 1;
       function size() { return b.sizes.filter(function (s) { return s.id === st.sizeId; })[0] || null; }
       function filled() { var n = 0; Object.keys(st.picks).forEach(function (k) { n += st.picks[k]; }); return n; }
       function need() {
@@ -2579,7 +2594,7 @@ TortaLive.ready(function () {
         var want = body();
         timer = setTimeout(function () {
           LIVE.api("POST", "public/builders/" + encodeURIComponent(b.key) + "/price" + q, want).then(function (r) {
-            if (s !== seq) return; priced = r.data; paintSum();
+            if (s !== seq) return; priced = r.data; pricedDesign = Object.assign({ builder: b.key }, want); paintSum();
           }, function (e) {
             if (s !== seq) return; priceErr = WHY[e.message] || e.message; paintSum();
           });
@@ -2621,9 +2636,10 @@ TortaLive.ready(function () {
           : wantMore ? '<p class="muted">' + esc(wantMore) + " to see the price.</p>"
           : priceErr ? '<p class="text-error" role="alert">' + esc(priceErr) + "</p>"
           : '<p class="muted" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span> Working out the price…</p>') +
-          // The admin's basket and orders don't take a build yet: say so, never pretend it was added
-          '<button type="button" class="btn btn--primary btn--lg btn--block" disabled aria-describedby="bld-soon">Add to cart · coming soon</button>' +
-          '<p class="muted cake-sum__note" id="bld-soon">' + icon("clock", "i-16") + "<span><span>Ordering a build online is coming soon.</span> <span>Made to order: " + (b.leadTimeHours || 24) + " hours’ notice.</span></span></p>";
+          '<div class="row cake-sum__buy"><div class="qty"><button type="button" data-b-qty="-1" aria-label="Decrease"' + (qty > 1 ? "" : " disabled") + ">" + icon("minus", "i-16") + "</button><span>" + qty + '</span><button type="button" data-b-qty="1" aria-label="Increase"' + (qty < 20 ? "" : " disabled") + ">" + icon("plus", "i-16") + "</button></div>" +
+          '<button type="button" class="btn btn--primary btn--lg" data-b-add' + (priced ? "" : " disabled") + ">" + (priced ? "Add to cart · " + money(priced.unitPrice * qty) : "Add to cart") + "</button></div>" +
+          ((b.leadTimeHours || (b.branches || []).length) ? '<p class="muted cake-sum__note">' + icon("clock", "i-16") + "<span>" + (b.leadTimeHours ? "<span>Made to order: " + b.leadTimeHours + " hours’ notice.</span> " : "") +
+            ((b.branches || []).length ? "<span>" + ((b.branches.length <= 4) ? "Collect from " + esc(b.branches.map(function (x) { return x.name; }).join(", ")) + ", or have it delivered." : "Collect from " + b.branches.length + " branches, or have it delivered.") + "</span>" : "") + "</span></p>" : "");
       }
       box.innerHTML = '<div class="cart-layout cake"><div class="cake__steps" data-b-steps></div><aside class="summary cake__sum" data-b-sum aria-live="polite"></aside></div>';
       paintSteps(); price();
@@ -2639,6 +2655,16 @@ TortaLive.ready(function () {
         if (dec) { var di = +dec.dataset.bDec; st.picks[di] = Math.max(0, (st.picks[di] || 0) - b.step); if (!st.picks[di]) delete st.picks[di]; }
         if (rb) st.ribbonId = +rb.dataset.bRibbon;
         if (sz || inc || dec || rb) { paintSteps(); price(); }
+        var bq = e.target.closest("[data-b-qty]"), add = e.target.closest("[data-b-add]");
+        if (bq) { qty = Math.min(20, Math.max(1, qty + +bq.dataset.bQty)); paintSum(); }
+        if (add && !add.disabled && priced && pricedDesign) {
+          var all = Store.builds(), k = JSON.stringify(pricedDesign), same = all.filter(function (x) { return JSON.stringify(x.design) === k; })[0], sz2 = size();
+          var line = { design: pricedDesign, name: priced.name, price: priced.unitPrice, img: (sz2 && sz2.image) || b.image || "", qty: qty,
+            tags: priced.lines.map(function (l) { return tagAmount(b, l.amount) + " " + l.name; }).concat(priced.ribbon ? [priced.ribbon.name] : [], priced.card ? ["“" + priced.card + "”"] : []) };
+          if (same) { same.qty = Math.min(20, same.qty + qty); same.price = line.price; } else all.push(line);
+          Store.setBuilds(all);
+          toast(esc(b.name) + " added to cart"); openOverlay("cart");
+        }
       });
       box.addEventListener("input", function (e) {
         var f = e.target.closest("[data-b-text]"); if (!f) return;
@@ -2846,6 +2872,8 @@ TortaLive.ready(function () {
       if (bs.length) b.bundles = bs.map(function (x) { return { bundleId: x.bundleId, quantity: x.qty, picks: x.picks.map(function (k) { return { itemId: k.itemId, quantity: k.quantity }; }) }; });
       var cs = Store.cakes();
       if (cs.length) b.cakes = cs.map(function (c) { return { design: c.design, quantity: c.qty }; });
+      var bds = Store.builds();
+      if (bds.length) b.builds = bds.map(function (x) { return { design: x.design, quantity: x.qty }; });
       if (Object.keys(state.giftPicks).length) b.giftPicks = state.giftPicks;
       if (state.cards.length) b.giftCardCodes = state.cards.slice();
       return b;
@@ -2858,24 +2886,46 @@ TortaLive.ready(function () {
       clearTimeout(quoteTimer);
       quoteTimer = setTimeout(function () {
         var d = deliveryOf(), seq = ++quoteSeq, bk = basket(false);
-        if (!d || (!bk.lines.length && !bk.bundles && !bk.cakes)) { quote = null; paintSummary(); if (then) then(null); return; }
+        if (!d || (!bk.lines.length && !bk.bundles && !bk.cakes && !bk.builds)) { quote = null; paintSummary(); if (then) then(null); return; }
         var body = Object.assign({ channel: "web", delivery: d }, bk);
         if (state.promo) body.couponCode = state.promo;
         $("[data-summary-total]").classList.add("is-busy");
         LIVE.api("POST", "checkout/quote", body).then(function (r) {
           if (seq !== quoteSeq) return;
-          quote = r.data; state.quoteError = null; cakeTimes(quote.customCake); paintSummary(); if (then) then(quote);
+          quote = r.data; state.quoteError = null; cakeTimes(madeToOrder(quote)); paintSummary(); if (then) then(quote);
         }, function (e) {
           if (seq !== quoteSeq) return;
-          quote = null; state.quoteError = CAKE_WHY[e.message] || e.message; paintSummary(); if (then) then(null, e);
+          quote = null; state.quoteError = whyOf(e.message); paintSummary(); if (then) then(null, e);
         });
       }, then ? 0 : 250);
     }
     function syncSummary() { paintSummary(); requestQuote(); }
     // ---- Custom cakes: made only at the branches that make them, and only with the lead time's notice ----
+    // ---- and boxes built (builders.md §5): the same rules, with each builder's own branches and notice ----
     var CAKE_WHY = { Product_is_not_available_in_the_selected_branch: "This branch doesn’t make custom cakes. Choose another branch.", Custom_cake_lead_time: "A custom cake needs more notice. Pick a later time." };
+    var BUILD_WHY = {
+      Product_is_not_available_in_the_selected_branch: "This branch doesn’t make your box. Choose another branch.", build_lead_time: "Your box needs more notice. Pick a later time.",
+      builder_off: "One of the boxes in your cart can’t be ordered right now. Remove it to carry on.", builder_unknown: "One of the boxes in your cart can’t be ordered right now. Remove it to carry on.",
+      build_quantity_invalid: "That’s too many boxes for one order."
+    };
+    function whyOf(code) {
+      if (code === "Product_is_not_available_in_the_selected_branch" && hasCake() && hasBuild()) return "This branch can’t make everything in your cart. Choose another branch.";
+      if (hasBuild() && BUILD_WHY[code] && !(hasCake() && CAKE_WHY[code])) return BUILD_WHY[code];
+      if (CAKE_WHY[code]) return CAKE_WHY[code];
+      // a build the builder no longer takes as it is (a kind gone, a size changed)
+      if (hasBuild() && /^(size_required|portions_required|item_unknown|portion_not_step|kind_repeated|not_full|over_full|ribbon_required)$/.test(code)) return "One of your boxes has changed since you built it. Remove it and build it again.";
+      return code;
+    }
     var cakeBranches = null;
     function hasCake() { return Store.cakes().length > 0; }
+    function hasBuild() { return Store.builds().length > 0; }
+    function madeToOrder(q) {
+      // The later of the cake's notice and the boxes' notice is the order's
+      var c = q.customCake, b = q.builds;
+      if (!c || !c.earliestAt) return b && b.earliestAt ? b : null;
+      if (!b || !b.earliestAt) return c;
+      return new Date(b.earliestAt) > new Date(c.earliestAt) ? b : c;
+    }
     // The quote's earliest moment a cake may be collected or delivered; a pickup is collected at the
     // first whole hour from 10:00 to 20:00 after it (with half an hour's margin for placing the order)
     function cakePickupAt() {
@@ -2894,7 +2944,7 @@ TortaLive.ready(function () {
       var asap = $('[data-optgroup="date"] [data-opt="asap"]');
       if (asap) {
         asap.classList.toggle("is-disabled", !!state.cakeEarliest);
-        if (state.cakeEarliest) { setMeta("asap", "Not for custom cakes", true); if (selected("date") === "asap") select("date", "later"); }
+        if (state.cakeEarliest) { setMeta("asap", hasCake() ? "Not for custom cakes" : "Not for made-to-order boxes", true); if (selected("date") === "asap") select("date", "later"); }
         else setMeta("asap", "Today", false);
       }
       if (selected("shiptype") === "pickup" && state.storeName) setMeta("pickup", state.cakeEarliest ? state.storeName + " · " + whenText(cakePickupAt()) : state.storeName + " branch");
@@ -3099,12 +3149,21 @@ TortaLive.ready(function () {
     function spFill() {
       var cities = Object.keys(PICK_TREE);
       spCity.innerHTML = cities.map(function (c) { return "<option>" + c + "</option>"; }).join("");
-      if (cities.length) spAreas(); else { spArea.innerHTML = ""; spList.innerHTML = '<div class="empty" style="padding:28px"><p class="muted">No branch makes custom cakes for pickup. Choose delivery.</p></div>'; }
+      if (cities.length) spAreas(); else { spArea.innerHTML = ""; spList.innerHTML = '<div class="empty" style="padding:28px"><p class="muted">' + (hasBuild() ? "No branch makes everything in your cart for pickup. Choose delivery." : "No branch makes custom cakes for pickup. Choose delivery.") + '</p></div>'; }
     }
-    if (hasCake()) {
-      // The branches that make cakes (custom-cake.md §3); the picker offers only those
-      LIVE.api("GET", "public/custom-cake/branches").then(function (r) {
-        cakeBranches = (r.data || []).map(function (b) { return b.id; });
+    if (hasCake() || hasBuild()) {
+      // The branches that make cakes (custom-cake.md §3) and every box in the basket (builders.md §2); the picker offers only those
+      var keys = [];
+      Store.builds().forEach(function (x) { if (keys.indexOf(x.design.builder) < 0) keys.push(x.design.builder); });
+      Promise.all((hasCake() ? [LIVE.api("GET", "public/custom-cake/branches")] : []).concat(keys.map(function (k) {
+        return LIVE.api("GET", "public/builders/" + encodeURIComponent(k)).then(function (r) { return { data: (r.data && r.data.branches) || [] }; });
+      }))).then(function (all) {
+        cakeBranches = null;
+        all.forEach(function (r) {
+          var ids = (r.data || []).map(function (b) { return b.id; });
+          cakeBranches = cakeBranches ? cakeBranches.filter(function (id) { return ids.indexOf(id) > -1; }) : ids;
+        });
+        cakeBranches = cakeBranches || [];
         Object.keys(PICK_TREE).forEach(function (c) { Object.keys(PICK_TREE[c]).forEach(function (a) {
           PICK_TREE[c][a] = PICK_TREE[c][a].filter(function (s) { return cakeBranches.indexOf(s.id) > -1; });
           if (!PICK_TREE[c][a].length) delete PICK_TREE[c][a];
@@ -3129,7 +3188,7 @@ TortaLive.ready(function () {
         var past = days[pickDay].off === 0 && (10 + i * 2) <= hour + 1; // demo availability rule
         var full = days[pickDay].off === 2 && i === 2;
         var soon = state.cakeEarliest && new Date(slotTimes(days[pickDay].off, i).start) < state.cakeEarliest;
-        return '<button type="button" class="slot' + (past || full || soon ? " is-full" : "") + '" data-slot="' + i + '"' + (soon ? " disabled" : "") + ">" + s + (full ? " · Full" : "") + (soon ? "<small> · Too soon for a custom cake</small>" : "") + "</button>";
+        return '<button type="button" class="slot' + (past || full || soon ? " is-full" : "") + '" data-slot="' + i + '"' + (soon ? " disabled" : "") + ">" + s + (full ? " · Full" : "") + (soon ? "<small>" + (hasCake() ? " · Too soon for a custom cake" : " · Too soon for a made-to-order box") + "</small>" : "") + "</button>";
       }).join("");
     }
     strip.addEventListener("click", function (e) {
@@ -3297,8 +3356,8 @@ TortaLive.ready(function () {
       if (selected("shiptype") === "pickup" && !state.storeName) { toast("Choose a store for pickup", "error"); openOverlay("storepicker"); return false; }
       if (selected("date") === "later" && $('[data-opt-meta="later"]').classList.contains("optrow__meta--prompt")) { toast("Pick a delivery date & time", "error"); openOverlay("schedule"); return false; }
       if (cartLines().some(function (l) { return l.p.soldOut; })) { toast("Something in your cart just sold out — remove it to continue", "error"); return false; }
-      if (hasCake() && selected("shiptype") !== "pickup" && state.cakeEarliest && (selected("date") !== "later" || !state.slot || new Date(state.slot.start) < state.cakeEarliest)) {
-        toast("A custom cake needs " + (state.cakeLead || 48) + " hours’ notice. Pick a later delivery time.", "error");
+      if ((hasCake() || hasBuild()) && selected("shiptype") !== "pickup" && state.cakeEarliest && (selected("date") !== "later" || !state.slot || new Date(state.slot.start) < state.cakeEarliest)) {
+        toast(hasCake() ? "A custom cake needs " + (state.cakeLead || 48) + " hours’ notice. Pick a later delivery time." : "Your box needs " + (state.cakeLead || 24) + " hours’ notice. Pick a later delivery time.", "error");
         if (on_("schedule")) { select("date", "later"); openOverlay("schedule"); }
         return false;
       }
@@ -3318,7 +3377,7 @@ TortaLive.ready(function () {
         body: orderBody(ship, pay), totals: t, method: pay, gift: state.gift, promo: state.promo,
         ship: ship === "pickup" ? "Pickup — " + $('[data-opt-meta="pickup"]').textContent : "Delivery — " + $('[data-opt-meta="deliver"]').textContent,
         when: selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
-        lines: Store.cart(), bundles: Store.bundles(), cakes: Store.cakes(), giftcards: Store.giftCards(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
+        lines: Store.cart(), bundles: Store.bundles(), cakes: Store.cakes(), builds: Store.builds(), giftcards: Store.giftCards(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
       };
       var btn = $("[data-checkout-submit]");
       btn.disabled = true;
@@ -3345,7 +3404,7 @@ TortaLive.ready(function () {
       }
       if (ship === "pickup") {
         body.branchId = state.branchId;
-        body.pickupAt = (hasCake() && cakePickupAt() ? cakePickupAt() : new Date(Date.now() + 60 * 60e3)).toISOString();
+        body.pickupAt = ((hasCake() || hasBuild()) && cakePickupAt() ? cakePickupAt() : new Date(Date.now() + 60 * 60e3)).toISOString();
       } else {
         var saved = state.addressId && LIVE.signedIn() ? state.addressId : null;
         if (saved) body.addressId = saved;
@@ -3385,7 +3444,7 @@ TortaLive.ready(function () {
   function placeOrder(o) {
     return LIVE.api("POST", "checkout/orders", o.body).then(function (r) {
       var placed = LIVE.orderView(r.data);
-      placed.lines = o.lines; placed.bundles = o.bundles || []; placed.cakes = o.cakes || []; placed.giftcards = o.giftcards || []; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
+      placed.lines = o.lines; placed.bundles = o.bundles || []; placed.cakes = o.cakes || []; placed.builds = o.builds || []; placed.giftcards = o.giftcards || []; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
       placed.totals.points = o.totals.points || 0; placed.totals.giftCards = o.totals.giftCards || []; placed.totals.gifts = o.totals.gifts || [];
       placed.totals.due = o.totals.giftCards && o.totals.giftCards.length ? o.totals.due : placed.totals.total;
       if (o.method === "card" && o.cardLast4) placed.payment = "Card •••• " + o.cardLast4 + (r.data.paymentStatus === "paid" ? " · paid" : "");
@@ -3393,14 +3452,14 @@ TortaLive.ready(function () {
       Store.setLastOrder(placed);
       Store.setPendingOrder(null);
       LIVE.newCartRef();
-      persist("cart", []); persist("bundles", []); persist("cakes", []); persist("giftcards", []);
+      persist("cart", []); persist("bundles", []); persist("cakes", []); persist("builds", []); persist("giftcards", []);
       return LIVE.attribute(r.data.id).then(function () { location.href = "thank-you.html"; });
     });
   }
 
   Pages.payment = function () {
     var o = Store.pendingOrder();
-    if (!o || !((o.lines || []).length || (o.bundles || []).length || (o.cakes || []).length || (o.giftcards || []).length)) { location.replace("checkout.html"); return; }
+    if (!o || !((o.lines || []).length || (o.bundles || []).length || (o.cakes || []).length || (o.builds || []).length || (o.giftcards || []).length)) { location.replace("checkout.html"); return; }
     var t = o.totals;
     // A simulated hosted payment page (MPGS-style): no gateway, nothing is charged, and the card
     // number never leaves this page. The admin records the order as paid by card with a demo note.
@@ -3490,6 +3549,8 @@ TortaLive.ready(function () {
       return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("box", "i-24") + '</div><div><div class="line__name">' + esc(b.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + b.picks.map(function (k) { return '<span class="vtag">' + k.quantity + " × " + esc(k.name) + "</span>"; }).join("") + '<span class="vtag">x' + b.qty + '</span></div></div><span class="price">' + money(b.price * b.qty) + "</span></div>";
     }).join("") + (o.cakes || []).map(function (c) {
       return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + (c.img ? '<img class="is-loaded" src="' + esc(c.img) + '" alt="">' : icon("star", "i-24")) + '</div><div><div class="line__name">Custom cake</div><div class="line__meta" style="margin:4px 0 0">' + (c.tags || []).map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">x' + c.qty + '</span></div></div><span class="price">' + money(c.price * c.qty) + "</span></div>";
+    }).join("") + (o.builds || []).map(function (c) {
+      return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + (c.img ? '<img class="is-loaded" src="' + esc(c.img) + '" alt="">' : icon("box", "i-24")) + '</div><div><div class="line__name">' + esc(c.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + (c.tags || []).map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">x' + c.qty + '</span></div></div><span class="price">' + money(c.price * c.qty) + "</span></div>";
     }).join("") + (o.giftcards || []).map(function (g) {
       return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("gift", "i-24") + '</div><div><div class="line__name">' + esc(g.name) + ' gift card</div><div class="line__meta" style="margin:4px 0 0"><span class="vtag">For ' + esc(g.recipientName) + '</span></div></div><span class="price">' + money(g.amount) + "</span></div>";
     }).join("") + ((o.totals && o.totals.gifts) || []).map(function (g) {
@@ -3607,11 +3668,18 @@ TortaLive.ready(function () {
     ["vouchers", "my-account-vouchers.html", "Vouchers", "ticket", "vouchers"],
     ["profile", "my-account-profile.html", "Profile & security", "profile"]
   ];
+  // A box built, as the order keeps it (builders.md §5): its size, what filled it, ribbon, card and note
+  function buildLineHTML(it) {
+    var bd = it[3].build, T = LIVE.txt;
+    var tags = [T(bd.size.name)].concat(bd.lines.map(function (l) { return l.amountText + " " + T(l.name); }), bd.ribbon ? [T(bd.ribbon.name)] : [], bd.card ? ["“" + bd.card + "”"] : [], bd.note ? [bd.note] : []);
+    return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (bd.image || it[3].image ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(bd.image || it[3].image) + '" alt="" class="is-loaded" loading="lazy" decoding="async"></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("box", "i-24") + "</div>") +
+      '<div><span class="line__name">' + esc(T(bd.name)) + '</span><div class="line__meta" style="margin-bottom:0">' + tags.map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(it[3].unitPrice) + ' each</span></div></div><span class="price">' + money(it[3].total != null ? it[3].total : it[3].unitPrice * it[1]) + "</span></div>";
+  }
   function orderTotal(o) { return o.totals ? o.totals.sub : 0; }
   function statusPill(s) { var c = s === "Delivered" || s === "Collected" ? "pill--success" : s === "Cancelled" || s === "Refunded" ? "pill--error" : "pill--brand"; return '<span class="pill ' + c + '">' + s + "</span>"; }
   function orderRowHTML(o) {
     var count = o.items.reduce(function (s, it) { return s + it[1]; }, 0);
-    return '<div class="order-row"><div><b>Order #' + o.id + "</b><small>" + o.date + '</small></div><div class="order-thumbs hide-sm">' + o.items.slice(0, 3).map(function (it) { var p = byId(it[0]); return p && p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" }); }).join("") +
+    return '<div class="order-row"><div><b>Order #' + o.id + "</b><small>" + o.date + '</small></div><div class="order-thumbs hide-sm">' + o.items.slice(0, 3).map(function (it) { var p = byId(it[0]) || (it[3] && it[3].image ? { img: it[3].image, name: it[3].name } : null); return p && p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" }); }).join("") +
       '</div><div class="hide-sm"><b>' + money(o.totals.total) + "</b><small>" + count + " item" + (count > 1 ? "s" : "") + "</small></div>" + statusPill(o.status) + '<a class="btn btn--secondary btn--sm" href="my-account-order.html?id=' + o.id + '">Details</a></div>';
   }
   function renderAccountShell() {
@@ -3811,6 +3879,7 @@ TortaLive.ready(function () {
       $("[data-o-track]").innerHTML = o.step < 0 ? '<div class="info-card" style="background:var(--error-bg)">' + icon("close") + "<div><b>This order was " + esc(o.status.toLowerCase()) + '</b><p class="muted" style="font-size:14px">Contact us if you have a question about it.</p></div></div>' : trackHTML(o);
       var tt = o.totals;
       $("[data-o-lines]").innerHTML = o.items.map(function (it) {
+        if (it[3] && it[3].build) return buildLineHTML(it);
         var p = byId(it[0]) || { id: it[0], name: it[3].name, img: it[3].image };
         return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" })) + '<div><a class="line__name" href="product.html?id=' + p.id + '">' + esc(p.name) + '</a><div class="line__meta" style="margin-bottom:0">' + (it[2] ? '<span class="vtag">' + esc(it[2]) + "</span>" : "") + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(unitPrice(p, it[2])) + ' each</span></div></div><span class="price">' + money(unitPrice(p, it[2]) * it[1]) + "</span></div>";
       }).join("");
@@ -3819,7 +3888,11 @@ TortaLive.ready(function () {
       $("[data-o-ship]").textContent = o.ship;
       // Cancelling is the shop's call (Contact us): the account has no cancel of its own
       $("[data-o-cancel]").hidden = true;
-      $("[data-o-reorder]").addEventListener("click", function () { o.items.forEach(function (it) { if (byId(it[0])) addToCart(it[0], it[1], it[2], true); }); toast("Items added to your cart"); openOverlay("cart"); });
+      $("[data-o-reorder]").addEventListener("click", function () {
+        o.items.forEach(function (it) { if (byId(it[0])) addToCart(it[0], it[1], it[2], true); });
+        // a box built is kept as it was made, not as a design the builder can take again
+        toast(o.items.some(function (it) { return it[3] && it[3].build; }) ? "Items added to your cart. Build your boxes again to add them." : "Items added to your cart"); openOverlay("cart");
+      });
 
     },
     addresses: function () {

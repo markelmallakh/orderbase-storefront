@@ -972,3 +972,20 @@ Object.assign(window.TortaAR, {
   "12 pieces of 24 pieces": "12 قطعة من 24 قطعة", "250 g of 500 g": "250 جم من 500 جم",
   "250 g of 1.5 kg": "250 جم من 1.5 كجم", "1.5 kg of 2.5 kg": "1.5 كجم من 2.5 كجم", "1 piece of 12 pieces": "1 قطعة من 12 قطعة"
 });
+// Boxes built, in the basket and the order
+Object.assign(window.TortaAR, {
+  "Not for made-to-order boxes": "غير متاح للعلب حسب الطلب", "· Too soon for a made-to-order box": "· مبكر جدًا لعلبة حسب الطلب",
+  "No branch makes everything in your cart for pickup. Choose delivery.": "لا يوجد فرع يجهّز كل ما في سلتك للاستلام. اختر التوصيل.",
+  "This branch doesn’t make your box. Choose another branch.": "هذا الفرع لا يجهّز علبتك. اختر فرعًا آخر.",
+  "This branch can’t make everything in your cart. Choose another branch.": "هذا الفرع لا يجهّز كل ما في سلتك. اختر فرعًا آخر.",
+  "Your box needs more notice. Pick a later time.": "علبتك تحتاج وقتًا أطول. اختر موعدًا لاحقًا.",
+  "Your box needs 24 hours’ notice. Pick a later delivery time.": "علبتك تحتاج 24 ساعة مسبقًا. اختر موعد توصيل لاحقًا.",
+  "One of the boxes in your cart can’t be ordered right now. Remove it to carry on.": "إحدى العلب في سلتك لا يمكن طلبها الآن. احذفها للمتابعة.",
+  "That’s too many boxes for one order.": "عدد العلب كثير على طلب واحد.",
+  "One of your boxes has changed since you built it. Remove it and build it again.": "تغيّرت إحدى علبك منذ صنعتها. احذفها واصنعها من جديد.",
+  "Items added to your cart. Build your boxes again to add them.": "أُضيفت المنتجات إلى سلتك. اصنع علبك من جديد لإضافتها.",
+  "Collect from 23 branches, or have it delivered.": "استلمها من 23 فرعًا، أو اطلب توصيلها.",
+  "{} added to cart": "تمت إضافة {} إلى السلة", "1 scoop": "1 بولة", "2 scoops": "2 بولات", "EGP 35 a scoop": "35 ج.م للبولة",
+  "1 scoop · EGP 5": "1 بولة · 5 ج.م", "2 scoops · EGP 5": "2 بولات · 5 ج.م",
+  "1 scoop of 2 scoops": "1 بولة من 2 بولات", "2 scoops of 3 scoops": "2 بولات من 3 بولات", "1 scoop of 1 scoop": "1 بولة من 1 بولة", "Made to order: 48 hours’ notice.": "تُصنع حسب الطلب: نحتاج 48 ساعة مسبقًا."
+});
