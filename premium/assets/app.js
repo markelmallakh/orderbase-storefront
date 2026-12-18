@@ -3071,6 +3071,8 @@ TortaLive.ready(function () {
     $("[data-ty-points]").textContent = earnOn(t.total - t.delivery);
     var tyPts = $("[data-ty-points]").closest("[data-feat]"); if (tyPts && !LIVE.signedIn()) tyPts.hidden = true;
     printReceipt(o);
+    // The purchase event for the store's pixels (Performance Marketing → Tracking)
+    LIVE.purchase({ id: o.id, value: t.total, items: lines.map(function (l) { return { id: l.p.sku || l.p.id, name: l.p.name, quantity: l.qty, price: l.price }; }) });
     fillShelves();
   };
 

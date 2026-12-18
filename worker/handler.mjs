@@ -12,6 +12,7 @@
 // it would redirect to the stripped path, which is not on this route.
 
 import { proxy } from './api.mjs';
+import { bridge, feed, headFor, loadHead, productId, redirectFor, withHead } from './seo.mjs';
 
 const PREFIX = '/torta-store';
 
@@ -51,6 +52,23 @@ async function serve(request, env) {
     });
   }
 
+  const base = (env.API_BASE ?? '').replace(/\/+$/, '');
+  const cc = env.API_COUNTRY ?? 'eg';
+
+  // Sitemaps and llms.txt, from the admin as they are
+  const fed = base && feed(path, cc);
+  if (fed) {
+    const res = await fetch(`${base}${fed}${path.startsWith('/llms') ? `?locale=${url.searchParams.get('locale') === 'ar' ? 'ar' : 'en'}` : ''}`);
+    return new Response(res.body, { status: res.status, headers: { 'content-type': res.headers.get('content-type') || 'text/plain; charset=utf-8', 'cache-control': res.headers.get('cache-control') || 'public, max-age=300' } });
+  }
+  // The admin's own addresses (/eg-en/products/x) open the page that shows them
+  let page = bridge(path, cc);
+  if (page) {
+    const slug = /product\.html\?id=([^&]+)/.exec(page);
+    if (slug && base) page = page.replace(slug[1], encodeURIComponent(await productId(base, cc, decodeURIComponent(slug[1]))));
+    return Response.redirect(`${url.origin}${PREFIX}${page}`, 302);
+  }
+
   // `standard` → `standard/`, for the same relative-link reason as the root.
   const last = path.slice(path.lastIndexOf('/') + 1);
   if (last && !last.includes('.')) return redirect(url, `${pathname}/`);
@@ -66,7 +84,16 @@ async function serve(request, env) {
   const asset = await env.ASSETS.fetch(
     new Request(new URL(path, url.origin), { method: request.method }),
   );
-  return asset.status === 404 ? notFound() : asset;
+  if (asset.status === 404) {
+    // Ask the admin's redirects before saying the page does not exist
+    const moved = base && (await redirectFor(base, cc, path, url.origin, PREFIX).catch(() => null));
+    return moved || notFound();
+  }
+  const want = base && request.method === 'GET' && headFor(path, url.searchParams);
+  if (!want) return asset;
+  const lang = url.searchParams.get('lang') === 'ar' ? 'ar' : 'en';
+  const got = await loadHead(base, cc, want, lang).catch(() => null);
+  return withHead(asset, got);
 }
 
 /** 301 to another path on this host, query kept. */
