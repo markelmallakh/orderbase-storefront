@@ -30,8 +30,10 @@ export function feed(path, cc) {
 export function bridge(path, cc) {
   const m = new RegExp(`^/${cc}-(en|ar)(?:/(products|categories)/([^/]+))?/?$`).exec(path);
   if (!m) return null;
-  const lang = m[1] === 'ar' ? '?lang=ar' : '';
-  const join = (q) => (lang ? `${q}&lang=ar` : q);
+  // Both languages are said out loud: the store otherwise falls back to the
+  // language this browser last chose, so /eg-en could open in Arabic.
+  const lang = `?lang=${m[1]}`;
+  const join = (q) => `${q}&lang=${m[1]}`;
   if (m[2] === 'products') return `/standard/product.html${join(`?id=${m[3]}`)}`;
   if (m[2] === 'categories') return `/standard/shop.html${join(`?cat=${m[3]}`)}`;
   return `/standard/index.html${lang}`;
