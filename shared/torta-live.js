@@ -412,6 +412,54 @@
     return api("POST", "attribution", body).catch(function () { /* attribution never blocks a thank-you page */ });
   }
 
+  /* ---------------- tracking pixels (Performance Marketing → Tracking) ---------------- */
+  // The IDs saved in the admin (docs/api/performance-marketing.md §2.3): Meta, TikTok, Google
+  // Analytics 4 and Tag Manager, each only when it has an ID. Every page counts a page view;
+  // the thank-you page adds the purchase (purchase() below).
+  var pixels = null;
+  function script(src, inline) {
+    var s = document.createElement("script");
+    if (src) { s.async = true; s.src = src; } else s.text = inline;
+    document.head.appendChild(s);
+  }
+  function loadPixels() {
+    return get("public/marketing/tracking").then(function (r) {
+      var t = r.data || {}, w = window;
+      pixels = t;
+      if (t.metaPixelId) {
+        script(null, "!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');");
+        w.fbq("init", String(t.metaPixelId)); w.fbq("track", "PageView");
+      }
+      if (t.tiktokPixelId) {
+        script(null, "!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=['page','track','identify','instances','debug','on','off','once','ready','alias','group','enableCookie','disableCookie'];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var i='https://analytics.tiktok.com/i18n/pixel/events.js';ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=i;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]=n||{};var o=d.createElement('script');o.type='text/javascript';o.async=!0;o.src=i+'?sdkid='+e+'&lib='+t;var a=d.getElementsByTagName('script')[0];a.parentNode.insertBefore(o,a)};}(window,document,'ttq');");
+        w.ttq.load(String(t.tiktokPixelId)); w.ttq.page();
+      }
+      if (t.ga4MeasurementId || t.gtmContainerId) {
+        w.dataLayer = w.dataLayer || [];
+        w.gtag = w.gtag || function () { w.dataLayer.push(arguments); };
+      }
+      if (t.ga4MeasurementId) {
+        script("https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(t.ga4MeasurementId));
+        w.gtag("js", new Date()); w.gtag("config", String(t.ga4MeasurementId));
+      }
+      if (t.gtmContainerId) {
+        w.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+        script("https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(t.gtmContainerId));
+      }
+    }, function () { pixels = {}; /* no pixel IDs: the store sells the same, it just reports nothing */ });
+  }
+  // The purchase, once per order (a reload of the thank-you page does not count it again)
+  function purchase(order) {
+    var key = "ob-torta-tracked-" + order.id;
+    try { if (sessionStorage.getItem(key) || localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch (e) {}
+    var w = window, cur = (D.CONFIG && D.CONFIG.currency) || "EGP", value = order.value;
+    var ids = order.items.map(function (i) { return i.id; });
+    if (w.fbq) w.fbq("track", "Purchase", { value: value, currency: cur, content_ids: ids, content_type: "product", num_items: order.items.length }, { eventID: String(order.id) });
+    if (w.ttq) w.ttq.track("CompletePayment", { value: value, currency: cur, content_type: "product", contents: order.items.map(function (i) { return { content_id: i.id, content_name: i.name, quantity: i.quantity, price: i.price }; }) });
+    if (w.gtag && pixels && pixels.ga4MeasurementId) w.gtag("event", "purchase", { transaction_id: String(order.id), value: value, currency: cur, items: order.items.map(function (i) { return { item_id: i.id, item_name: i.name, quantity: i.quantity, price: i.price }; }) });
+    if (w.dataLayer && pixels && pixels.gtmContainerId) w.dataLayer.push({ event: "purchase", ecommerce: { transaction_id: String(order.id), value: value, currency: cur } });
+  }
+
   /* ---------------- the gate ---------------- */
   var queue = [], done = false;
   function run() { done = true; veil(false); queue.splice(0).forEach(function (fn) { fn(); }); }
@@ -444,6 +492,7 @@
   loadCatalogue()
     .then(reloadAccount)
     .then(function () {
+      loadPixels();
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
     }, function (e) { veil(true, e); });
 
@@ -452,6 +501,6 @@
     reloadAccount: reloadAccount, placesFor: placesFor, orderView: orderView, feedCart: feedCart,
     newCartRef: newCartRef, cartRef: cartRef, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
     addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId,
-    search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine
+    search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine, purchase: purchase
   };
 })();
