@@ -4955,3 +4955,13 @@ html:not(#_) body .home-branches__head > div { width: 100%; }
 /* Home: Build your own (the cake and the box builders) */
 .build-band { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; }
 .build-band .promo-tile { min-height: 300px; }
+/* Box and tray builders: fill the size exactly, kind by kind */
+.bld-meter { height: 8px; border-radius: 99px; background: var(--surface); overflow: hidden; margin-bottom: 14px; }
+.bld-meter i { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width .25s; }
+.bld-group { margin: 16px 0 8px; font-size: 14px; }
+.bld-items { display: grid; gap: 10px; }
+.bld-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border-radius: var(--r); border: 1px solid var(--line); background: var(--paper); }
+.bld-item .ph { border-radius: calc(var(--r) - 4px); overflow: hidden; }
+.bld-item__text b { display: block; font-size: 14px; }
+.bld-item__text small { font-size: 12.5px; }
+.bld-item .qty span { min-width: 64px; text-align: center; font-size: 13px; }
