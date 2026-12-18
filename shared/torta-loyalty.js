@@ -67,7 +67,7 @@
   function cardsHTML(g, chosen, money, icon) {
     var rows = g.cardRule === "required" ? [] : ['<button type="button" class="optrow' + (chosen == null ? " is-selected" : "") + '" data-gift-card=""><span class="optrow__icon">' + icon("close", "i-20") + '</span><span class="optrow__body"><span class="optrow__title">No card</span></span></button>'];
     return rows.concat(g.cards.map(function (c) {
-      return '<button type="button" class="optrow' + (chosen === c.id ? " is-selected" : "") + (c.inStock ? "" : " is-disabled") + '" data-gift-card="' + c.id + '"' + (c.inStock ? "" : " disabled") + '><span class="optrow__icon">' + icon("gift", "i-20") + '</span><span class="optrow__body"><span class="optrow__title">' + esc(c.name) + "</span>" + (c.message ? '<span class="optrow__sub">' + esc(c.message) + "</span>" : "") + '</span><span class="optrow__meta">' + (!c.inStock ? "Out of stock" : c.price ? money(c.price) : "Free") + "</span></button>";
+      return '<button type="button" class="optrow' + (chosen === c.id ? " is-selected" : "") + (c.inStock ? "" : " is-disabled") + '" data-gift-card="' + c.id + '"' + (c.inStock ? "" : " disabled") + '><span class="optrow__icon">' + icon("gift", "i-20") + '</span><span class="optrow__body"><span class="optrow__title">' + esc(LIVE.txt(c.name)) + "</span>" + (c.message ? '<span class="optrow__sub">' + esc(LIVE.txt(c.message)) + "</span>" : "") + '</span><span class="optrow__meta">' + (!c.inStock ? "Out of stock" : c.price ? money(c.price) : "Free") + "</span></button>";
     })).join("");
   }
 
