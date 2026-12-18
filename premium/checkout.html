@@ -151,10 +151,16 @@
         <div class="summary" style="position:static">
           <div class="row between"><h3 class="row" style="gap:8px"><span data-i="basket" class="i-20"></span>My cart <span class="muted" style="font-size:15px;font-weight:500" data-summary-count></span></h3><a class="link" style="font-size:13px" href="cart.html">Edit cart</a></div>
           <div data-summary-lines></div>
+          <div class="co-gifts" data-summary-gifts hidden></div>
           <div data-co-meter></div>
           <div class="promo" data-promo data-feat="promo">
             <div class="promo__box"><span data-i="tag" class="i-18"></span><input class="input" placeholder="Promo code" data-promo-input aria-label="Promo code" autocomplete="off"><button type="button" class="btn btn--ghost btn--sm" data-promo-apply>Apply</button></div>
             <p class="promo__msg" data-promo-msg hidden></p>
+          </div>
+          <div class="promo" data-gc-box hidden>
+            <div class="promo__box"><span data-i="gift" class="i-18"></span><input class="input" placeholder="Gift card code" data-gc-input aria-label="Gift card code" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn--ghost btn--sm" data-gc-apply>Apply</button></div>
+            <p class="promo__msg" data-gc-msg role="alert" hidden></p>
+            <div class="gc-codes" data-gc-list></div>
           </div>
           <div data-order-note></div>
           <div class="toggle-card" style="background:var(--paper)" data-feat="wallet">
@@ -167,7 +173,9 @@
             <div><span>Delivery fees</span><span data-summary-delivery></span></div>
             <div data-summary-discount-row hidden><span>Discount</span><span class="neg" data-summary-discount></span></div>
             <div data-summary-wallet-row hidden><span>Wallet</span><span class="neg" data-summary-wallet></span></div>
+            <div data-summary-points-row hidden><span>Paid with points</span><span data-summary-points></span></div>
             <div class="grand"><span>Total<small>Including VAT</small></span><span data-summary-total></span></div>
+            <div data-summary-cards hidden></div>
           </div>
           <p class="earn-note" data-feat="points"><span data-i="coins" class="i-16"></span><span>You’ll earn <b data-earn-points></b> loyalty points with this order</span></p>
         </div>
