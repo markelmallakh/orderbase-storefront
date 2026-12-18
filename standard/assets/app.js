@@ -196,6 +196,9 @@ TortaLive.ready(function () {
     // Bundles and gift cards are not products: each keeps what the cart shows, the quote prices it
     bundles: function () { return load("bundles", []); },
     setBundles: function (b) { persist("bundles", b); emit("cart"); },
+    // Custom cakes (Build your own): each keeps its design; the quote and the order price it from that
+    cakes: function () { return load("cakes", []); },
+    setCakes: function (c) { persist("cakes", c); emit("cart"); },
     giftCards: function () { return load("giftcards", []); },
     setGiftCards: function (g) { persist("giftcards", g); emit("cart"); },
     setCart: function (c) { persist("cart", c); emit("cart"); LIVE.feedCart(c); },
@@ -521,6 +524,7 @@ TortaLive.ready(function () {
   function catNav() {
     var D = window.TortaData;
     return [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))
+      .concat(D.CAKE ? [["build-cake.html", "Build your cake"]] : [])
       .concat((D.BUNDLES || []).length ? [["bundles.html", "Bundles"]] : []).concat((D.GIFT_CARDS || []).length ? [["gift-card.html", "Gift cards"]] : []);
   }
   // Settings → General in the admin: the header's links, the footer, the logos (torta-live.js D.CONFIG).
@@ -1205,7 +1209,9 @@ TortaLive.ready(function () {
   function otherLines() {
     return Store.bundles().map(function (b, i) {
       return { kind: "bundle", i: i, name: b.name, qty: b.qty, price: b.price, img: b.img, tags: b.picks.map(function (k) { return k.quantity + " × " + k.name; }) };
-    }).concat(Store.giftCards().map(function (g, i) {
+    }).concat(Store.cakes().map(function (c, i) {
+      return { kind: "cake", i: i, name: "Custom cake", qty: c.qty, price: c.price, img: c.img, tags: c.tags || [] };
+    })).concat(Store.giftCards().map(function (g, i) {
       return { kind: "gc", i: i, name: g.name + " gift card", qty: 1, price: g.amount, img: g.img, tags: ["For " + g.recipientName] };
     }));
   }
@@ -1239,12 +1245,17 @@ TortaLive.ready(function () {
     var ref = o.kind + ":" + o.i;
     return '<div class="line line--' + o.kind + '">' + img + "<div>" +
       '<span class="line__name">' + esc(o.name) + '</span><div class="line__meta">' + o.tags.map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">' + o.qty + " × " + o.price.toLocaleString("en-US") + "</span></div>" +
-      (o.kind === "bundle" ? '<div class="qty qty--sm"><button data-other-dec="' + ref + '" aria-label="Decrease">' + icon("minus", "i-16") + "</button><span>" + o.qty + '</span><button data-other-inc="' + ref + '" aria-label="Increase">' + icon("plus", "i-16") + "</button></div>" : "") +
+      (o.kind === "bundle" || o.kind === "cake" ? '<div class="qty qty--sm"><button data-other-dec="' + ref + '" aria-label="Decrease">' + icon("minus", "i-16") + "</button><span>" + o.qty + '</span><button data-other-inc="' + ref + '" aria-label="Increase">' + icon("plus", "i-16") + "</button></div>" : "") +
       '</div><div class="line__price"><span class="price">' + money(o.price * o.qty) + '</span><div><button class="line__remove" data-other-remove="' + ref + '">' + icon("trash", "i-16") + "Remove</button></div></div></div>";
   }
   function otherQty(ref, d) {
     var k = ref.split(":"), i = +k[1];
     if (k[0] === "gc") { var g = Store.giftCards(); g.splice(i, 1); Store.setGiftCards(g); return; }
+    if (k[0] === "cake") {
+      var c = Store.cakes(); c[i].qty = Math.min(20, c[i].qty + d);
+      if (d === 0 || c[i].qty <= 0) c.splice(i, 1);
+      Store.setCakes(c); return;
+    }
     var b = Store.bundles(); b[i].qty += d;
     if (d === 0 || b[i].qty <= 0) b.splice(i, 1);
     Store.setBundles(b);
@@ -1844,7 +1855,21 @@ TortaLive.ready(function () {
     place(); restart();
   }
 
+  // Home: "Build your own", a tile for each builder the admin has switched on
+  function buildBand() {
+    var band = $("[data-build-band]"), D = window.TortaData;
+    if (!band) return;
+    var cakes = CATEGORIES.filter(function (c) { return c.slug === "cakes"; })[0];
+    var tiles = (D.CAKE ? [{ href: "build-cake.html", img: (cakes && cakes.img) || D.CAKE.image, tag: "Build your own", title: "Design your cake, step by step.", cta: "Build your cake" }] : []).concat(D.BUILD_TILES || []);
+    if (!tiles.length) { band.remove(); return; }
+    $("[data-build-tiles]", band).innerHTML = tiles.map(function (t) {
+      return '<a class="promo-tile promo-tile--light" href="' + esc(t.href) + '">' + (t.img ? '<div class="ph ph--photo" data-obm="1"><img src="' + esc(t.img) + '" alt="" loading="lazy" decoding="async" class="is-loaded"></div>' : ph(false, { cls: "ph--dark" })) +
+        '<div class="promo-tile__body"><span class="pill pill--brand">' + esc(t.tag) + "</span><h3>" + esc(t.title) + '</h3><span class="btn btn--primary btn--sm">' + esc(t.cta) + "</span></div></a>";
+    }).join("");
+    band.hidden = false;
+  }
   Pages.home = function () {
+    buildBand();
     // Flash sale band (dashboard "flashSale"): its category, percent and products
     var fb = $("[data-home-flash]"), fl = flashInfo();
     if (fb) {
@@ -2314,6 +2339,175 @@ TortaLive.ready(function () {
     bindRails();
   };
 
+  // Build your own cake (docs/api/custom-cake.md): the admin's steps, only what can still be made
+  // offered at each one, priced by the admin as the shopper picks. The cake goes in the basket as
+  // its design; the checkout quote and the order price it again from that design.
+  Pages.cake = function () {
+    var box = $("[data-cake]"), opts = null, d = {}, priced = null, priceErr = null, seq = 0, timer = null, qty = 1;
+    // The API's refusals (custom-cake.md §5), said plainly
+    var WHY = {
+      Custom_cake_option_unavailable: "One of your picks is no longer available. Choose again.",
+      Custom_cake_size_shape_mismatch: "That size isn’t made in this shape.",
+      Custom_cake_combination_unavailable: "That size, cake and height can’t be made together.",
+      Custom_cake_style_unavailable: "That decoration isn’t made in this size.",
+      Custom_cake_colour_required: "Pick a colour for this decoration.",
+      Custom_cake_colour_not_allowed: "This decoration comes in one colour only.",
+      Custom_cake_themes_required: "Pick a theme for this decoration.",
+      Custom_cake_themes_not_allowed: "This decoration takes no theme.",
+      Custom_cake_too_many_themes: "That’s too many themes for one cake.",
+      Custom_cake_message_too_long: "The message is too long."
+    };
+    function wait() { box.innerHTML = '<div class="empty" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><p class="muted">Loading the cake builder…</p></div>'; }
+    function fail(e) { box.innerHTML = '<div class="empty" role="alert"><div class="empty__icon">' + icon("alert", "i-28") + "</div><h3>We couldn’t load the cake builder</h3><p class=\"muted\">" + esc(e.message) + '</p><button type="button" class="btn btn--secondary" data-retry>Try again</button></div>'; $("[data-retry]", box).addEventListener("click", go); }
+    function byKey(list, id) { return (list || []).filter(function (x) { return x.id === id; })[0] || null; }
+    function cell(sizeId, typeId, heightId) { return opts.prices.filter(function (p) { return p.sizeId === sizeId && (typeId == null || p.typeId === typeId) && (heightId == null || p.heightId === heightId); }); }
+    function stylePrice(st, sizeId) { var c = (st.prices || []).filter(function (p) { return p.sizeId === sizeId; })[0]; return c ? c.price : null; }
+    // What each step may offer now, given the steps before it
+    function sizes() { return opts.sizes.filter(function (s) { return s.shapeId === d.shapeId && cell(s.id).length; }); }
+    function types() { return d.sizeId ? opts.types.filter(function (t) { return cell(d.sizeId, t.id).length; }) : []; }
+    function heights() { return d.sizeId && d.typeId ? opts.heights.filter(function (h) { return cell(d.sizeId, d.typeId, h.id).length; }) : []; }
+    function styles() { return d.sizeId ? opts.styles.filter(function (st) { return stylePrice(st, d.sizeId) != null; }) : []; }
+    // A pick the steps before it no longer allow is taken back, never sent
+    function settle() {
+      if (d.sizeId && !sizes().some(function (s) { return s.id === d.sizeId; })) d.sizeId = null;
+      if (d.typeId && !types().some(function (t) { return t.id === d.typeId; })) d.typeId = null;
+      if (d.heightId && !heights().some(function (h) { return h.id === d.heightId; })) d.heightId = null;
+      if (!d.heightId && heights().length === 1) d.heightId = heights()[0].id;
+      if (d.styleId && !styles().some(function (st) { return st.id === d.styleId; })) d.styleId = null;
+      var st = byKey(opts.styles, d.styleId);
+      if (!st || !st.usesColour) d.colourId = null;
+      if (!st || !st.usesThemes) d.themeIds = [];
+      d.themeIds = (d.themeIds || []).slice(0, opts.themeMax || 1);
+      d.message = String(d.message || "").slice(0, opts.messageMax || 30);
+    }
+    function missing() {
+      var st = byKey(opts.styles, d.styleId);
+      if (!d.shapeId) return "Pick a shape";
+      if (!d.sizeId) return "Pick a size";
+      if (!d.typeId) return "Pick the cake";
+      if (!d.heightId) return "Pick a height";
+      if (!d.flavourId) return "Pick a flavour";
+      if (st && st.usesColour && !d.colourId) return "Pick a colour";
+      if (st && st.usesThemes && !(d.themeIds || []).length) return "Pick a theme";
+      return "";
+    }
+    function design() {
+      return { shapeId: d.shapeId, typeId: d.typeId, sizeId: d.sizeId, heightId: d.heightId, flavourId: d.flavourId,
+        nutsId: d.nutsId || null, fruitsId: d.fruitsId || null, styleId: d.styleId || null, colourId: d.colourId || null,
+        themeIds: (d.themeIds || []).slice(), message: d.message ? d.message : null };
+    }
+    // The admin prices the design; until it answers, no price is shown as if it were one
+    function price() {
+      clearTimeout(timer); priced = null; priceErr = null;
+      var s = ++seq;
+      if (missing()) { paintSummary(); return; }
+      paintSummary(true);
+      var want = design();
+      timer = setTimeout(function () {
+        LIVE.api("POST", "public/custom-cake/price" + (TortaI18n.lang === "ar" ? "?lang=ar" : ""), { design: want }).then(function (r) {
+          if (s !== seq) return;
+          priced = { design: want, data: r.data }; paintSummary();
+        }, function (e) {
+          if (s !== seq) return;
+          priceErr = WHY[e.message] || e.message; paintSummary();
+        });
+      }, 250);
+    }
+    function choice(step, id, label, sub, on, attrs) {
+      return '<button type="button" data-step="' + step + '" data-id="' + (id == null ? "" : id) + '"' + (on ? ' class="is-active" aria-pressed="true"' : ' aria-pressed="false"') + (attrs || "") + "><span>" + esc(label) + "</span>" + (sub ? "<small>" + sub + "</small>" : "") + "</button>";
+    }
+    function plus(n) { return n ? "+ " + money(n) : "Included"; }
+    function group(n, title, body, note) {
+      return '<section class="cake-step"><div class="opt-label"><span class="cake-step__n">' + n + "</span>" + esc(title) + (note ? " <span>· " + esc(note) + "</span>" : "") + "</div>" + body + "</section>";
+    }
+    function paintSteps() {
+      settle();
+      var st = byKey(opts.styles, d.styleId), n = 0, html = "";
+      html += group(++n, "Shape", '<div class="seg seg--sizes">' + opts.shapes.map(function (x) { return choice("shapeId", x.id, x.name, "", d.shapeId === x.id); }).join("") + "</div>");
+      if (d.shapeId) html += group(++n, "Size", '<div class="seg seg--sizes">' + sizes().map(function (x) { return choice("sizeId", x.id, x.name, x.serves ? "Serves " + x.serves : "", d.sizeId === x.id); }).join("") + "</div>");
+      if (d.sizeId) html += group(++n, "Cake", '<div class="seg seg--sizes">' + types().map(function (x) { return choice("typeId", x.id, x.name, x.subtitle ? esc(x.subtitle) : "", d.typeId === x.id); }).join("") + "</div>");
+      if (d.typeId) html += group(++n, "Height", '<div class="seg seg--sizes">' + heights().map(function (x) { var c = cell(d.sizeId, d.typeId, x.id)[0]; return choice("heightId", x.id, x.name, c ? money(c.price) : "", d.heightId === x.id); }).join("") + "</div>");
+      if (d.heightId) {
+        html += group(++n, "Flavour", '<div class="seg seg--sizes">' + opts.flavours.map(function (x) { return choice("flavourId", x.id, x.name, plus(x.price), d.flavourId === x.id); }).join("") + "</div>");
+        if (opts.nuts.length) html += group(++n, "Nuts", '<div class="seg seg--sizes">' + choice("nutsId", null, "None", "", !d.nutsId) + opts.nuts.map(function (x) { return choice("nutsId", x.id, x.name, plus(x.price), d.nutsId === x.id); }).join("") + "</div>", "optional");
+        if (opts.fruits.length) html += group(++n, "Fruits", '<div class="seg seg--sizes">' + choice("fruitsId", null, "None", "", !d.fruitsId) + opts.fruits.map(function (x) { return choice("fruitsId", x.id, x.name, plus(x.price), d.fruitsId === x.id); }).join("") + "</div>", "optional");
+        var sts = styles();
+        if (sts.length) html += group(++n, "Decoration", '<div class="cake-cards">' + ('<button type="button" class="cake-card cake-card--plain' + (!d.styleId ? " is-active" : "") + '" data-step="styleId" data-id="" aria-pressed="' + !d.styleId + '"><span>Plain</span><small>Included</small></button>') + sts.map(function (x) {
+          return '<button type="button" class="cake-card' + (d.styleId === x.id ? " is-active" : "") + '" data-step="styleId" data-id="' + x.id + '" aria-pressed="' + (d.styleId === x.id) + '">' + (x.image ? '<img src="' + esc(x.image) + '" alt="" loading="lazy">' : "") + "<span>" + esc(x.name) + "</span><small>" + plus(stylePrice(x, d.sizeId)) + "</small></button>";
+        }).join("") + "</div>", "optional");
+        if (st && st.usesColour) html += group(++n, "Colour", '<div class="swatches cake-swatches">' + opts.colours.map(function (x) {
+          return '<button type="button" class="swatch' + (d.colourId === x.id ? " is-active" : "") + '" style="background:' + esc(/^#[0-9a-f]{3,8}$/i.test(x.hex || "") ? x.hex : "#ddd") + '" data-step="colourId" data-id="' + x.id + '" aria-pressed="' + (d.colourId === x.id) + '" aria-label="' + esc(x.name) + '" title="' + esc(x.name + (x.price ? " · + " + money(x.price) : "")) + '"></button>';
+        }).join("") + '</div><p class="muted cake-swatch-name">' + esc(d.colourId ? byKey(opts.colours, d.colourId).name : "") + "</p>");
+        if (st && st.usesThemes) html += group(++n, "Theme", '<div class="cake-cards">' + opts.themes.map(function (x) {
+          var on = (d.themeIds || []).indexOf(x.id) > -1;
+          return '<button type="button" class="cake-card' + (on ? " is-active" : "") + '" data-step="themeIds" data-id="' + x.id + '" aria-pressed="' + on + '">' + (x.image ? '<img src="' + esc(x.image) + '" alt="" loading="lazy">' : "") + "<span>" + esc(x.name) + "</span><small>" + plus(x.price) + "</small></button>";
+        }).join("") + "</div>", (opts.themeMax || 1) > 1 ? "up to " + opts.themeMax : "");
+        var sz = byKey(opts.sizes, d.sizeId), mp = sz ? sz.messagePrice : 0;
+        html += group(++n, "Message on the cake", '<label class="field"><input class="input" type="text" data-cake-msg maxlength="' + (opts.messageMax || 30) + '" value="' + esc(d.message || "") + '" placeholder="Happy birthday!" aria-label="Message on the cake"><small class="muted">Up to ' + (opts.messageMax || 30) + " characters" + (mp ? " · + " + money(mp) : "") + "</small></label>", "optional");
+      }
+      $("[data-cake-steps]", box).innerHTML = html;
+    }
+    function paintSummary(busy) {
+      var sum = $("[data-cake-summary]", box); if (!sum) return;
+      var need = missing(), data = priced && priced.data, pic = data && data.image;
+      if (!pic) { var st = byKey(opts.styles, d.styleId), sh = byKey(opts.shapes, d.shapeId); pic = (st && st.image) || (sh && sh.image) || ""; }
+      sum.innerHTML = '<div class="cake-sum__pic">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : icon("star", "i-28")) + "</div>" +
+        "<h3>Your cake</h3>" +
+        (data ? '<div class="cake-sum__lines">' + data.lines.map(function (l) { return '<div class="row between"><span><small class="muted">' + esc(l.label) + "</small><b>" + esc(l.value) + "</b></span><span>" + (l.price ? money(l.price) : "") + "</span></div>"; }).join("") + "</div>" +
+          '<div class="row between cake-sum__total"><span>Price</span><b>' + money(data.unitPrice) + "</b></div>"
+        : need ? '<p class="muted">' + esc(need) + " to see the price.</p>"
+        : priceErr ? '<p class="text-error" role="alert">' + esc(priceErr) + "</p>"
+        : '<p class="muted" role="status"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span> Pricing your cake…</p>') +
+        '<div class="row cake-sum__buy"><div class="qty"><button type="button" data-cake-qty="-1" aria-label="Decrease"' + (qty > 1 ? "" : " disabled") + ">" + icon("minus", "i-16") + "</button><span>" + qty + '</span><button type="button" data-cake-qty="1" aria-label="Increase"' + (qty < 20 ? "" : " disabled") + ">" + icon("plus", "i-16") + "</button></div>" +
+        '<button type="button" class="btn btn--primary btn--lg" data-cake-add' + (data && !busy ? "" : " disabled") + ">" + (data ? "Add to cart · " + money(data.unitPrice * qty) : "Add to cart") + "</button></div>" +
+        '<p class="muted cake-sum__note">' + icon("clock", "i-16") + "<span><span>Made to order: " + (opts.leadTimeHours || 48) + " hours’ notice.</span>" + (opts.branches && opts.branches.length ? " <span>Collect from " + esc(opts.branches.map(function (b) { return b.name; }).join(", ")) + ", or have it delivered.</span>" : "") + "</span></p>";
+    }
+    function build(o) {
+      opts = o;
+      ["shapes", "types", "sizes", "heights", "prices", "flavours", "nuts", "fruits", "styles", "colours", "themes"].forEach(function (k) { opts[k] = opts[k] || []; });
+      if (!opts.shapes.length || !opts.prices.length) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("star", "i-28") + '</div><h3>The cake builder is closed right now</h3><p class="muted">Have a look at our ready-made cakes meanwhile.</p><a class="btn btn--primary" href="shop.html?cat=cakes">Shop cakes</a></div>'; return; }
+      if (opts.shapes.length === 1) d.shapeId = opts.shapes[0].id;
+      box.innerHTML = '<div class="cake"><div class="cake__steps" data-cake-steps></div><aside class="cake__sum" data-cake-summary aria-live="polite"></aside></div>';
+      paintSteps(); price();
+      box.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-step]"), q = e.target.closest("[data-cake-qty]"), add = e.target.closest("[data-cake-add]");
+        if (b) {
+          var k = b.dataset.step, id = b.dataset.id ? +b.dataset.id : null;
+          if (k === "themeIds") {
+            var t = d.themeIds || [], at = t.indexOf(id), max = opts.themeMax || 1;
+            if (at > -1) t.splice(at, 1); else if (max === 1) t = [id]; else if (t.length < max) t.push(id); else { toast("Pick up to " + max + " themes", "error"); return; }
+            d.themeIds = t;
+          } else d[k] = id;
+          paintSteps(); price();
+        }
+        if (q) { qty = Math.min(20, Math.max(1, qty + +q.dataset.cakeQty)); paintSummary(); }
+        if (add && !add.disabled && priced) {
+          var all = Store.cakes(), key = JSON.stringify(priced.design), same = all.filter(function (x) { return JSON.stringify(x.design) === key; })[0];
+          var line = { design: priced.design, price: priced.data.unitPrice, img: priced.data.image || "", qty: qty,
+            tags: priced.data.lines.map(function (l) { return l.step === "message" ? "“" + l.value + "”" : l.value; }) };
+          if (same) { same.qty = Math.min(20, same.qty + qty); same.price = line.price; } else all.push(line);
+          Store.setCakes(all);
+          toast("Your custom cake is in the cart"); openOverlay("cart");
+        }
+      });
+      box.addEventListener("input", function (e) {
+        if (!e.target.matches("[data-cake-msg]")) return;
+        d.message = e.target.value.slice(0, opts.messageMax || 30);
+        price();
+      });
+    }
+    function go() {
+      wait();
+      var q = TortaI18n.lang === "ar" ? "?lang=ar" : "";
+      Promise.all([LIVE.api("GET", "public/custom-cake/options" + q), LIVE.api("GET", "public/custom-cake/branches" + q).catch(function () { return { data: [] }; })])
+        .then(function (x) { var o = x[0].data; o.branches = x[1].data || []; build(o); }, function (e) {
+          if (e.status === 403 || e.status === 404) { box.innerHTML = '<div class="empty"><div class="empty__icon">' + icon("star", "i-28") + '</div><h3>The cake builder is closed right now</h3><p class="muted">Have a look at our ready-made cakes meanwhile.</p><a class="btn btn--primary" href="shop.html?cat=cakes">Shop cakes</a></div>'; return; }
+          fail(e);
+        });
+    }
+    go();
+  };
+
   // Bundles (Offers → Bundles, docs/api/bundles.md): the list, and one bundle with its picks.
   // A fixed set is its own items; a pick bundle needs exactly its number, each item within its limit.
   Pages.bundles = function () {
@@ -2503,6 +2697,8 @@ TortaLive.ready(function () {
       });
       var bs = Store.bundles();
       if (bs.length) b.bundles = bs.map(function (x) { return { bundleId: x.bundleId, quantity: x.qty, picks: x.picks.map(function (k) { return { itemId: k.itemId, quantity: k.quantity }; }) }; });
+      var cs = Store.cakes();
+      if (cs.length) b.cakes = cs.map(function (c) { return { design: c.design, quantity: c.qty }; });
       if (Object.keys(state.giftPicks).length) b.giftPicks = state.giftPicks;
       if (state.cards.length) b.giftCardCodes = state.cards.slice();
       return b;
@@ -2515,20 +2711,52 @@ TortaLive.ready(function () {
       clearTimeout(quoteTimer);
       quoteTimer = setTimeout(function () {
         var d = deliveryOf(), seq = ++quoteSeq, bk = basket(false);
-        if (!d || (!bk.lines.length && !bk.bundles)) { quote = null; paintSummary(); if (then) then(null); return; }
+        if (!d || (!bk.lines.length && !bk.bundles && !bk.cakes)) { quote = null; paintSummary(); if (then) then(null); return; }
         var body = Object.assign({ channel: "web", delivery: d }, bk);
         if (state.promo) body.couponCode = state.promo;
         $("[data-summary-total]").classList.add("is-busy");
         LIVE.api("POST", "checkout/quote", body).then(function (r) {
           if (seq !== quoteSeq) return;
-          quote = r.data; state.quoteError = null; paintSummary(); if (then) then(quote);
+          quote = r.data; state.quoteError = null; cakeTimes(quote.customCake); paintSummary(); if (then) then(quote);
         }, function (e) {
           if (seq !== quoteSeq) return;
-          quote = null; state.quoteError = e.message; paintSummary(); if (then) then(null, e);
+          quote = null; state.quoteError = CAKE_WHY[e.message] || e.message; paintSummary(); if (then) then(null, e);
         });
       }, then ? 0 : 250);
     }
     function syncSummary() { paintSummary(); requestQuote(); }
+    // ---- Custom cakes: made only at the branches that make them, and only with the lead time's notice ----
+    var CAKE_WHY = { Product_is_not_available_in_the_selected_branch: "This branch doesn’t make custom cakes. Choose another branch.", Custom_cake_lead_time: "A custom cake needs more notice. Pick a later time." };
+    var cakeBranches = null;
+    function hasCake() { return Store.cakes().length > 0; }
+    // The quote's earliest moment a cake may be collected or delivered; a pickup is collected at the
+    // first whole hour from 10:00 to 20:00 after it (with half an hour's margin for placing the order)
+    function cakePickupAt() {
+      if (!state.cakeEarliest) return null;
+      var t = new Date(state.cakeEarliest.getTime() + 30 * 60e3);
+      if (t.getMinutes() || t.getSeconds()) { t.setHours(t.getHours() + 1, 0, 0, 0); }
+      if (t.getHours() < 10) t.setHours(10, 0, 0, 0);
+      if (t.getHours() > 20) { t.setDate(t.getDate() + 1); t.setHours(10, 0, 0, 0); }
+      return t;
+    }
+    function whenText(t) { var loc = TortaI18n.lang === "ar" ? "ar-EG" : "en-US"; return t.toLocaleDateString(loc, { weekday: "short", month: "short", day: "numeric" }) + " · " + t.toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" }); }
+    function cakeTimes(cc) {
+      var was = state.cakeEarliest ? state.cakeEarliest.getTime() : 0;
+      state.cakeEarliest = cc && cc.earliestAt ? new Date(cc.earliestAt) : null;
+      state.cakeLead = cc ? cc.leadTimeHours : null;
+      var asap = $('[data-optgroup="date"] [data-opt="asap"]');
+      if (asap) {
+        asap.classList.toggle("is-disabled", !!state.cakeEarliest);
+        if (state.cakeEarliest) { setMeta("asap", "Not for custom cakes", true); if (selected("date") === "asap") select("date", "later"); }
+        else setMeta("asap", "Today", false);
+      }
+      if (selected("shiptype") === "pickup" && state.storeName) setMeta("pickup", state.cakeEarliest ? state.storeName + " · " + whenText(cakePickupAt()) : state.storeName + " branch");
+      if ((state.cakeEarliest ? state.cakeEarliest.getTime() : 0) !== was && typeof renderSlots === "function") {
+        // a slot chosen before the cake's notice was known may now be too soon
+        if (state.slot && state.cakeEarliest && new Date(state.slot.start) < state.cakeEarliest) { state.slot = null; setMeta("later", "Pick a date & time", true); }
+        renderSlots();
+      }
+    }
     function paintSummary() {
       var sub = quote ? quote.subtotal : cartSubtotal();
       var delivery = quote ? quote.shippingFee : 0;
@@ -2698,7 +2926,7 @@ TortaLive.ready(function () {
     // Pickup is only possible at our own branches: retailers are left out of the picker
     var PICK_TREE = {};
     Object.keys(STORE_TREE).forEach(function (c) { Object.keys(STORE_TREE[c]).forEach(function (a) {
-      var own = STORE_TREE[c][a].filter(function (s) { return s.type !== "retailer" && s.pickup !== false; });
+      var own = STORE_TREE[c][a].filter(function (s) { return s.type !== "retailer" && s.pickup !== false && (!cakeBranches || cakeBranches.indexOf(s.id) > -1); });
       if (own.length) { PICK_TREE[c] = PICK_TREE[c] || {}; PICK_TREE[c][a] = own; }
     }); });
     spCity.innerHTML = Object.keys(PICK_TREE).map(function (c) { return "<option>" + c + "</option>"; }).join("");
@@ -2721,6 +2949,23 @@ TortaLive.ready(function () {
       spConfirm.disabled = false;
     });
     spConfirm.addEventListener("click", function () { if (!pickedStore) return; setMeta("pickup", pickedStore.name.replace("Branch Name — ", "") + " branch"); state.storeName = pickedStore.name; state.branchId = pickedStore.id; closeOverlay(); syncSummary(); });
+    function spFill() {
+      var cities = Object.keys(PICK_TREE);
+      spCity.innerHTML = cities.map(function (c) { return "<option>" + c + "</option>"; }).join("");
+      if (cities.length) spAreas(); else { spArea.innerHTML = ""; spList.innerHTML = '<div class="empty" style="padding:28px"><p class="muted">No branch makes custom cakes for pickup. Choose delivery.</p></div>'; }
+    }
+    if (hasCake()) {
+      // The branches that make cakes (custom-cake.md §3); the picker offers only those
+      LIVE.api("GET", "public/custom-cake/branches").then(function (r) {
+        cakeBranches = (r.data || []).map(function (b) { return b.id; });
+        Object.keys(PICK_TREE).forEach(function (c) { Object.keys(PICK_TREE[c]).forEach(function (a) {
+          PICK_TREE[c][a] = PICK_TREE[c][a].filter(function (s) { return cakeBranches.indexOf(s.id) > -1; });
+          if (!PICK_TREE[c][a].length) delete PICK_TREE[c][a];
+        }); if (!Object.keys(PICK_TREE[c]).length) delete PICK_TREE[c]; });
+        if (state.branchId && cakeBranches.indexOf(state.branchId) < 0) { state.branchId = null; state.storeName = null; setMeta("pickup", "Choose store", true); }
+        spFill();
+      }, function () { /* the quote refuses a branch that makes no cakes, and says so */ });
+    }
     spAreas();
 
     // ---- Schedule picker ----
@@ -2736,7 +2981,8 @@ TortaLive.ready(function () {
       slotsEl.innerHTML = SLOTS.map(function (s, i) {
         var past = days[pickDay].off === 0 && (10 + i * 2) <= hour + 1; // demo availability rule
         var full = days[pickDay].off === 2 && i === 2;
-        return '<button type="button" class="slot' + (past || full ? " is-full" : "") + '" data-slot="' + i + '">' + s + (full ? " · Full" : "") + "</button>";
+        var soon = state.cakeEarliest && new Date(slotTimes(days[pickDay].off, i).start) < state.cakeEarliest;
+        return '<button type="button" class="slot' + (past || full || soon ? " is-full" : "") + '" data-slot="' + i + '"' + (soon ? " disabled" : "") + ">" + s + (full ? " · Full" : "") + (soon ? "<small> · Too soon for a custom cake</small>" : "") + "</button>";
       }).join("");
     }
     strip.addEventListener("click", function (e) {
@@ -2746,7 +2992,7 @@ TortaLive.ready(function () {
       renderSlots();
     });
     slotsEl.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-slot]"); if (!b) return;
+      var b = e.target.closest("[data-slot]"); if (!b || b.disabled) return;
       pickSlot = SLOTS[+b.dataset.slot];
       $$("[data-slot]", slotsEl).forEach(function (x) { x.classList.toggle("is-selected", x === b); });
       schConfirm.disabled = false;
@@ -2904,6 +3150,11 @@ TortaLive.ready(function () {
       if (selected("shiptype") === "pickup" && !state.storeName) { toast("Choose a store for pickup", "error"); openOverlay("storepicker"); return false; }
       if (selected("date") === "later" && $('[data-opt-meta="later"]').classList.contains("optrow__meta--prompt")) { toast("Pick a delivery date & time", "error"); openOverlay("schedule"); return false; }
       if (cartLines().some(function (l) { return l.p.soldOut; })) { toast("Something in your cart just sold out — remove it to continue", "error"); return false; }
+      if (hasCake() && selected("shiptype") !== "pickup" && state.cakeEarliest && (selected("date") !== "later" || !state.slot || new Date(state.slot.start) < state.cakeEarliest)) {
+        toast("A custom cake needs " + (state.cakeLead || 48) + " hours’ notice. Pick a later delivery time.", "error");
+        if (on_("schedule")) { select("date", "later"); openOverlay("schedule"); }
+        return false;
+      }
       if (noWayToPay()) { toast("Choose a way to pay", "error"); return false; }
       // The rider collects the whole order, so cash cannot pay what a gift card leaves (checkout-orders.md)
       if (state.cards.length && state.totals && state.totals.due > 0 && selected("payment") === "cod") { toast("A gift card can’t be mixed with cash on delivery. Pay the rest by card.", "error"); return false; }
@@ -2920,7 +3171,7 @@ TortaLive.ready(function () {
         body: orderBody(ship, pay), totals: t, method: pay, gift: state.gift, promo: state.promo,
         ship: ship === "pickup" ? "Pickup — " + $('[data-opt-meta="pickup"]').textContent : "Delivery — " + $('[data-opt-meta="deliver"]').textContent,
         when: selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
-        lines: Store.cart(), bundles: Store.bundles(), giftcards: Store.giftCards(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
+        lines: Store.cart(), bundles: Store.bundles(), cakes: Store.cakes(), giftcards: Store.giftCards(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
       };
       var btn = $("[data-checkout-submit]");
       btn.disabled = true;
@@ -2947,7 +3198,7 @@ TortaLive.ready(function () {
       }
       if (ship === "pickup") {
         body.branchId = state.branchId;
-        body.pickupAt = new Date(Date.now() + 60 * 60e3).toISOString();
+        body.pickupAt = (hasCake() && cakePickupAt() ? cakePickupAt() : new Date(Date.now() + 60 * 60e3)).toISOString();
       } else {
         var saved = state.addressId && LIVE.signedIn() ? state.addressId : null;
         if (saved) body.addressId = saved;
@@ -2987,7 +3238,7 @@ TortaLive.ready(function () {
   function placeOrder(o) {
     return LIVE.api("POST", "checkout/orders", o.body).then(function (r) {
       var placed = LIVE.orderView(r.data);
-      placed.lines = o.lines; placed.bundles = o.bundles || []; placed.giftcards = o.giftcards || []; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
+      placed.lines = o.lines; placed.bundles = o.bundles || []; placed.cakes = o.cakes || []; placed.giftcards = o.giftcards || []; placed.email = o.email; placed.when = o.when; placed.placedAt = Date.now();
       placed.totals.points = o.totals.points || 0; placed.totals.giftCards = o.totals.giftCards || []; placed.totals.gifts = o.totals.gifts || [];
       placed.totals.due = o.totals.giftCards && o.totals.giftCards.length ? o.totals.due : placed.totals.total;
       if (o.method === "card" && o.cardLast4) placed.payment = "Card •••• " + o.cardLast4 + (r.data.paymentStatus === "paid" ? " · paid" : "");
@@ -2995,14 +3246,14 @@ TortaLive.ready(function () {
       Store.setLastOrder(placed);
       Store.setPendingOrder(null);
       LIVE.newCartRef();
-      persist("cart", []); persist("bundles", []); persist("giftcards", []);
+      persist("cart", []); persist("bundles", []); persist("cakes", []); persist("giftcards", []);
       return LIVE.attribute(r.data.id).then(function () { location.href = "thank-you.html"; });
     });
   }
 
   Pages.payment = function () {
     var o = Store.pendingOrder();
-    if (!o || !o.lines || !o.lines.length) { location.replace("checkout.html"); return; }
+    if (!o || !((o.lines || []).length || (o.bundles || []).length || (o.cakes || []).length || (o.giftcards || []).length)) { location.replace("checkout.html"); return; }
     var t = o.totals;
     // A simulated hosted payment page (MPGS-style): no gateway, nothing is charged, and the card
     // number never leaves this page. The admin records the order as paid by card with a demo note.
@@ -3090,6 +3341,8 @@ TortaLive.ready(function () {
       return '<div class="line" data-line-id="' + l.p.id + '" style="grid-template-columns:56px 1fr auto">' + ph(false, { ar: "1 / 1" }) + '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + (l.pts ? '<span class="vtag vtag--pts">' + (l.pts * l.qty).toLocaleString("en-US") + " points</span>" : "") + '<span class="vtag">x' + l.qty + '</span><span class="vtag vtag--each">' + money(l.price) + ' each</span></div></div><span class="price">' + money(l.price * l.qty) + "</span></div>";
     }).join("") + (o.bundles || []).map(function (b) {
       return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("box", "i-24") + '</div><div><div class="line__name">' + esc(b.name) + '</div><div class="line__meta" style="margin:4px 0 0">' + b.picks.map(function (k) { return '<span class="vtag">' + k.quantity + " × " + esc(k.name) + "</span>"; }).join("") + '<span class="vtag">x' + b.qty + '</span></div></div><span class="price">' + money(b.price * b.qty) + "</span></div>";
+    }).join("") + (o.cakes || []).map(function (c) {
+      return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + (c.img ? '<img class="is-loaded" src="' + esc(c.img) + '" alt="">' : icon("star", "i-24")) + '</div><div><div class="line__name">Custom cake</div><div class="line__meta" style="margin:4px 0 0">' + (c.tags || []).map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">x' + c.qty + '</span></div></div><span class="price">' + money(c.price * c.qty) + "</span></div>";
     }).join("") + (o.giftcards || []).map(function (g) {
       return '<div class="line" style="grid-template-columns:56px 1fr auto"><div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("gift", "i-24") + '</div><div><div class="line__name">' + esc(g.name) + ' gift card</div><div class="line__meta" style="margin:4px 0 0"><span class="vtag">For ' + esc(g.recipientName) + '</span></div></div><span class="price">' + money(g.amount) + "</span></div>";
     }).join("") + ((o.totals && o.totals.gifts) || []).map(function (g) {

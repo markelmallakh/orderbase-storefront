@@ -280,13 +280,17 @@
       get("public/bundles").catch(function () { return null; }),
       get("public/gift-cards").catch(function () { return null; }),
       // Banners → Popups: a popup that cannot be read is simply not shown (shared/torta-popup.js)
-      get("public/popups").catch(function () { return null; })
+      get("public/popups").catch(function () { return null; }),
+      // Build your own cake: linked from the menu and home only while the builder has something to build
+      get("public/custom-cake/options").catch(function () { return null; })
     ]).then(function (x) {
       applyCatalogue({ store: x[0], categories: x[1], products: x[2], branches: x[3], banners: x[4], flash: x[5], detail: x[6] });
       D.LOYALTY = x[7] ? x[7].data : null;
       D.BUNDLES = (x[8] ? x[8].data : []).map(bundle);
       D.GIFT_CARDS = x[9] ? x[9].data : [];
       D.POPUPS = x[10] ? x[10].data || [] : [];
+      var cake = x[11] && x[11].data;
+      D.CAKE = cake && (cake.shapes || []).length && (cake.prices || []).length ? { leadTimeHours: cake.leadTimeHours, image: ((cake.styles || []).filter(function (s) { return s.image; })[0] || {}).image || null } : null;
       D.POINTS = {};
       // Under "Products priced in points", the products with a points price (docs/api/loyalty.md)
       if (!D.LOYALTY || D.LOYALTY.model !== "points_price") return;
