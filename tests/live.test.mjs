@@ -169,8 +169,9 @@ test('a checkout line sends its extras, one each per unit, and pays with points 
 });
 
 test('bundles and gift-card designs are read with the catalogue; a failure only hides them', async () => {
-  const { window, ready } = load({ ...API, 'public/bundles': { data: [{ id: 1, slug: 'trio' }] }, 'public/gift-cards': new Error('offline') });
+  const { window, ready } = load({ ...API, 'public/bundles': { data: [{ id: 1, slug: 'trio', items: [{ id: 7, name: 'Tiramisu Jar (TORTA-J01-1)' }, { id: 8, name: 'Opera Slice' }] }] }, 'public/gift-cards': new Error('offline') });
   await ready;
   assert.equal(window.TortaData.BUNDLES.length, 1);
+  assert.deepEqual(window.TortaData.BUNDLES[0].items.map((i) => i.name), ['Tiramisu Jar', 'Opera Slice']);
   assert.deepEqual(JSON.parse(JSON.stringify(window.TortaData.GIFT_CARDS)), []);
 });

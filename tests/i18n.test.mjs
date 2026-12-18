@@ -6,14 +6,16 @@ import vm from 'node:vm';
 
 function load(stored, search = '') {
   const store = { 'ob-torta-lang': stored };
-  const links = [{ h: 'assets/styles.css', getAttribute() { return this.h; }, setAttribute(_, v) { this.h = v; } },
-                 { h: 'https://fonts.googleapis.com/css2?x', getAttribute() { return this.h; }, setAttribute(_, v) { this.h = v; } }];
+  const link = (h) => ({ h, nodeName: 'LINK', rel: 'stylesheet', getAttribute() { return this.h; }, setAttribute(_, v) { this.h = v; } });
+  const links = [link('assets/styles.css'), link('https://fonts.googleapis.com/css2?x')];
+  const seen = [];
   const ctx = { window: {}, location: { search, href: 'https://x/a' + search },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
-    document: { documentElement: {}, readyState: 'loading', addEventListener() {}, querySelectorAll: () => links }, URL };
+    document: { documentElement: {}, readyState: 'loading', addEventListener() {}, querySelectorAll: () => links }, URL,
+    MutationObserver: class { constructor(fn) { seen.push(fn); } observe() {} } };
   vm.createContext(ctx);
   for (const f of ['shared/torta-ar.js', 'shared/torta-i18n.js']) vm.runInContext(readFileSync(f, 'utf8'), ctx);
-  return { ...ctx, links, store };
+  return { ...ctx, links, store, seen, link };
 }
 
 test('English by default: nothing changes', () => {
@@ -30,6 +32,10 @@ test('?lang=ar is remembered, turns the page right-to-left and loads the mirrore
   assert.equal(c.document.documentElement.dir, 'rtl');
   assert.equal(c.links[0].h, 'assets/styles.rtl.css');
   assert.equal(c.links[1].h, 'https://fonts.googleapis.com/css2?x');
+  // a stylesheet the parser reaches after this script is mirrored too
+  const later = c.link('assets/torta-premium.css');
+  c.seen[0]([{ addedNodes: [later] }]);
+  assert.equal(later.h, 'assets/torta-premium.rtl.css');
 });
 
 test('words, prices, counts and names inside sentences all translate; unknown words stay', () => {

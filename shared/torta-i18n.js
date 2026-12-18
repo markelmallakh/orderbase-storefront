@@ -25,11 +25,17 @@
   root.lang = lang;
   root.dir = lang === "ar" ? "rtl" : "ltr";
   // Arabic reads the mirrored stylesheets (x.rtl.css, made by tools/rtl.mjs)
+  // The <link>s sit after this script in <head>, and pages add more later, so each one is
+  // swapped as it arrives rather than once now.
+  function mirror(l) {
+    var href = l.nodeName === "LINK" && l.rel === "stylesheet" && l.getAttribute("href");
+    if (href && !/^[a-z-]+:/i.test(href) && /\.css$/.test(href)) l.setAttribute("href", href.replace(/\.css$/, ".rtl.css"));
+  }
   if (lang === "ar") {
-    Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
-      var href = l.getAttribute("href");
-      if (href && !/^https?:/.test(href) && /\.css$/.test(href)) l.setAttribute("href", href.replace(/\.css$/, ".rtl.css"));
-    });
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), mirror);
+    new MutationObserver(function (list) {
+      list.forEach(function (m) { m.addedNodes.forEach(mirror); });
+    }).observe(root, { childList: true, subtree: true });
   }
 
   function set(next) {
