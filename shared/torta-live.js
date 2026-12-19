@@ -522,16 +522,21 @@
   }
 
   /* ---------------- ad attribution ---------------- */
+  // The last tagged visit: a page opened from an ad link (utm_source, utm_campaign or a click
+  // id). It is kept in this browser with its time, because the admin gives a click credit for
+  // seven days (docs/api/performance-marketing.md) — not only in the tab the ad opened. An
+  // untagged visit leaves it alone: an organic page view never overtakes an ad click.
+  var TAGS = /[?&](utm_source|utm_campaign|fbclid|gclid|ttclid|sccid|msclkid)=[^&]/;
   try {
-    if (!sessionStorage.getItem(LANDING)) sessionStorage.setItem(LANDING, JSON.stringify({ landingPage: location.href, referrer: document.referrer || null }));
+    if (TAGS.test(location.search || "")) localStorage.setItem(LANDING, JSON.stringify({ landing_page: location.href, clicked_at: new Date().toISOString() }));
   } catch (e) {}
+  // The API reads the touch as `last` and its UTM and click id off landing_page's own query
+  // string. An order with no tagged visit sends nothing: the API would refuse an empty touch.
   function attribute(orderId) {
-    var seen = null;
-    try { seen = JSON.parse(sessionStorage.getItem(LANDING) || "null"); } catch (e) {}
-    if (!seen) return Promise.resolve();
-    var body = { orderId: orderId, landingPage: seen.landingPage };
-    if (seen.referrer) body.referrer = seen.referrer;
-    return api("POST", "attribution", body).catch(function () { /* attribution never blocks a thank-you page */ });
+    var last = null;
+    try { last = JSON.parse(localStorage.getItem(LANDING) || "null"); } catch (e) {}
+    if (!last || !last.landing_page) return Promise.resolve();
+    return api("POST", "attribution", { orderId: orderId, last: last }).catch(function () { /* attribution never blocks a thank-you page */ });
   }
 
   // The basket became this order: the admin closes its open cart and credits a recovery

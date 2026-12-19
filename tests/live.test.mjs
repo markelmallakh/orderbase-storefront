@@ -389,3 +389,35 @@ test('testimonials and collections are read on the home page only', async () => 
   await ready;
   assert.ok(!calls.some((c) => c.path === 'public/testimonials' || c.path === 'public/collections'));
 });
+
+// POST /integrations/{cc}/attribution reads `last` (or `first`) and takes the UTM and click id
+// off its landing_page; a body without either is a 422 (orderbase-prototype
+// apps/api/src/features/marketing/http/attribution-intake.ts). Every checkout sent a flat
+// { landingPage } until 2026-12-19 and was refused.
+test('an order that came from an ad sends the tagged landing page as the last touch', async () => {
+  const search = '?utm_source=facebook&utm_campaign=eid&fbclid=abc123';
+  const { window, calls, store, ready } = load(API, null, '/torta-store/standard/index.html', search);
+  await ready;
+  await window.TortaLive.attribute(2540);
+  const call = calls.find((c) => c.path === 'attribution');
+  assert.equal(call.init.method, 'POST');
+  const body = JSON.parse(call.init.body);
+  assert.deepEqual(Object.keys(body).sort(), ['last', 'orderId']);
+  assert.equal(body.orderId, 2540);
+  assert.equal(body.last.landing_page, 'https://shop.test/torta-store/standard/index.html' + search);
+  assert.ok(!Number.isNaN(Date.parse(body.last.clicked_at)));
+  assert.ok(store.has('ob-torta-landing'), 'kept beyond the tab the ad opened');
+});
+
+test('a later untagged page keeps the ad click; an order with no ad click sends nothing', async () => {
+  const saved = { 'ob-torta-landing': JSON.stringify({ landing_page: 'https://shop.test/x?gclid=g1', clicked_at: '2026-12-19T10:00:00.000Z' }) };
+  const kept = load(API, null, '/torta-store/standard/checkout.html', '', saved);
+  await kept.ready;
+  await kept.window.TortaLive.attribute(7);
+  assert.equal(JSON.parse(kept.calls.find((c) => c.path === 'attribution').init.body).last.landing_page, 'https://shop.test/x?gclid=g1');
+
+  const organic = load(API, null, '/torta-store/standard/index.html', '?ref=newsletter');
+  await organic.ready;
+  await organic.window.TortaLive.attribute(8);
+  assert.equal(organic.calls.filter((c) => c.path === 'attribution').length, 0);
+});
