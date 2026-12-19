@@ -46,3 +46,10 @@ test('words, prices, counts and names inside sentences all translate; unknown wo
   assert.equal(t('4.2 · 17 reviews'), '4.2 · 17 تقييمات');
   assert.equal(t('Something nobody wrote down'), 'Something nobody wrote down');
 });
+
+test('the most specific pattern wins: "Prep 20 min" is not read as "{} min"', () => {
+  const { t } = load('ar').window.TortaI18n;
+  assert.equal(t('Prep 20 min'), 'التحضير 20 دقيقة');
+  assert.equal(t('Total 25 min'), 'الإجمالي 25 دقيقة');
+  assert.equal(t('25 min'), '25 دقيقة');
+});
