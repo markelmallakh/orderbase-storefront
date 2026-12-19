@@ -2047,9 +2047,7 @@ TortaLive.ready(function () {
     if (chips) { chips.addEventListener("scroll", clipChips, { passive: true }); addEventListener("resize", clipChips); setTimeout(clipChips, 60); }
     var tbar = $(".toolbar"); if (tbar) tbar.classList.toggle("toolbar--chips", !!chips && !chips.hidden);
     // The admin searches, filters, sorts and pages (docs/api/storefront.md §3): one category or
-    // subcategory, the size and flavour values, a price range and the sort, a page at a time.
-    // "On sale only" has no filter there, so it is not offered.
-    var offersGroup = $('[data-fgroup="offers"]'); if (offersGroup) offersGroup.parentNode.hidden = true;
+    // subcategory, the size and flavour values, a price range, "On sale only" and the sort, a page at a time.
     var SORTS = { featured: "featured", low: "price-asc", high: "price-desc", rating: "rating", newest: "newest" };
     var PAGE = 12, shopQuery = {}, shopSeq = 0, shopPage = 0, shopLast = 0, shopTotal = 0, lm = $("[data-loadmore]"), loading = false;
     function apply() {
@@ -2058,7 +2056,7 @@ TortaLive.ready(function () {
       shopQuery = {
         category: subs[0] || cats[0] || cat || "", q: QUERY,
         values: $$(".filters input[data-val]:checked").map(function (i) { return i.value; }),
-        minPrice: $("[data-min]").value, maxPrice: $("[data-max]").value,
+        minPrice: $("[data-min]").value, maxPrice: $("[data-max]").value, onSale: $("[data-sale-only]").checked ? 1 : "",
         sort: SORTS[sort.value] || "featured", perPage: PAGE
       };
       fetchPage(1);
@@ -2130,10 +2128,10 @@ TortaLive.ready(function () {
     if (lm && "IntersectionObserver" in window) new IntersectionObserver(function (es) { if (es[0].isIntersecting) loadMore(); }, { rootMargin: "0px 0px 200px 0px" }).observe(lm);
     // Active-filter counts on the group buttons (visible in the top-bar style)
     function counts() {
-      var nCat = $$("input:checked", catBox).length, nPrice = ($("[data-min]").value ? 1 : 0) + ($("[data-max]").value ? 1 : 0), nSale = $$(".filters input[data-val]:checked").length;
+      var nCat = $$("input:checked", catBox).length, nPrice = ($("[data-min]").value ? 1 : 0) + ($("[data-max]").value ? 1 : 0), nVal = $$(".filters input[data-val]:checked").length, nSale = $("[data-sale-only]").checked ? 1 : 0;
       [["cat", nCat], ["price", nPrice], ["offers", nSale]].forEach(function (x) { var b = $('[data-fgroup="' + x[0] + '"]'); if (b) b.dataset.count = x[1] || ""; });
       $$(".filter-btn[data-filters-toggle] [data-fcount]").forEach(function (el) { el.remove(); });
-      var nAll = nCat + nPrice + nSale - (cat && !subMode && nCat ? 1 : 0);
+      var nAll = nCat + nPrice + nVal + nSale - (cat && !subMode && nCat ? 1 : 0);
       $$(".toolbar [data-filters-toggle]").forEach(function (b) { if (nAll > 0) b.insertAdjacentHTML("beforeend", '<span class="fcount" data-fcount>' + nAll + "</span>"); });
       paintChips(); paintSubChips(); paintCatChips(); clipChips();
     }
@@ -2143,7 +2141,7 @@ TortaLive.ready(function () {
     if (qf) {
       qf.innerHTML = (subMode ? "" : '<div class="qf__row">' + CATEGORIES.map(function (c) { return '<button type="button" class="chip" data-qf-cat="' + c.slug + '">' + icon(c.icon, "i-16") + c.name + "</button>"; }).join("") + "</div>") +
         '<div class="qf__row">' + PRICE_BUCKETS.map(function (b, i) { return '<button type="button" class="chip" data-qf-price="' + i + '">' + b[0] + "</button>"; }).join("") +
-        '<button type="button" class="link qf__clear" data-clear-filters-2>Clear all</button></div>';
+        '<button type="button" class="chip" data-qf-sale>' + icon("tag", "i-16") + 'On sale</button><button type="button" class="link qf__clear" data-clear-filters-2>Clear all</button></div>';
       qf.addEventListener("click", function (e) {
         var c = e.target.closest("[data-qf-cat]"), pr = e.target.closest("[data-qf-price]"), sa = e.target.closest("[data-qf-sale]");
         if (c) { var box = $('input[value="' + c.dataset.qfCat + '"]', catBox), was = box.checked; $$("input", catBox).forEach(function (i) { i.checked = false; }); box.checked = !was; }
@@ -3994,11 +3992,13 @@ TortaLive.ready(function () {
       tabs.addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; $$("[data-f]", tabs).forEach(function (x) { x.classList.toggle("is-active", x === b); }); paint(b.dataset.f); });
       paint("all");
     },
-    order: function () {
-      var o = ORDERS.filter(function (x) { return x.id === param("id"); })[0];
+    order: function (fetched) {
+      // ?id= is the number (WEB-2534), the number without its prefix (2534) or the order's id
+      var ref = String(param("id") || "").trim().toUpperCase();
+      var o = fetched || ORDERS.filter(function (x) { return x.id.toUpperCase() === ref || String(x.apiId) === ref || x.id.replace(/^[A-Z]+-/, "") === ref; })[0];
       if (!o) {
-        // An order further back than the first page, or one just placed: ask for it by its number
-        LIVE.api("GET", "shop/me/orders/" + encodeURIComponent(param("id") || "")).then(function (r) { ORDERS.push(LIVE.orderView(r.data)); AccountSections.order(); },
+        // An order further back than the first page, or one just placed: ask for it once, then show what came back
+        LIVE.api("GET", "shop/me/orders/" + encodeURIComponent(ref)).then(function (r) { var got = LIVE.orderView(r.data); ORDERS.push(got); AccountSections.order(got); },
           function (e) { $("[data-o-lines]").innerHTML = '<p class="muted">' + esc(e.status === 404 ? "We couldn’t find that order on your account." : e.message) + "</p>"; });
         return;
       }
@@ -4009,8 +4009,9 @@ TortaLive.ready(function () {
       var tt = o.totals;
       $("[data-o-lines]").innerHTML = o.items.map(function (it) {
         if (it[3] && it[3].build) return buildLineHTML(it);
+        var extras = extrasTagsHTML(it[3] && it[3].x);
         var known = byId(it[0]), p = known || { id: it[0], name: it[3].name, img: it[3].image }, each = known ? unitPrice(p, it[2]) : it[3].unitPrice;
-        return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" })) + '<div>' + (known ? '<a class="line__name" href="product.html?id=' + p.id + '">' + esc(p.name) + "</a>" : '<span class="line__name">' + esc(p.name) + "</span>") + '<div class="line__meta" style="margin-bottom:0">' + (it[2] ? '<span class="vtag">' + esc(it[2]) + "</span>" : "") + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(each) + ' each</span></div></div><span class="price">' + money(it[3].total != null ? it[3].total : each * it[1]) + "</span></div>";
+        return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (p.img ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" class="is-loaded" loading="lazy" decoding="async"></div>' : ph(false, { ar: "1 / 1" })) + '<div>' + (known ? '<a class="line__name" href="product.html?id=' + p.id + '">' + esc(p.name) + "</a>" : '<span class="line__name">' + esc(p.name) + "</span>") + '<div class="line__meta" style="margin-bottom:0">' + (it[2] ? '<span class="vtag">' + esc(it[2]) + "</span>" : "") + extras + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(each) + ' each</span></div></div><span class="price">' + money(it[3].total != null ? it[3].total : each * it[1]) + "</span></div>";
       }).join("");
       $("[data-o-totals]").innerHTML = "<div><span>Subtotal</span><span>" + money(tt.sub) + "</span></div>" + (tt.discount ? '<div><span>Discount</span><span class="neg">− ' + money(tt.discount) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (tt.delivery ? money(tt.delivery) : "Free") + "</span></div>" + giftFeesHTML(tt.gift) + '<div class="grand"><span>Total</span><span>' + money(tt.total) + "</span></div>" +
         (tt.walletUsed ? '<div><span>Paid from wallet</span><span class="neg">− ' + money(tt.walletUsed) + "</span></div>" : "");
@@ -4198,13 +4199,17 @@ TortaLive.ready(function () {
     profile: function () {
       var f = $("[data-profile-form]");
       f.elements.first.value = USER.first; f.elements.last.value = USER.last; f.elements.email.value = USER.email; f.elements.phone.value = USER.phone; f.elements.birthday.value = USER.birthday;
+      // Any way an Egyptian mobile is written: 010…, 10…, +20 10…, 0020 10…, with or without spaces
+      function mobile(v) { var d = String(v || "").replace(/\D/g, "").replace(/^(00)?20(?=1\d{9}$)/, "").replace(/^0(?=1\d{9}$)/, ""); return /^1\d{9}$/.test(d) ? "0" + d : null; }
+      function checkPhone() { f.elements.phone.setCustomValidity(mobile(f.elements.phone.value) ? "" : TortaI18n.t("Enter a mobile number, like 010 1234 5678")); }
+      f.elements.phone.addEventListener("input", checkPhone); checkPhone();
       f.removeAttribute("data-demo-form");
       f.addEventListener("submit", function (e) {
         e.preventDefault();
         if (!f.checkValidity()) { f.reportValidity(); return; }
         var el = f.elements, btn = $("button[type=submit], button:not([type])", f);
         if (btn) btn.disabled = true;
-        LIVE.api("PATCH", "shop/me", { name: el.first.value.trim(), lastName: el.last.value.trim() || null, email: el.email.value.trim(), phone: el.phone.value.replace(/\D/g, ""), birthdate: el.birthday.value || null })
+        LIVE.api("PATCH", "shop/me", { name: el.first.value.trim(), lastName: el.last.value.trim() || null, email: el.email.value.trim(), phone: mobile(el.phone.value), birthdate: el.birthday.value || null })
           .then(LIVE.reloadAccount).then(function () { if (btn) btn.disabled = false; toast("Profile updated"); }, function (err) { if (btn) btn.disabled = false; toast(err.message, "error"); });
       });
       $("[data-avatar-lg]").textContent = initials();
