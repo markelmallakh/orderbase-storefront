@@ -1028,3 +1028,10 @@ Object.assign(window.TortaAR, {
   "We’ve noted {}. Move the pin into a shaded area to order now.": "سجّلنا {}. حرّك الدبوس إلى منطقة مظللة لتطلب الآن.",
   "We already deliver there.": "نحن نوصّل هناك بالفعل."
 });
+// Newsletter, the FAQ page and the country choice (shared/torta-content.js)
+Object.assign(window.TortaAR, {
+  "Thanks — you are subscribed!": "شكرًا — تم اشتراكك!",
+  "You’re already subscribed — thank you!": "أنت مشترك بالفعل — شكرًا لك!",
+  "More questions": "أسئلة أخرى",
+  "No questions answered here yet.": "لا توجد أسئلة مُجاب عنها هنا بعد."
+});

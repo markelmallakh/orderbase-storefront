@@ -5,17 +5,23 @@
 // - /api/public/...  → {API}/public/{cc}/...   The catalogue, open reads.
 // - /api/shop/...    → {API}/api/{cc}/shop/... The shopper's own account,
 //   passed through with the shopper's own token (Authorization: Bearer).
-// - The checkout, the basket feed, ad attribution, Contact us, "tell me
-//   when you deliver here", the loyalty reads and the gift-card balance
-//   check → {API}/integrations/{cc}/..., with STOREFRONT_API_KEY added
-//   here. The shopper's token, when the browser sends one, goes on as
-//   X-Shopper-Token, and the API takes the customer from it. A `customerId`
-//   in the body is removed first: with the key, the API would believe it,
-//   and the browser must never be able to name another customer.
+// - The checkout, the basket feed, ad attribution, Contact us, the
+//   newsletter, "tell me when you deliver here", the loyalty reads and
+//   the gift-card balance check → {API}/integrations/{cc}/..., with
+//   STOREFRONT_API_KEY added here. The shopper's token, when the browser
+//   sends one, goes on as X-Shopper-Token, and the API takes the customer
+//   from it. A `customerId` in the body is removed first: with the key, the
+//   API would believe it, and the browser must never be able to name
+//   another customer.
 //
 // Anything else under /api is a 404: the key opens more doors than these
 // (a customer's loyalty by id, the CRM's demo logins), and none of them is
 // the browser's to knock on.
+//
+// The country: API_COUNTRY unless the browser names another in
+// X-Store-Country (the shopper's choice, shared/torta-content.js). Only its
+// shape is checked here; a country the admin doesn't have is the API's 404.
+// /api/public/countries is the one read with no country in its address.
 
 /** Key-holding routes the browser may use: [method, path pattern]. */
 const KEYED = [
@@ -26,6 +32,7 @@ const KEYED = [
   ['POST', /^\/attribution$/],
   ['POST', /^\/forms\/contact$/],
   ['POST', /^\/expansion-requests$/],
+  ['POST', /^\/forms\/subscribe$/],
   ['GET', /^\/loyalty$/],
   ['GET', /^\/loyalty\/products$/],
   ['POST', /^\/gift-cards\/balance$/],
@@ -51,9 +58,14 @@ const SHOP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
  */
 export async function proxy(request, env, path, search) {
   const base = (env.API_BASE ?? '').replace(/\/+$/, '');
-  const cc = env.API_COUNTRY ?? 'eg';
+  const cc = countryOf(request, env);
   if (!base) return json(503, { message: 'The store is not connected yet.' });
   const method = request.method;
+
+  if (path === '/public/countries') {
+    if (method !== 'GET') return json(405, { message: 'Method not allowed' });
+    return pass(`${base}/public/countries${search}`, { method });
+  }
 
   if (path.startsWith('/public/')) {
     const rest = path.slice('/public'.length);
@@ -116,6 +128,11 @@ export async function proxy(request, env, path, search) {
 }
 
 const hasBody = (method) => method !== 'GET' && method !== 'HEAD';
+
+function countryOf(request, env) {
+  const asked = (request.headers.get('x-store-country') ?? '').trim().toLowerCase();
+  return /^[a-z]{2,3}$/.test(asked) ? asked : (env.API_COUNTRY ?? 'eg');
+}
 
 function bearer(header) {
   if (!header || !header.startsWith('Bearer ')) return null;

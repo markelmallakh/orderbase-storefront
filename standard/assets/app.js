@@ -868,7 +868,7 @@ TortaLive.ready(function () {
       (FOOT.about ? '<p class="footer__about">' + esc(FOOT.about) + "</p>" : "") +
       (social.length ? '<div class="socials">' + social.join("") + "</div>" : "") + "</div>" +
       (FOOT.columns || []).map(function (c) { return col(c.title, (c.links || []).filter(function (l) { return l && l.label; })); }).join("") +
-      '<div class="footer__news-col" data-feat="newsletter"><h4>Newsletter</h4><p>Offers and new desserts, once a week.</p><form data-demo-form="Thanks — you are subscribed!"><input class="input" type="email" required placeholder="Email address" aria-label="Email" /><button class="btn btn--primary">Subscribe</button></form></div>' +
+      '<div class="footer__news-col" data-feat="newsletter"><h4>Newsletter</h4><p>Offers and new desserts, once a week.</p><form data-newsletter-form><input class="input" type="email" required placeholder="Email address" aria-label="Email" /><button class="btn btn--primary">Subscribe</button></form></div>' +
       '</div><div class="footer__bottom"><span>© 2026 ' + CONFIG.brand + '. All rights reserved.</span><span class="pay-logos"><span data-feat="card">VISA</span><span data-feat="card">MC</span><span data-feat="card">MEEZA</span><span data-feat="cod">COD</span></span><span class="footer__credit">Powered by <b>OrderBase</b></span></div></div>' +
       "</footer>";
   }
@@ -4400,6 +4400,8 @@ TortaLive.ready(function () {
   // Claim pills scroll by -50%: repeat each row once so the loop is seamless
   $$("[data-claims]").forEach(function (r) { if (!r.dataset.looped) { r.dataset.looped = "1"; r.innerHTML += r.innerHTML; } });
   window.OB = { CONFIG: CONFIG, PRODUCTS: PRODUCTS, Store: Store, money: money, toast: toast, openOverlay: openOverlay, closeOverlay: closeOverlay, cardHTML: cardHTML };
+  // For the shared modules drawn after this one (shared/torta-content.js)
+  window.TortaUI = { toast: toast, hydrateIcons: hydrateIcons };
   function boot() {
     renderHeader();
     markCurrentCat();

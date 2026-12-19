@@ -9,7 +9,11 @@
      • sets data-f-<feature>="on|off" on <html> and hides any [data-feat~="<feature>"] that is off
      • sends the visitor to the other design when the dashboard switches it
      • shows a small Standard | Premium switcher for sales demos (not inside the dashboard)
-   API: window.TortaCtl  (get · set · setFeature · setProduct · reset · on · feature · products · config · urlFor)
+   API: window.TortaCtl  (get · set · setFeature · setProduct · reset · on · feature · products · config · urlFor · adminFeatures)
+
+   On the live store the admin has the last word: torta-live.js passes what Setup → Payments and
+   Settings → Plugins switched off to adminFeatures(), and feature() answers false for it whatever
+   the demo switches say. That word is never saved here, so the next page asks the admin again.
    ===================================================================== */
 (function () {
   "use strict";
@@ -160,7 +164,9 @@
       return q;
     }).filter(function (q) { return opts.all || !q.hidden; });
   }
-  function feature(k) { return !!state.features[k]; }
+  // What the admin switched off ({ cod: false, giftOrder: false, … }), from torta-live.js
+  var admin = {};
+  function feature(k) { return !!state.features[k] && admin[k] !== false; }
 
   /* ---------------- applying to the page ---------------- */
   var styleEl = null;
@@ -172,14 +178,14 @@
   }
   function apply(prev, changed) {
     var html = document.documentElement;
-    FEATURES.forEach(function (f) { html.setAttribute("data-f-" + f.key, state.features[f.key] ? "on" : "off"); });
+    FEATURES.forEach(function (f) { html.setAttribute("data-f-" + f.key, feature(f.key) ? "on" : "off"); });
     html.setAttribute("data-design", DESIGN || "");
     if (!styleEl) { styleEl = document.createElement("style"); styleEl.id = "torta-ctl-css"; styleEl.textContent = css(); (document.head || html).appendChild(styleEl); }
     if (!prev) return;
     // switched design → follow it
     if (changed.indexOf("design") > -1 && DESIGN && state.design !== DESIGN) { go(state.design); return; }
     // newly switched-on features: point at them so the change is visible
-    var turnedOn = changed.filter(function (c) { return c.indexOf("f:") === 0 && state.features[c.slice(2)]; }).map(function (c) { return c.slice(2); });
+    var turnedOn = changed.filter(function (c) { return c.indexOf("f:") === 0 && feature(c.slice(2)); }).map(function (c) { return c.slice(2); });
     if (turnedOn.length) setTimeout(function () { highlight(turnedOn); }, 60);
     if (changed.indexOf("demoBar") > -1) demoBar();
   }
@@ -257,6 +263,7 @@
     setProduct: function (id, patch) { var p = { products: {} }; p.products[id] = patch; set(p); },
     setStore: function (patch) { set({ store: patch }); },
     reset: function () { commit(defaults()); },
+    adminFeatures: function (map) { admin = clone(map || {}); apply(null, []); },
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (x) { return x !== fn; }); }; },
     feature: feature, products: products, config: config, flash: flash, urlFor: urlFor, inFrame: inFrame,
     money: function (v) { return (config().currency || "EGP") + " " + Math.round(v).toLocaleString("en-US"); }

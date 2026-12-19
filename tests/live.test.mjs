@@ -34,8 +34,9 @@ const API = {
   'public/flash-sale': { data: null },
 };
 
-function load(responses = API, token = null, pathname = '/torta-store/standard/index.html', search = '') {
-  const store = new Map(token ? [['ob-torta-token', token]] : []);
+function load(responses = API, token = null, pathname = '/torta-store/standard/index.html', search = '', saved = {}) {
+  const store = new Map([...(token ? [['ob-torta-token', token]] : []), ...Object.entries(saved)]);
+  const reloads = [];
   const calls = [];
   const document = {
     currentScript: { src: 'https://shop.test/torta-store/standard/../shared/torta-live.js' },
@@ -54,7 +55,7 @@ function load(responses = API, token = null, pathname = '/torta-store/standard/i
     },
   };
   const ctx = {
-    window, document, location: { href: 'https://shop.test' + pathname + search, pathname, search },
+    window, document, location: { href: 'https://shop.test' + pathname + search, pathname, search, reload: () => reloads.push(1) },
     URL, URLSearchParams, JSON, Promise, Date, Math, RegExp, String, setTimeout, clearTimeout, console,
     matchMedia: () => ({ matches: false }),
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
@@ -71,7 +72,7 @@ function load(responses = API, token = null, pathname = '/torta-store/standard/i
     },
   };
   vm.runInNewContext(SRC, ctx);
-  return { window, calls, ready: new Promise((res) => window.TortaLive.ready(res)) };
+  return { window, calls, store, reloads, ready: new Promise((res) => window.TortaLive.ready(res)) };
 }
 
 test('a product keeps its design art and takes the admin\'s facts, keyed by the SKU\'s tail', async () => {
@@ -302,3 +303,37 @@ test('facts are told by name and value, and never become a choice', async () => 
   assert.deepEqual(plainJson(p.facts), [{ name: 'Flavour', values: ['Orange', 'Lemon'] }]);
   assert.deepEqual(plainJson(p.options).map((o) => o.name), ['Size']);
 });
+
+test('the admin’s payment methods and plugins overrule the store’s own switches', async () => {
+  const store = { data: { ...API['public/store'].data, payments: [{ code: 'cod', name: 'Cash on delivery' }],
+    plugins: { gifting: false, 'gift-cards': false, 'food-labels': true, recipes: false } } };
+  const { window, ready } = load({ ...API, 'public/store': store, 'public/gift-cards': { data: [{ id: 1 }] } });
+  const told = [];
+  window.TortaCtl = { adminFeatures: (map) => told.push(JSON.parse(JSON.stringify(map))) };
+  await ready;
+  assert.deepEqual(told, [{ card: false, giftOrder: false }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(window.TortaData.GIFT_CARDS)), []);
+  assert.equal(window.TortaData.PLUGINS.gifting, false);
+});
+
+test('an API without the payments and plugins fields switches nothing off', async () => {
+  const { window, ready } = load();
+  const told = [];
+  window.TortaCtl = { adminFeatures: (map) => told.push(map) };
+  await ready;
+  assert.deepEqual(told.map((m) => Object.keys(m)), [[]]);
+});
+
+test('the shopper’s country rides on every call; one the admin no longer has is forgotten', async () => {
+  const chosen = load(API, null, undefined, '', { 'ob-torta-country': 'sa' });
+  await chosen.ready;
+  assert.ok(chosen.calls.every((c) => c.init.headers['x-store-country'] === 'sa'));
+  const own = load();
+  await own.ready;
+  assert.ok(own.calls.every((c) => !('x-store-country' in c.init.headers)));
+  const gone = load({ ...API, 'public/store': { status: 404 } }, null, undefined, '', { 'ob-torta-country': 'kw' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(gone.store.has('ob-torta-country'), false);
+  assert.equal(gone.reloads.length, 1);
+});
+
