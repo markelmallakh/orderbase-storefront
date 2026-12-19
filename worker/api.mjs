@@ -5,7 +5,7 @@
 // - /api/public/...  → {API}/public/{cc}/...   The catalogue, open reads.
 // - /api/shop/...    → {API}/api/{cc}/shop/... The shopper's own account,
 //   passed through with the shopper's own token (Authorization: Bearer).
-// - The checkout, the basket feed, ad attribution, Contact us, the
+// - The checkout, the basket feed and its read-back, ad attribution, Contact us, the
 //   newsletter, "tell me when you deliver here", the loyalty reads and
 //   the gift-card balance check → {API}/integrations/{cc}/..., with
 //   STOREFRONT_API_KEY added here. The shopper's token, when the browser
@@ -27,6 +27,7 @@
 const KEYED = [
   ['POST', /^\/checkout\/quote$/],
   ['POST', /^\/checkout\/orders$/],
+  ['GET', /^\/carts\/[A-Za-z0-9-]{6,40}$/],
   ['PUT', /^\/carts\/[A-Za-z0-9-]{6,40}$/],
   ['POST', /^\/carts\/converted$/],
   ['POST', /^\/attribution$/],
