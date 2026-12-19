@@ -4616,9 +4616,8 @@ html[data-ly-nav="centered"] .logo-img { height: 58px; }
 .search-hit--all { justify-content: space-between; color: var(--brand); }
 
 /* ---- Product content from the admin (store-media.js productPage) ---- */
-/* The "AI" chip on a photo AI made, as the admin shows it */
 [data-gallery-main] .ph, [data-gallery-thumbs] .ph { position: relative; }
-[data-gallery-thumbs] /* Facts: descriptive options, not choices */
+/* Facts: descriptive options, not choices */
 .pfacts { display: grid; gap: 6px; margin: 14px 0 0; font-size: 14.5px; }
 .pfacts__row { display: flex; gap: 6px; }
 .pfacts dt { font-weight: 600; color: var(--ink); }
