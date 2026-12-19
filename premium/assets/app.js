@@ -528,7 +528,8 @@ TortaLive.ready(function () {
     return [["shop.html", "All products"]].concat(CATEGORIES.map(function (c) { return ["shop.html?cat=" + c.slug, c.name]; }))
       .concat(D.CAKE ? [["build-cake.html", "Build your cake"]] : [])
       .concat((D.BUILDERS || []).length ? [["builder.html", "Build a box"]] : [])
-      .concat((D.BUNDLES || []).length ? [["bundles.html", "Bundles"]] : []).concat((D.GIFT_CARDS || []).length ? [["gift-card.html", "Gift cards"]] : []);
+      .concat((D.BUNDLES || []).length ? [["bundles.html", "Bundles"]] : []).concat((D.GIFT_CARDS || []).length ? [["gift-card.html", "Gift cards"]] : [])
+      .concat(D.PLUGINS && D.PLUGINS.recipes ? [["recipes.html", "Recipes"]] : []);
   }
   // Settings → General in the admin: the header's links, the footer, the logos (torta-live.js D.CONFIG).
   // A link to one of the store's own pages is hidden with its dashboard feature (data-feat, torta-control.js).

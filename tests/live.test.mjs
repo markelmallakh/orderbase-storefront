@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 const SRC = readFileSync(new URL('../shared/torta-live.js', import.meta.url), 'utf8');
+const RECIPES = readFileSync(new URL('../shared/torta-recipes.js', import.meta.url), 'utf8');
 
 const API = {
   'public/store': {
@@ -46,6 +47,7 @@ function load(responses = API, token = null, pathname = '/torta-store/standard/i
     head: { appendChild() {} },
     createElement: () => ({}),
     addEventListener() {},
+    querySelector: () => null,
   };
   const window = {
     TortaData: {
@@ -72,7 +74,7 @@ function load(responses = API, token = null, pathname = '/torta-store/standard/i
     },
   };
   vm.runInNewContext(SRC, ctx);
-  return { window, calls, store, reloads, ready: new Promise((res) => window.TortaLive.ready(res)) };
+  return { ctx, window, calls, store, reloads, ready: new Promise((res) => window.TortaLive.ready(res)) };
 }
 
 test('a product keeps its design art and takes the admin\'s facts, keyed by the SKU\'s tail', async () => {
@@ -421,3 +423,45 @@ test('a later untagged page keeps the ad click; an order with no ad click sends 
   await organic.window.TortaLive.attribute(8);
   assert.equal(organic.calls.filter((c) => c.path === 'attribution').length, 0);
 });
+
+// shared/torta-recipes.js draws the admin's recipes with the blog's own markup
+function recipesIn(ctx) {
+  vm.runInContext(RECIPES, ctx);
+  return ctx.window.TortaRecipes;
+}
+const BASBOUSA = {
+  slug: 'basbousa', title: 'Basbousa <3', image: 'https://m/b.jpg', servings: '8-10', totalTime: 40,
+  preparationTime: 10, cookingTime: 30,
+  description: '<p onclick="x()">Syrup cake</p><script>alert(1)</script>',
+  ingredients: '<ul><li><strong>Semolina</strong></li></ul>',
+  steps: ['Mix <b>well</b>', 'Bake'],
+  gallery: ['https://m/g1.jpg'],
+};
+
+test('a recipe page is a blog article: filtered description, ingredients, numbered method and gallery', async () => {
+  const { ctx, ready } = load();
+  await ready;
+  const html = recipesIn(ctx).page(BASBOUSA);
+  assert.match(html, /<span>Prep 10 min<\/span><span>·<\/span><span>Cook 30 min<\/span><span>·<\/span><span>Total 40 min<\/span><span>·<\/span><span>Serves 8-10<\/span>/);
+  assert.match(html, /<h1>Basbousa &lt;3<\/h1>/);
+  assert.match(html, /<div class="article__body"><p>Syrup cake<\/p><h2>Ingredients<\/h2><ul><li><strong>Semolina<\/strong><\/li><\/ul><h2>Method<\/h2><ol><li>Mix &lt;b&gt;well&lt;\/b&gt;<\/li><li>Bake<\/li><\/ol><\/div>/);
+  assert.ok(!/script|onclick/.test(html));
+  assert.match(html, /<img class="is-loaded" src="https:\/\/m\/g1.jpg"/);
+});
+
+test('a recipe with no times, servings, ingredients, steps or photos leaves each of them out', async () => {
+  const { ctx, ready } = load();
+  await ready;
+  const html = recipesIn(ctx).page({ slug: 'plain', title: 'Plain', image: null, description: '<p>Just this</p>', ingredients: '', steps: [], gallery: [] });
+  assert.ok(!/ min|Serves|Ingredients|Method|<img|grid g-3/.test(html));
+  assert.match(html, /<div class="article__body"><p>Just this<\/p><\/div>/);
+});
+
+test('a recipe card and the feature link to the recipe by its slug', async () => {
+  const { ctx, ready } = load();
+  await ready;
+  const r = recipesIn(ctx);
+  assert.match(r.card(BASBOUSA), /^<a class="post-card" href="recipe\.html\?slug=basbousa">.*<h3>Basbousa &lt;3<\/h3>/);
+  assert.match(r.feature(BASBOUSA), /^<a class="blog-feature" href="recipe\.html\?slug=basbousa">.*<h2>Basbousa &lt;3<\/h2>/);
+});
+
