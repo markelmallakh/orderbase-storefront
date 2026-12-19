@@ -123,7 +123,6 @@ TortaLive.ready(function () {
     ["Alexandria", "Smouha", "Smouha", 31.214, 29.944], ["Alexandria", "Gleem", "Gleem", 31.240, 29.963], ["Alexandria", "Gleem", "San Stefano", 31.245, 29.967]
   ];
   var SERVICE_RADIUS_KM = 30;
-  var SLOTS = ["10:00 AM – 12:00 PM", "12:00 PM – 2:00 PM", "2:00 PM – 4:00 PM", "4:00 PM – 6:00 PM", "6:00 PM – 8:00 PM", "8:00 PM – 10:00 PM"];
 
   var ORDER_STATUSES = ["Placed", "Preparing", "On the way", "Delivered"];
   // The shopper's own orders, vouchers, tiers and details come from the Orderbase admin
@@ -1202,6 +1201,8 @@ TortaLive.ready(function () {
   function extrasSum(x) { return (x || []).reduce(function (s, e) { return s + e.p; }, 0); }
   function extrasKey(x) { return (x || []).map(function (e) { return e.id; }).sort().join(","); }
   function lineMoney(p, l) { return (l.pts ? 0 : unitPrice(p, l.v)) + extrasSum(l.x); }
+  // Switched off at the branch the checkout last found for this basket (shared/torta-slots.js, on cart and checkout)
+  function offAtBranch(l) { return !!window.TortaSlots && TortaSlots.off({ id: l.p.id, v: l.v, qty: l.qty, x: l.x }); }
   function cartLines() {
     return Store.cart().map(function (l) {
       var p = byId(l.id); if (!p) return null;
@@ -1272,7 +1273,7 @@ TortaLive.ready(function () {
     Store.setBundles(b);
   }
   function lineHTML(l, i, big) {
-    var tags = vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + ptsToggleHTML(l, i) + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
+    var tags = vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + ptsToggleHTML(l, i) + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "") + (offAtBranch(l) ? '<span class="vtag vtag--soldout">Not available at this branch</span>' : "");
     var price = l.pts ? '<span class="price">' + (l.ptsEach * l.qty).toLocaleString("en-US") + " pts" + (l.price ? " + " + money(l.price * l.qty) : "") + "</span>" : l.old ? '<span class="price price--sale">' + money(l.price * l.qty) + '</span><div class="price__old" style="margin:0">' + money(l.old * l.qty) + "</div>" : '<span class="price">' + money(l.price * l.qty) + "</span>";
     return '<div class="line" data-line-id="' + l.p.id + '"><a href="product.html?id=' + l.p.id + '">' + ph(false, { ar: "1 / 1" }) + "</a><div>" +
       '<a class="line__name" href="product.html?id=' + l.p.id + '">' + esc(l.p.name) + '</a><div class="line__meta">' + tags + '<span class="vtag">' + l.qty + " × " + l.price.toLocaleString("en-US") + "</span></div>" +
@@ -2831,7 +2832,7 @@ TortaLive.ready(function () {
       var lines = cartLines();
       if (!cartCount()) { location.href = "cart.html"; return; }
       $("[data-summary-lines]").innerHTML = lines.map(function (l) {
-        var tags = vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + (l.pts ? '<span class="vtag vtag--pts">' + (l.ptsEach * l.qty).toLocaleString("en-US") + " points</span>" : "") + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "");
+        var tags = vTagsHTML(l.p, l.v) + extrasTagsHTML(l.x) + (l.pts ? '<span class="vtag vtag--pts">' + (l.ptsEach * l.qty).toLocaleString("en-US") + " points</span>" : "") + (l.p.soldOut ? '<span class="vtag vtag--soldout">Sold out</span>' : "") + (offAtBranch(l) ? '<span class="vtag vtag--soldout">Not available at this branch</span>' : "");
         return '<div class="line" data-line-id="' + l.p.id + '" style="grid-template-columns:64px 1fr auto">' + ph(false, { ar: "1 / 1" }) + '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__meta" style="margin-bottom:0">' + tags + '<span class="vtag">x' + l.qty + '</span><span class="vtag vtag--each">' + money(l.price) + ' each</span></div></div><div class="line__price">' +
           (l.old ? '<span class="price price--sale">' + money(l.price * l.qty) + '</span><div class="price__old" style="margin:0">' + money(l.old * l.qty) + "</div>" : '<span class="price">' + money(l.price * l.qty) + "</span>") + "</div></div>";
       }).join("") + otherLines().map(function (o) {
@@ -2891,7 +2892,16 @@ TortaLive.ready(function () {
         });
       }, then ? 0 : 250);
     }
-    function syncSummary() { paintSummary(); requestQuote(); }
+    function syncSummary() { paintSummary(); requestQuote(); checkStock(); }
+    // What the branch serving this order has switched off (shared/torta-slots.js): the lines say so
+    // before the order is refused for them. When the read fails, the quote and the order still refuse.
+    var stockFor = null;
+    function checkStock() {
+      var d = deliveryOf(), key = d ? JSON.stringify(d) : null;
+      if (!d || key === stockFor) return;
+      stockFor = key;
+      TortaSlots.check(d.type === "pickup" ? { branchId: d.branchId } : d).then(renderLines, renderLines);
+    }
     // ---- Custom cakes: made only at the branches that make them, and only with the lead time's notice ----
     // ---- and boxes built (builders.md §5): the same rules, with each builder's own branches and notice ----
     var CAKE_WHY = { Product_is_not_available_in_the_selected_branch: "This branch doesn’t make custom cakes. Choose another branch.", Custom_cake_lead_time: "A custom cake needs more notice. Pick a later time." };
@@ -2939,10 +2949,11 @@ TortaLive.ready(function () {
         if (state.cakeEarliest) { setMeta("asap", hasCake() ? "Not for custom cakes" : "Not for made-to-order boxes", true); if (selected("date") === "asap") select("date", "later"); }
         else setMeta("asap", "Today", false);
       }
-      if (selected("shiptype") === "pickup" && state.storeName) setMeta("pickup", state.cakeEarliest ? state.storeName + " · " + whenText(cakePickupAt()) : state.storeName + " branch");
+      if (selected("shiptype") === "pickup" && state.storeName && !state.pickupSlotsOn) setMeta("pickup", state.cakeEarliest ? state.storeName + " · " + whenText(cakePickupAt()) : state.storeName + " branch");
       if ((state.cakeEarliest ? state.cakeEarliest.getTime() : 0) !== was && typeof renderSlots === "function") {
         // a slot chosen before the cake's notice was known may now be too soon
         if (state.slot && state.cakeEarliest && new Date(state.slot.start) < state.cakeEarliest) { state.slot = null; setMeta("later", "Pick a date & time", true); }
+        if (state.pickupAt && state.cakeEarliest && new Date(state.pickupAt) < state.cakeEarliest) { state.pickupAt = null; setMeta("pickup", storeLabel() + " · Pick a pickup time", true); }
         renderSlots();
       }
     }
@@ -3077,6 +3088,8 @@ TortaLive.ready(function () {
     function setDelivLoc(loc) {
       delivLoc = loc; paintLocCard(locCard, loc); mirrorAddress(); syncSummary();
       state.districtId = null;
+      // a window belongs to the branch that serves the pin: a new pin asks again
+      if (state.slot) { state.slot = null; setMeta("later", "Pick a date & time", true); }
       if (loc) LIVE.placesFor(loc).then(function (id) { if (delivLoc === loc) state.districtId = id; });
     }
     bindLocCard(locCard, function () { return delivLoc; }, function (loc) {
@@ -3143,7 +3156,7 @@ TortaLive.ready(function () {
       pickedStore = PICK_TREE[spCity.value][spArea.value][+b.dataset.spStore];
       spConfirm.disabled = false;
     });
-    spConfirm.addEventListener("click", function () { if (!pickedStore) return; setMeta("pickup", pickedStore.name.replace("Branch Name — ", "") + " branch"); state.storeName = pickedStore.name; state.branchId = pickedStore.id; closeOverlay(); syncSummary(); });
+    spConfirm.addEventListener("click", function () { if (!pickedStore) return; setMeta("pickup", pickedStore.name.replace("Branch Name — ", "") + " branch"); state.storeName = pickedStore.name; state.branchId = pickedStore.id; closeOverlay(); syncSummary(); pickupTimes(); });
     function spFill() {
       var cities = Object.keys(PICK_TREE);
       spCity.innerHTML = cities.map(function (c) { return "<option>" + c + "</option>"; }).join("");
@@ -3172,21 +3185,43 @@ TortaLive.ready(function () {
     }
     spAreas();
 
-    // ---- Schedule picker ----
+    // ---- Schedule picker: the admin's own times (shared/torta-slots.js) ----
+    // A delivery window for the pin, or a pickup time at a branch that takes pickups at set times.
+    // The order is checked against the same list, so a time offered here is a time it accepts.
     var sch = $('[data-modal="schedule"]'), strip = $("[data-days]", sch), slotsEl = $("[data-slots]", sch), schConfirm = $("[data-sch-confirm]", sch);
-    var days = [], pickDay = 0, pickSlot = null;
-    // once today's last slot has gone, the strip starts from tomorrow (no day full of crossed-out slots)
-    var start = (10 + (SLOTS.length - 1) * 2) <= new Date().getHours() + 1 ? 1 : 0;
-    for (var i = start; i < start + 7; i++) { var d = new Date(); d.setDate(d.getDate() + i); days.push({ off: i, label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-US", { weekday: "short" }), sub: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) }); }
-    strip.innerHTML = days.map(function (d, i) { return '<button type="button" class="day-chip' + (i ? "" : " is-selected") + '" data-day="' + i + '">' + d.label + "<small>" + d.sub + "</small></button>"; }).join("");
+    var shown = null, pickDay = 0, pickSlot = null, schFor = null, schLoad = null;
+    function storeLabel() { return state.storeName.replace("Branch Name — ", ""); }
+    function fetchSchedule(pick) {
+      var key = pick ? (state.branchId ? "p" + state.branchId : null) : (delivLoc ? "d" + delivLoc.lat + "," + delivLoc.lng : null);
+      if (!key) return Promise.reject(new Error(pick ? "Choose the branch you’ll collect from" : "Set your delivery location on the map"));
+      if (key !== schFor) {
+        schFor = key;
+        schLoad = (pick ? TortaSlots.pickup(state.branchId) : TortaSlots.delivery(delivLoc)).catch(function (e) { if (schFor === key) schFor = null; throw e; });
+      }
+      return schLoad;
+    }
+    function noteCard(text) { return '<div class="note-card" style="grid-column:1/-1">' + icon("clock", "i-18") + "<p>" + esc(text) + "</p></div>"; }
+    function loadSchedule() {
+      var pick = selected("shiptype") === "pickup", title = pick ? "Schedule pickup" : "Schedule delivery";
+      $(".modal__head h3", sch).textContent = title; sch.setAttribute("aria-label", title);
+      shown = null; pickSlot = null; schConfirm.disabled = true; strip.innerHTML = "";
+      slotsEl.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+      fetchSchedule(pick).then(function (s) {
+        shown = s; pickDay = 0;
+        // the strip opens on the first day with a time left (no day full of nothing first)
+        for (var i = 0; i < s.days.length; i++) { if (s.days[i].slots.length) { pickDay = i; break; } }
+        strip.innerHTML = s.days.map(function (d, i) { return TortaSlots.chip(d, i, pickDay); }).join("");
+        renderSlots(); arrows();
+        var on = $(".day-chip.is-selected", strip); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }, function (e) { slotsEl.innerHTML = noteCard(e.message); });
+    }
     function renderSlots() {
       pickSlot = null; schConfirm.disabled = true;
-      var hour = new Date().getHours();
-      slotsEl.innerHTML = SLOTS.map(function (s, i) {
-        var past = days[pickDay].off === 0 && (10 + i * 2) <= hour + 1; // demo availability rule
-        var full = days[pickDay].off === 2 && i === 2;
-        var soon = state.cakeEarliest && new Date(slotTimes(days[pickDay].off, i).start) < state.cakeEarliest;
-        return '<button type="button" class="slot' + (past || full || soon ? " is-full" : "") + '" data-slot="' + i + '"' + (soon ? " disabled" : "") + ">" + s + (full ? " · Full" : "") + (soon ? "<small>" + (hasCake() ? " · Too soon for a custom cake" : " · Too soon for a made-to-order box") + "</small>" : "") + "</button>";
+      if (!shown) return;
+      var day = shown.days[pickDay], why = TortaSlots.why(day);
+      slotsEl.innerHTML = (why ? noteCard(why) : "") + day.slots.map(function (s, i) {
+        var soon = state.cakeEarliest && new Date(s.start) < state.cakeEarliest;
+        return '<button type="button" class="slot' + (soon ? " is-full" : "") + '" data-slot="' + i + '"' + (soon ? " disabled" : "") + ">" + TortaSlots.label(s, shown.timeZone) + (soon ? "<small>" + (hasCake() ? " · Too soon for a custom cake" : " · Too soon for a made-to-order box") + "</small>" : "") + "</button>";
       }).join("");
     }
     strip.addEventListener("click", function (e) {
@@ -3197,17 +3232,34 @@ TortaLive.ready(function () {
     });
     slotsEl.addEventListener("click", function (e) {
       var b = e.target.closest("[data-slot]"); if (!b || b.disabled) return;
-      pickSlot = SLOTS[+b.dataset.slot];
+      pickSlot = shown.days[pickDay].slots[+b.dataset.slot];
       $$("[data-slot]", slotsEl).forEach(function (x) { x.classList.toggle("is-selected", x === b); });
       schConfirm.disabled = false;
     });
-    schConfirm.addEventListener("click", function () { if (!pickSlot) return; state.slot = slotTimes(days[pickDay].off, SLOTS.indexOf(pickSlot)); setMeta("later", days[pickDay].label + (pickDay > 1 ? " " + days[pickDay].sub : "") + " | " + pickSlot); closeOverlay(); });
+    schConfirm.addEventListener("click", function () {
+      if (!pickSlot) return;
+      var text = TortaSlots.when(shown.days[pickDay], pickSlot, shown.timeZone);
+      if (selected("shiptype") === "pickup") { state.pickupAt = pickSlot.start; setMeta("pickup", storeLabel() + " · " + text); }
+      else { state.slot = { start: pickSlot.start, end: pickSlot.end }; setMeta("later", text); }
+      closeOverlay();
+    });
+    // A branch that takes pickups at set times asks for one; one that does not keeps "ready in 30 minutes"
+    function pickupTimes() {
+      state.pickupAt = null; state.pickupSlotsOn = false;
+      var id = state.branchId; if (!id) return;
+      fetchSchedule(true).then(function (s) {
+        if (state.branchId !== id || !s.slotsOn) return;
+        state.pickupSlotsOn = true;
+        setMeta("pickup", storeLabel() + " · Pick a pickup time", true);
+        openOverlay("schedule");
+      }, function (e) { toast(e.message, "error"); });
+    }
     var prev = $("[data-days-prev]", sch), next = $("[data-days-next]", sch);
     function arrows() { prev.disabled = strip.scrollLeft <= 2; next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2; }
     prev.addEventListener("click", function () { strip.scrollBy({ left: -strip.clientWidth }); });
     next.addEventListener("click", function () { strip.scrollBy({ left: strip.clientWidth }); });
     strip.addEventListener("scroll", arrows);
-    sch.addEventListener("overlay:open", function () { setTimeout(arrows, 30); });
+    sch.addEventListener("overlay:open", function () { loadSchedule(); setTimeout(arrows, 30); });
     renderSlots();
 
     // ---- Gift order rules ----
@@ -3374,6 +3426,8 @@ TortaLive.ready(function () {
         if (!fields[i].checkValidity()) { fields[i].scrollIntoView({ block: "center", behavior: "smooth" }); fields[i].reportValidity(); fields[i].focus({ preventScroll: true }); return false; }
       }
       if (selected("shiptype") === "pickup" && !state.storeName) { toast("Choose a store for pickup", "error"); openOverlay("storepicker"); return false; }
+      if (selected("shiptype") === "pickup" && state.pickupSlotsOn && !state.pickupAt) { toast("Pick a pickup time", "error"); openOverlay("schedule"); return false; }
+      if (cartLines().some(offAtBranch)) { toast("Something in your cart isn’t available at this branch. Remove it or choose another branch.", "error"); return false; }
       if (selected("shiptype") !== "pickup" && selected("date") === "later" && $('[data-opt-meta="later"]').classList.contains("optrow__meta--prompt")) { toast("Pick a delivery date & time", "error"); openOverlay("schedule"); return false; }
       if (cartLines().some(function (l) { return l.p.soldOut; })) { toast("Something in your cart just sold out — remove it to continue", "error"); return false; }
       if ((hasCake() || hasBuild()) && selected("shiptype") !== "pickup" && state.cakeEarliest && (selected("date") !== "later" || !state.slot || new Date(state.slot.start) < state.cakeEarliest)) {
@@ -3397,7 +3451,7 @@ TortaLive.ready(function () {
       var order = {
         body: orderBody(ship, pay), totals: t, method: pay, gift: state.gift, promo: state.promo,
         ship: ship === "pickup" ? "Pickup — " + $('[data-opt-meta="pickup"]').textContent : "Delivery — " + $('[data-opt-meta="deliver"]').textContent,
-        when: ship === "pickup" ? ((hasCake() || hasBuild()) && cakePickupAt() ? whenText(cakePickupAt()) : "Ready in 30 minutes") : selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
+        when: ship === "pickup" ? (state.pickupAt ? whenText(new Date(state.pickupAt)) : (hasCake() || hasBuild()) && cakePickupAt() ? whenText(cakePickupAt()) : "Ready in 30 minutes") : selected("date") === "asap" ? "Instant delivery" : $('[data-opt-meta="later"]').textContent,
         lines: Store.cart(), bundles: Store.bundles(), cakes: Store.cakes(), builds: Store.builds(), giftcards: Store.giftCards(), email: $('[name="email"]') ? $('[name="email"]').value : USER.email
       };
       var btn = $("[data-checkout-submit]");
@@ -3409,7 +3463,13 @@ TortaLive.ready(function () {
         return;
       }
       $("[data-cta-label]").textContent = "Placing order…";
-      placeOrder(order).catch(function (err) { btn.disabled = false; syncCta(); toast(err.message, "error"); });
+      placeOrder(order).catch(function (err) {
+        btn.disabled = false; syncCta();
+        // The time picked has gone since (a holiday set, the window filled): say so, and show the times as they are now
+        var time = /^(?:pickupAt|deliverySlot): (.)(.*)$/.exec(err.message);
+        if (time) { schFor = null; toast(time[1].toUpperCase() + time[2], "error"); openOverlay("schedule"); return; }
+        toast(err.message, "error");
+      });
     });
     // What the admin is sent: lines (with the cake message), who, where, when, how they pay
     function orderBody(ship, pay) {
@@ -3425,7 +3485,7 @@ TortaLive.ready(function () {
       }
       if (ship === "pickup") {
         body.branchId = state.branchId;
-        body.pickupAt = ((hasCake() || hasBuild()) && cakePickupAt() ? cakePickupAt() : new Date(Date.now() + 60 * 60e3)).toISOString();
+        body.pickupAt = state.pickupAt || ((hasCake() || hasBuild()) && cakePickupAt() ? cakePickupAt() : new Date(Date.now() + 60 * 60e3)).toISOString();
       } else {
         var saved = state.addressId && LIVE.signedIn() ? state.addressId : null;
         if (saved) body.addressId = saved;
@@ -3457,11 +3517,6 @@ TortaLive.ready(function () {
   // Places the order in the admin (checkout for cash, the card page after its form): the answer
   // is the admin's order, kept for the thank-you page; the basket empties and starts afresh.
   var PAY_LABELS = { cod: "Cash on delivery", card: "Credit / debit card", instapay: "Mobile wallet" };
-  // A day offset and slot index → the slot's two hours as ISO times (slots start at 10:00, two hours each)
-  function slotTimes(dayOff, i) {
-    var start = new Date(); start.setDate(start.getDate() + dayOff); start.setHours(10 + i * 2, 0, 0, 0);
-    return { start: start.toISOString(), end: new Date(start.getTime() + 2 * 3600e3).toISOString() };
-  }
   // A gift's wrap and card, as rows of a total they are part of (the order's `gift`, gift-orders.md)
   function giftFeesHTML(g) {
     return (g && g.wrap ? "<div><span>Gift wrap</span><span>" + money(g.wrapFee) + "</span></div>" : "") +

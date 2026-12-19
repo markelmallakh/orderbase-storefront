@@ -1006,3 +1006,25 @@ Object.assign(window.TortaAR, {
   "Your wallet can’t be mixed with cash on delivery. Pay the rest by card.": "لا يمكن الجمع بين المحفظة والدفع عند الاستلام. ادفع الباقي بالبطاقة.",
   "Pick a greeting card for your gift": "اختر كارت تهنئة لهديتك"
 });
+// Pickup times, delivery windows and branch stock from the admin (shared/torta-slots.js), and "tell me when you deliver here"
+Object.assign(window.TortaAR, {
+  "Schedule pickup": "جدولة الاستلام", "Pick a pickup time": "اختر موعد الاستلام", "{} · Pick a pickup time": "{} · اختر موعد الاستلام",
+  "Closed for {}": "مغلق بمناسبة {}", "Special hours for {}": "مواعيد خاصة بمناسبة {}",
+  "We’re closed this day. Choose another.": "نحن مغلقون في هذا اليوم. اختر يومًا آخر.",
+  "Every time this day is taken. Choose another.": "كل المواعيد في هذا اليوم محجوزة. اختر يومًا آخر.",
+  "No times left this day. Choose another.": "لم يتبقَّ مواعيد في هذا اليوم. اختر يومًا آخر.",
+  "Not available at this branch": "غير متاح في هذا الفرع",
+  "Something in your cart isn’t available at this branch. Remove it or choose another branch.": "شيء في سلتك غير متاح في هذا الفرع. احذفه أو اختر فرعًا آخر.",
+  "This branch has no pickup slot at that time. Choose another.": "لا يوجد موعد استلام في هذا الفرع في هذا الوقت. اختر موعدًا آخر.",
+  "That pickup slot is too soon to prepare for. Choose a later one.": "موعد الاستلام قريب جدًا للتجهيز. اختر موعدًا لاحقًا.",
+  "That pickup slot is full. Choose another.": "موعد الاستلام هذا مكتمل. اختر موعدًا آخر.",
+  "This branch does not take pickup orders.": "هذا الفرع لا يستقبل طلبات الاستلام.",
+  "We don’t deliver in that window that day. Choose another.": "لا نوصّل في هذا الموعد في هذا اليوم. اختر موعدًا آخر.",
+  "That window is too soon to prepare for. Choose a later one.": "هذا الموعد قريب جدًا للتجهيز. اختر موعدًا لاحقًا.",
+  "That delivery window is full. Choose another.": "موعد التوصيل هذا مكتمل. اختر موعدًا آخر.",
+  "Tell me when you deliver here": "أخبروني عندما توصّلون هنا",
+  "We’ll let you know when we start delivering near this pin.": "سنخبرك عندما نبدأ التوصيل بالقرب من هذا الموقع.",
+  "Your name": "اسمك", "Notify me": "أخبرني", "Thanks — we’ll let you know": "شكرًا — سنخبرك",
+  "We’ve noted {}. Move the pin into a shaded area to order now.": "سجّلنا {}. حرّك الدبوس إلى منطقة مظللة لتطلب الآن.",
+  "We already deliver there.": "نحن نوصّل هناك بالفعل."
+});

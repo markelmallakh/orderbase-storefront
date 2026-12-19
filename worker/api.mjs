@@ -5,9 +5,10 @@
 // - /api/public/...  → {API}/public/{cc}/...   The catalogue, open reads.
 // - /api/shop/...    → {API}/api/{cc}/shop/... The shopper's own account,
 //   passed through with the shopper's own token (Authorization: Bearer).
-// - The checkout, the basket feed, ad attribution, Contact us, the
-//   loyalty reads and the gift-card balance check → {API}/integrations/{cc}/..., with STOREFRONT_API_KEY
-//   added here. The shopper's token, when the browser sends one, goes on as
+// - The checkout, the basket feed, ad attribution, Contact us, "tell me
+//   when you deliver here", the loyalty reads and the gift-card balance
+//   check → {API}/integrations/{cc}/..., with STOREFRONT_API_KEY added
+//   here. The shopper's token, when the browser sends one, goes on as
 //   X-Shopper-Token, and the API takes the customer from it. A `customerId`
 //   in the body is removed first: with the key, the API would believe it,
 //   and the browser must never be able to name another customer.
@@ -24,6 +25,7 @@ const KEYED = [
   ['POST', /^\/carts\/converted$/],
   ['POST', /^\/attribution$/],
   ['POST', /^\/forms\/contact$/],
+  ['POST', /^\/expansion-requests$/],
   ['GET', /^\/loyalty$/],
   ['GET', /^\/loyalty\/products$/],
   ['POST', /^\/gift-cards\/balance$/],
