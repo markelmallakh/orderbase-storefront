@@ -316,13 +316,8 @@
     Giza: { "Sheikh Zayed": [{ name: "Torta — Arkan", addr: "Arkan Plaza, Building 3", hours: "9 AM – 1 AM" }] }
   };
 
-  var REVIEWS = [
-    { name: "Salma R.", text: "The Midnight Fudge is unreal. Ordered for my mum's birthday and the whole family asked where it was from.", rating: 5, product: "c01" },
-    { name: "Karim A.", text: "Lotus cheesecake jar is my weekly treat. Fresh, not too sweet, and the jar is lovely to keep.", rating: 5, product: "j02" },
-    { name: "Mariam H.", text: "Scheduled delivery for 8 PM and it arrived at 7:55 with the message piped perfectly.", rating: 5, product: "c09" },
-    { name: "Youssef T.", text: "Pistachio Rose looks like art and tastes even better. Worth every pound.", rating: 5, product: "c03" },
-    { name: "Nadine S.", text: "The cookie box arrived still warm. The brown butter one is dangerous.", rating: 4, product: "b01" }
-  ];
+  // No quotes of the store's own: testimonials and reviews are the admin's (shared/torta-live.js)
+  var REVIEWS = [];
 
   var api = { CONFIG: CONFIG, PROMO_CODES: PROMO_CODES, CATEGORIES: CATEGORIES, PRODUCTS: PRODUCTS, BRANCHES: BRANCHES, REVIEWS: REVIEWS, BANNERS: BANNERS, BRAND_IMAGES: BRAND_IMAGES, POP: POP };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
