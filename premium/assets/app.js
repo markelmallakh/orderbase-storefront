@@ -3776,7 +3776,14 @@ TortaLive.ready(function () {
   // A box built, as the order keeps it (builders.md §5): its size, what filled it, ribbon, card and note
   function buildLineHTML(it) {
     var bd = it[3].build, T = LIVE.txt;
-    var tags = [T(bd.size.name)].concat(bd.lines.map(function (l) { return l.amountText + " " + T(l.name); }), bd.ribbon ? [T(bd.ribbon.name)] : [], bd.card ? ["“" + bd.card + "”"] : [], bd.note ? [bd.note] : []);
+    // The order writes amounts in English ("12 pieces", "1.5 kg"); Arabic pages say them in Arabic
+    function amountAr(t) {
+      var m = TortaI18n.lang === "ar" && /^([\d.,]+) (pieces?|scoops?|g|kg)$/.exec(t || "");
+      if (!m) return t;
+      var n = parseFloat(m[1].replace(/,/g, "")), u = m[2];
+      return m[1] + (u === "g" ? " جم" : u === "kg" ? " كجم" : /^scoop/.test(u) ? (n === 1 ? " بولة" : " بولات") : " قطعة");
+    }
+    var tags = [T(bd.size.name)].concat(bd.lines.map(function (l) { return amountAr(l.amountText) + " " + T(l.name); }), bd.ribbon ? [T(bd.ribbon.name)] : [], bd.card ? ["“" + bd.card + "”"] : [], bd.note ? [bd.note] : []);
     return '<div class="line" style="grid-template-columns:64px 1fr auto">' + (bd.image || it[3].image ? '<div class="ph ph--photo" style="--ar:1 / 1" data-obm="1"><img src="' + esc(bd.image || it[3].image) + '" alt="" class="is-loaded" loading="lazy" decoding="async"></div>' : '<div class="ph" data-obm="1" style="aspect-ratio:1/1;display:grid;place-items:center">' + icon("box", "i-24") + "</div>") +
       '<div><span class="line__name">' + esc(T(bd.name)) + '</span><div class="line__meta" style="margin-bottom:0">' + tags.map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("") + '<span class="vtag">x' + it[1] + '</span><span class="vtag vtag--each">' + money(it[3].unitPrice) + ' each</span></div></div><span class="price">' + money(it[3].total != null ? it[3].total : it[3].unitPrice * it[1]) + "</span></div>";
   }
