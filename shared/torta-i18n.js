@@ -56,11 +56,13 @@
     var tv = v.replace(NUM, function (n) { var at = nk.indexOf(n); if (at < 0) ok = false; return "{" + at + "}"; });
     if (ok) TPL[tk] = tv;
   });
-  // "Shop all {}" matches "Shop all Cakes": the rest of the line is a name, kept as the API gave it
-  var WILD = Object.keys(DICT).filter(function (k) { return k.indexOf("{}") >= 0; }).map(function (k) {
-    var re = new RegExp("^" + k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace("{}", "(.+)") + "$");
-    return [re, DICT[k]];
-  });
+  // "Shop all {}" matches "Shop all Cakes": the rest of the line is a name, kept as the API gave it.
+  // The longest pattern is tried first, or "{} min" would take "Prep 20 min" and leave "Prep" in English.
+  var WILD = Object.keys(DICT).filter(function (k) { return k.indexOf("{}") >= 0; })
+    .sort(function (a, b) { return b.length - a.length; }).map(function (k) {
+      var re = new RegExp("^" + k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace("{}", "(.+)") + "$");
+      return [re, DICT[k]];
+    });
   var MONEY = /^EGP\s?(-?[\d,.]+)$/;
 
   function t(text) {
