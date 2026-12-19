@@ -651,6 +651,6 @@
     newCartRef: newCartRef, cartRef: cartRef, converted: converted, lineOf: lineOf, sizeId: sizeId, attribute: attribute,
     addressFromApi: addressFromApi, addressToApi: addressToApi, storeId: storeId,
     search: search, optionsOf: optionsOf, txt: txt, pointsOf: pointsOf, quoteLine: quoteLine, purchase: purchase,
-    get: get, bundle: bundle, country: country, page: page
+    get: get, bundle: bundle, country: country, page: page, richText: richText
   };
 })();

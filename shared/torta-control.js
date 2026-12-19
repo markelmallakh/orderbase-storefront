@@ -208,8 +208,8 @@
 
   /* ---------------- routing between designs ---------------- */
   var ROUTES = {
-    standard: { home: "index.html", shop: "shop.html", product: "product.html", cart: "cart.html", checkout: "checkout.html", account: "my-account.html", branches: "branches.html", blog: "blog.html", other: "index.html" },
-    premium: { home: "index.html", shop: "shop.html", product: "product.html", cart: "cart.html", checkout: "checkout.html", account: "my-account.html", branches: "branches.html", blog: "blog.html", other: "index.html" }
+    standard: { home: "index.html", shop: "shop.html", product: "product.html", cart: "cart.html", checkout: "checkout.html", account: "my-account.html", branches: "branches.html", blog: "blog.html", recipes: "recipes.html", other: "index.html" },
+    premium: { home: "index.html", shop: "shop.html", product: "product.html", cart: "cart.html", checkout: "checkout.html", account: "my-account.html", branches: "branches.html", blog: "blog.html", recipes: "recipes.html", other: "index.html" }
   };
   function urlFor(design, page, params) {
     var path = ROUTES[design][page] || ROUTES[design].other, u = new URL(design + "/" + path, BASE);

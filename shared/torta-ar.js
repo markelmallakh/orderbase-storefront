@@ -1098,3 +1098,13 @@ Object.assign(window.TortaAR, {
   "Your wallet balance doesn’t cover this order. Choose another way to pay.": "رصيد محفظتك لا يغطي هذا الطلب. اختر طريقة دفع أخرى.",
   "Your gift card doesn’t cover this order. Choose another way to pay.": "بطاقة الهدية لا تغطي هذا الطلب. اختر طريقة دفع أخرى."
 });
+// Recipes (shared/torta-recipes.js, recipes.html, recipe.html)
+Object.assign(window.TortaAR, {
+  "Recipe": "وصفة", "Our favourites from the kitchen, step by step, to bake at home.": "أطباقنا المفضلة من مطبخنا، خطوة بخطوة، لتحضّرها في البيت.",
+  "See the recipe": "شاهد الوصفة", "More recipes": "وصفات أخرى", "All recipes": "كل الوصفات",
+  "Ingredients": "المكونات", "Method": "طريقة التحضير",
+  "{} min": "{} دقيقة", "Prep {} min": "التحضير {} دقيقة", "Cook {} min": "الطهي {} دقيقة", "Total {} min": "الإجمالي {} دقيقة",
+  "Serves {}": "تكفي {}",
+  "No recipes published yet.": "لم تُنشر أي وصفات بعد.", "Recipes can’t be loaded right now.": "تعذّر تحميل الوصفات الآن.",
+  "We couldn’t find that recipe.": "لم نجد هذه الوصفة."
+});
