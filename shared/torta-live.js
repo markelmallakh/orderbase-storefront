@@ -431,6 +431,10 @@
   }
   var PAY = { cod: "Cash on delivery", card: "Card", wallet: "Wallet", "gift-card": "Gift card" };
   function day(iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : ""; }
+  // An extra on an order line, as the cart tags it: its name, and how many each unit carries when more than one
+  function extraTag(it) {
+    return function (e) { var each = it.quantity ? e.quantity / it.quantity : e.quantity; return { n: txt(e.name) + (each > 1 ? " x" + each : "") }; };
+  }
   function orderView(o) {
     var byApi = {};
     (D.PRODUCTS || []).forEach(function (p) { byApi[p.apiId] = p; });
@@ -442,7 +446,7 @@
       steps: o.steps, cancelled: o.stage == null,
       items: (o.items || []).map(function (it) {
         var p = byApi[it.productId];
-        return [p ? p.id : storeId(it.sku, it.productId), it.quantity, "", { name: it.name, image: it.image, unitPrice: it.unitPrice, total: it.total, build: it.build || null }];
+        return [p ? p.id : storeId(it.sku, it.productId), it.quantity, "", { name: it.name, image: it.image, unitPrice: it.unitPrice, total: it.total, build: it.build || null, x: (it.extras || []).map(extraTag(it)) }];
       }),
       payment: payment,
       ship: o.deliveryType === "pickup" ? "Pickup — " + (o.branchName || "branch") + (o.pickupCode ? " · code " + o.pickupCode : "") : "Delivery — " + addr,

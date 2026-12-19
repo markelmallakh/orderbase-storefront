@@ -151,6 +151,18 @@ test('a box built keeps what it was made of on the account\'s order', async () =
   assert.equal(plain.items[0][3].build, null);
 });
 
+test('an order line carries its extras, each named once per unit as the cart tags them', async () => {
+  const { window, ready } = load();
+  await ready;
+  const v = window.TortaLive.orderView({ id: 15, stage: 0, items: [
+    { productId: 44, sku: 'TORTA-C02', quantity: 2, name: 'Red velvet', unitPrice: 455, total: 930,
+      extras: [{ name: { en: 'Candle', ar: 'شمعة' }, quantity: 2, unitPrice: 5 }, { name: { en: 'Knife' }, quantity: 4, unitPrice: 5 }] },
+    { productId: 44, sku: 'TORTA-C02', quantity: 1, name: 'Red velvet', unitPrice: 450, total: 450 },
+  ] });
+  assert.deepEqual(JSON.parse(JSON.stringify(v.items[0][3].x)), [{ n: 'Candle' }, { n: 'Knife x2' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(v.items[1][3].x)), []);
+});
+
 test('a basket line carries the admin\'s product, size and cake message', async () => {
   const { window, ready } = load();
   await ready;

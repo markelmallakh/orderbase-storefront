@@ -490,6 +490,7 @@ window.TortaAR = {
 "Offers": "العروض",
 "Offers and new desserts, once a week.": "عروض وحلويات جديدة، مرة في الأسبوع.",
 "On orders over": "على الطلبات فوق",
+"On sale": "مخفّض",
 "On sale only": "المنتجات المخفضة فقط",
 "One chocolate cake that people kept coming back for.": "كيكة شوكولاتة واحدة ظل الناس يعودون إليها.",
 "One counter in Zamalek": "كاونتر واحد في الزمالك",
@@ -1096,7 +1097,8 @@ Object.assign(window.TortaAR, {
   "This card has EGP {}, not enough for this order (EGP {}). Choose another way to pay.": "رصيد هذه البطاقة {} ج.م، وهو لا يكفي لهذا الطلب ({} ج.م). اختر طريقة دفع أخرى.",
   "Enter your gift card’s code": "أدخل كود بطاقة الهدية",
   "Your wallet balance doesn’t cover this order. Choose another way to pay.": "رصيد محفظتك لا يغطي هذا الطلب. اختر طريقة دفع أخرى.",
-  "Your gift card doesn’t cover this order. Choose another way to pay.": "بطاقة الهدية لا تغطي هذا الطلب. اختر طريقة دفع أخرى."
+  "Your gift card doesn’t cover this order. Choose another way to pay.": "بطاقة الهدية لا تغطي هذا الطلب. اختر طريقة دفع أخرى.",
+  "Enter a mobile number, like 010 1234 5678": "أدخل رقم موبايل، مثل 010 1234 5678"
 });
 // Recipes (shared/torta-recipes.js, recipes.html, recipe.html)
 Object.assign(window.TortaAR, {
