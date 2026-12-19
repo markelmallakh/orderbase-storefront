@@ -1387,7 +1387,8 @@ TortaLive.ready(function () {
   function badgeCss(p) {
     var c = p.badgeStyle;
     if (!c || /^-\d+%$/.test(p.badge)) return "";
-    return "background:" + c.bg + (c.text ? ";color:" + c.text : "");
+    // !important: the designs paint card badges with !important rules of their own
+    return "background:" + c.bg + " !important" + (c.text ? ";color:" + c.text + " !important" : "");
   }
   function badgeClass(b) { return b === "Sale" || /^-\d+%$/.test(b) ? "pill--error" : b === "New" ? "pill--brand" : "pill--warn"; }
   function cardHTML(p) {
