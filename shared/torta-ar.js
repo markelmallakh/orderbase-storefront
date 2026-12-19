@@ -1089,3 +1089,13 @@ Object.assign(window.TortaAR, {
   "Anything to tell us? (optional)": "هل تود إخبارنا بشيء؟ (اختياري)", "Send rating": "إرسال التقييم",
   "Thanks for rating your order.": "شكرًا لتقييم طلبك."
 });
+// One way to pay: the wallet and a gift card as payment methods (checkout)
+Object.assign(window.TortaAR, {
+  "Gift card": "بطاقة هدية", "Pay with a gift card code": "ادفع بكود بطاقة هدية", "Balance:": "الرصيد:",
+  "Covers this order": "يغطي هذا الطلب", "Doesn’t cover this order": "لا يغطي هذا الطلب",
+  "Your gift card covers this order.": "بطاقة الهدية تغطي هذا الطلب.",
+  "This card has EGP {}, not enough for this order (EGP {}). Choose another way to pay.": "رصيد هذه البطاقة {} ج.م، وهو لا يكفي لهذا الطلب ({} ج.م). اختر طريقة دفع أخرى.",
+  "Enter your gift card’s code": "أدخل كود بطاقة الهدية",
+  "Your wallet balance doesn’t cover this order. Choose another way to pay.": "رصيد محفظتك لا يغطي هذا الطلب. اختر طريقة دفع أخرى.",
+  "Your gift card doesn’t cover this order. Choose another way to pay.": "بطاقة الهدية لا تغطي هذا الطلب. اختر طريقة دفع أخرى."
+});

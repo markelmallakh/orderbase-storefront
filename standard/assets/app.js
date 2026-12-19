@@ -2830,7 +2830,7 @@ TortaLive.ready(function () {
   /* ---------- CHECKOUT (OrderBase blueprint) ---------- */
   Pages.checkout = function () {
     var form = $("[data-checkout-form]");
-    var state = { step: 1, promo: null, promoDiscount: 0, walletApplied: false, gift: false, giftWrap: false, giftCard: null, cards: [], giftPicks: {} };
+    var state = { step: 1, promo: null, promoDiscount: 0, gift: false, giftWrap: false, giftCard: null, cards: [], giftPicks: {} };
     // A signed-in shopper's details are their account's; a guest types their own
     if (LIVE.signedIn()) {
       ["first", "last", "email"].forEach(function (k, i) { if (form.elements[k]) form.elements[k].value = [USER.first, USER.last, USER.email][i]; });
@@ -2877,8 +2877,10 @@ TortaLive.ready(function () {
       var bds = Store.builds();
       if (bds.length) b.builds = bds.map(function (x) { return { design: x.design, quantity: x.qty }; });
       if (Object.keys(state.giftPicks).length) b.giftPicks = state.giftPicks;
-      if (state.cards.length) b.giftCardCodes = state.cards.slice();
-      if (state.walletApplied && LIVE.signedIn()) b.wallet = true;
+      // One way to pay (checkout-orders.md): the wallet or a gift card only when it is the method chosen
+      var pay = selected("payment");
+      if (pay === "gift-card" && state.cards.length) b.giftCardCodes = state.cards.slice();
+      if (pay === "wallet" && LIVE.signedIn()) b.wallet = true;
       if (giftPriced()) b.gift = { wrap: state.giftWrap, cardId: state.giftCard };
       return b;
     }
@@ -3001,6 +3003,7 @@ TortaLive.ready(function () {
       $$("[data-earn-points]").forEach(function (el) { el.textContent = earnOn(total).toLocaleString(); });
       var meter = $("[data-co-meter]"); if (meter) meter.innerHTML = selected("shiptype") === "pickup" ? "" : shipMeterHTML(sub, !!(quote && quote.shippingFee === 0 && quote.shippingSaved > 0));
       $$("[data-wallet-balance]").forEach(function (el) { el.textContent = money(walletBal); });
+      paintWalletRow(walletBal, total);
       state.totals = { sub: sub, delivery: delivery, discount: discount, walletUsed: walletUsed, total: total, priced: !!quote, points: pts, giftCards: cards, due: due,
         gifts: quote ? quote.lines.filter(function (l) { return l.giftId; }).map(function (l) { return { name: l.name, qty: l.quantity }; }) : [] };
       if ($("[data-cta-label]")) syncCta();
@@ -3030,32 +3033,50 @@ TortaLive.ready(function () {
       state.giftPicks[r.dataset.giftPick] = ids;
       requestQuote();
     });
-    // ---- Gift-card codes: shown only while gift cards are on sale (the plugin is on) ----
-    var gcBox = $("[data-gc-box]");
-    if (gcBox && (window.TortaData.GIFT_CARDS || []).length) {
-      gcBox.hidden = false;
+    // ---- The wallet and a gift card: ways to pay of their own, each only for an order it covers in full ----
+    // (checkout-orders.md § Payment and status). Each row shows while its method and feature are on.
+    var payCodes = window.TortaData.PAYMENTS ? window.TortaData.PAYMENTS.map(function (m) { return m.code; }) : null;
+    function payOn(code) { return !payCodes || payCodes.indexOf(code) > -1; }
+    var wRow = $("[data-pay-wallet]");
+    if (wRow) wRow.hidden = !payOn("wallet") || !on_("wallet") || !LIVE.signedIn() || !(Store.wallet() > 0);
+    function paintWalletRow(balance, total) {
+      if (!wRow || wRow.hidden) return;
+      var short = !!quote && balance < total;
+      wRow.classList.toggle("is-disabled", short);
+      setMeta("wallet", !quote ? "" : short ? "Doesn’t cover this order" : "Covers this order", short);
+      if (short && selected("payment") === "wallet") { var alt = $('[data-optgroup="payment"] .optrow:not(.is-disabled):not([hidden])'); select("payment", alt ? alt.dataset.opt : null); }
+    }
+    var gcBox = $("[data-gc-box]"), gcRow = $("[data-pay-gc]");
+    if (gcRow && payOn("gift-card") && (window.TortaData.GIFT_CARDS || []).length) {
+      gcRow.hidden = false;
       var gcIn = $("[data-gc-input]", gcBox), gcMsg = $("[data-gc-msg]", gcBox), gcBtn = $("[data-gc-apply]", gcBox), gcList = $("[data-gc-list]", gcBox);
       var paintCards = function () {
         gcList.innerHTML = state.cards.map(function (c, k) { return '<span class="vtag">' + esc(c) + ' <button type="button" class="link" data-gc-remove="' + k + '" aria-label="Remove ' + esc(c) + '">' + icon("close", "i-16") + "</button></span>"; }).join("");
+        setMeta("gift-card", state.cards.length ? state.cards[0] : "", false);
       };
+      var gcSay = function (text, ok) { gcMsg.hidden = !text; gcMsg.className = "promo__msg " + (ok ? "text-success" : "text-error"); gcMsg.textContent = text; };
       var applyCard = function () {
         var code = gcIn.value.trim().toUpperCase();
-        gcMsg.hidden = true;
-        if (!code) { gcMsg.hidden = false; gcMsg.className = "promo__msg text-error"; gcMsg.textContent = "Enter the gift card’s code first."; return; }
-        if (state.cards.indexOf(code) > -1) { gcIn.value = ""; return; }
-        if (!deliveryOf()) { gcMsg.hidden = false; gcMsg.className = "promo__msg text-error"; gcMsg.textContent = "Choose delivery or pickup first, so we can price the order."; return; }
-        state.cards.push(code); gcBtn.disabled = true;
+        gcSay("");
+        if (!code) { gcSay("Enter the gift card’s code first."); return; }
+        if (!deliveryOf()) { gcSay("Choose delivery or pickup first, so we can price the order."); return; }
+        var was = state.cards; state.cards = [code]; gcBtn.disabled = true;
         requestQuote(function (q, err) {
           gcBtn.disabled = false;
-          if (!q) { state.cards.pop(); gcMsg.hidden = false; gcMsg.className = "promo__msg text-error"; gcMsg.textContent = err ? err.message : "We couldn’t check that card."; requestQuote(); return; }
+          if (!q) { state.cards = was; gcSay(err ? err.message : "We couldn’t check that card."); requestQuote(); return; }
           var hit = (q.giftCards || []).filter(function (c) { return c.code.toUpperCase() === code; })[0];
+          if (q.due > 0) {
+            state.cards = was; requestQuote();
+            gcSay("This card has " + money(hit ? hit.amount : 0) + ", not enough for this order (" + money(q.total) + "). Choose another way to pay.");
+            return;
+          }
           gcIn.value = ""; paintCards();
-          gcMsg.hidden = false; gcMsg.className = "promo__msg text-success"; gcMsg.textContent = hit ? "Gift card applied: " + money(hit.amount) + " off what you pay." : "Gift card added.";
+          gcSay("Your gift card covers this order.", true);
         });
       };
       gcBtn.addEventListener("click", applyCard);
       gcIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyCard(); } });
-      gcList.addEventListener("click", function (e) { var b = e.target.closest("[data-gc-remove]"); if (!b) return; state.cards.splice(+b.dataset.gcRemove, 1); paintCards(); gcMsg.hidden = true; syncSummary(); });
+      gcList.addEventListener("click", function (e) { var b = e.target.closest("[data-gc-remove]"); if (!b) return; state.cards.splice(+b.dataset.gcRemove, 1); paintCards(); gcSay(""); syncSummary(); });
     }
 
     // ---- Option rows ----
@@ -3090,7 +3111,10 @@ TortaLive.ready(function () {
         $$("[data-address-block] [data-req]").forEach(function (i) { i.required = k !== "pickup"; });
         syncSummary();
       }
-      if (g === "payment") syncCta();
+      if (g === "payment") {
+        if (gcBox) gcBox.hidden = k !== "gift-card";
+        syncSummary();
+      }
       if (g === "shiptype" || g === "date") syncSummary();
     });
 
@@ -3288,7 +3312,7 @@ TortaLive.ready(function () {
         pickup.classList.add("is-disabled"); setMeta("pickup", "Not available for gift orders", true);
         cod.classList.add("is-disabled"); setMeta("cod", "Not available for gift orders", true);
         if (selected("shiptype") === "pickup") select("shiptype", "deliver");
-        if (selected("payment") === "cod") { var alt = $('[data-optgroup="payment"] .optrow:not(.is-disabled)'); select("payment", alt ? alt.dataset.opt : null); }
+        if (selected("payment") === "cod") { var alt = $('[data-optgroup="payment"] .optrow:not(.is-disabled):not([hidden])'); select("payment", alt ? alt.dataset.opt : null); }
       } else {
         if (on_("pickup")) { pickup.classList.remove("is-disabled"); setMeta("pickup", savedPickupMeta || "Choose store", savedPickupPrompt); }
         if (on_("cod")) { cod.classList.remove("is-disabled"); setMeta("cod", "Pay when it arrives", false); if (!selected("payment")) select("payment", "cod"); }
@@ -3395,18 +3419,9 @@ TortaLive.ready(function () {
     });
     paintNote();
 
-    // ---- Wallet ----
-    // Paying from the wallet (wallet.md): offered to a signed-in shopper with a balance; the quote
-    // says what it pays after any gift card, and what is left to pay another way.
-    var wRow = $("[data-wallet-toggle]").closest("[data-feat]") || $("[data-wallet-toggle]").closest("label");
-    if (wRow) wRow.hidden = !on_("wallet") || !LIVE.signedIn() || !(Store.wallet() > 0);
-    $("[data-wallet-toggle]").addEventListener("change", function (e) {
-      state.walletApplied = e.target.checked; syncSummary();
-    });
-
     // ---- One page: the CTA depends on the payment method ----
     // Card (with something left to pay) → "Continue to payment" → payment.html
-    // Cash on delivery / bank transfer / fully paid by wallet → "Place order" right here
+    // Cash on delivery / bank transfer / the wallet or a gift card → "Place order" right here
     function needsCardPage() { return selected("payment") === "card" && (!state.totals || state.totals.due > 0); }
     // Nothing left to pay with: no payment method switched on (or COD off for a gift) and the wallet doesn't cover it
     function noWayToPay() { return !selected("payment") && (!state.totals || state.totals.due > 0); }
@@ -3448,7 +3463,9 @@ TortaLive.ready(function () {
       }
       if (noWayToPay()) { toast("Choose a way to pay", "error"); return false; }
       // The rider collects the whole order, so cash cannot pay what a gift card or the wallet leaves (checkout-orders.md)
-      if ((state.cards.length || (state.totals && state.totals.walletUsed)) && state.totals && state.totals.due > 0 && selected("payment") === "cod") { toast(state.cards.length ? "A gift card can’t be mixed with cash on delivery. Pay the rest by card." : "Your wallet can’t be mixed with cash on delivery. Pay the rest by card.", "error"); return false; }
+      // The wallet and a gift card pay only an order they cover in full (checkout-orders.md)
+      if (selected("payment") === "gift-card" && !state.cards.length) { toast("Enter your gift card’s code", "error"); gcIn.focus(); return false; }
+      if ((selected("payment") === "gift-card" || selected("payment") === "wallet") && state.totals && state.totals.due > 0) { toast(selected("payment") === "wallet" ? "Your wallet balance doesn’t cover this order. Choose another way to pay." : "Your gift card doesn’t cover this order. Choose another way to pay.", "error"); return false; }
       if (state.gift && gifting && gifting.cardRule === "required" && gifting.cards.length && state.giftCard == null) { toast("Pick a greeting card for your gift", "error"); return false; }
       return true;
     }
@@ -3515,11 +3532,9 @@ TortaLive.ready(function () {
     // disabled here so no fallback ever lands on them); the page reloads when one of them changes.
     $$('[data-optgroup] .optrow[data-feat]').forEach(function (r) { if (!on_(r.dataset.feat)) r.classList.add("is-disabled"); });
     if (!on_("giftOrder")) { state.gift = false; }
-    if (!on_("wallet")) { state.walletApplied = false; }
     select("shiptype", "deliver"); select("date", "asap");
-    var firstPay = $('[data-optgroup="payment"] .optrow:not(.is-disabled)');
+    var firstPay = $('[data-optgroup="payment"] .optrow:not(.is-disabled):not([hidden])');
     select("payment", firstPay ? firstPay.dataset.opt : null);
-    // Neither cash nor card: the wallet is the only way left, so it's switched on for the shopper
 
     syncSummary();
     syncCta();
@@ -3527,7 +3542,7 @@ TortaLive.ready(function () {
 
   // Places the order in the admin (checkout for cash, the card page after its form): the answer
   // is the admin's order, kept for the thank-you page; the basket empties and starts afresh.
-  var PAY_LABELS = { cod: "Cash on delivery", card: "Credit / debit card", instapay: "Mobile wallet" };
+  var PAY_LABELS = { cod: "Cash on delivery", card: "Credit / debit card", instapay: "Mobile wallet", wallet: "Wallet", "gift-card": "Gift card" };
   // A gift's wrap and card, as rows of a total they are part of (the order's `gift`, gift-orders.md)
   function giftFeesHTML(g) {
     return (g && g.wrap ? "<div><span>Gift wrap</span><span>" + money(g.wrapFee) + "</span></div>" : "") +

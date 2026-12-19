@@ -429,7 +429,7 @@
       floor: a.floor || "", apartmentNumber: a.apt || "", phone: a.phone || "", isDefault: !!a.def
     };
   }
-  var PAY = { cod: "Cash on delivery", card: "Card" };
+  var PAY = { cod: "Cash on delivery", card: "Card", wallet: "Wallet", "gift-card": "Gift card" };
   function day(iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : ""; }
   function orderView(o) {
     var byApi = {};
