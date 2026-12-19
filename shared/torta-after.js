@@ -107,7 +107,7 @@
       mode = m;
       form.reset();
       $("[data-help-title]", modal).textContent = m === "refund" ? "Ask for a refund or return" : "Get help with this order";
-      $("[data-help-sub]", modal).textContent = m === "refund" ? "Tell us what happened. Our team looks at it and replies here." : "Tell us what went wrong. Our team replies here and by email.";
+      $("[data-help-sub]", modal).textContent = m === "refund" ? "Tell us what happened. Our team looks at it and replies here." : "Tell us what went wrong. Our team replies here.";
       var sel = form.elements.topic;
       sel.innerHTML = TOPICS[m].map(function (t, i) { return '<option value="' + i + '">' + esc(t[0]) + "</option>"; }).join("");
       sel.dispatchEvent(new Event("change", { bubbles: true }));
@@ -124,7 +124,7 @@
       LIVE.api("POST", path + "/tickets", { subject: subject, type: topic[1], message: form.elements.message.value.trim() }).then(function () {
         send.disabled = false;
         OB.closeOverlay();
-        OB.toast("Sent. We'll reply here and by email.");
+        OB.toast("Sent. We'll reply here.");
         threads();
       }, function (err) {
         send.disabled = false;
