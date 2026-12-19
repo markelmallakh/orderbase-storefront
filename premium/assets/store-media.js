@@ -124,18 +124,15 @@ TortaLive.ready(function () {
     var pics = (p.images && p.images.length) ? p.images : (p.img ? [p.img] : []);
     var main = document.querySelector("[data-gallery-main] .ph");
     var wrap = document.querySelector("[data-gallery-thumbs]");
-    var ai = {};
-    (p.aiImages || []).forEach(function (u) { ai[u] = 1; });
     if (pics.length && main) {
       put(main, pics[0], p.name);
-      aiBadge(main, ai[pics[0]]);
       // One thumbnail per photo: the page has one to start with, the rest are copies of it
       var first = wrap && wrap.querySelector("button");
       for (var n = wrap ? wrap.querySelectorAll("button").length : 0; first && n < pics.length; n++) {
         var copy = first.cloneNode(true);
         copy.classList.remove("is-active");
         copy.setAttribute("aria-label", "Image " + (n + 1));
-        copy.querySelectorAll("img, .ai-chip").forEach(function (x) { x.remove(); });
+        copy.querySelectorAll("img").forEach(function (x) { x.remove(); });
         copy.querySelectorAll(".ph").forEach(function (x) { x.classList.add("is-in"); x.removeAttribute("data-obm"); });
         wrap.appendChild(copy);
       }
@@ -143,11 +140,10 @@ TortaLive.ready(function () {
       thumbs.forEach(function (t, i) {
         var tph = t.querySelector(".ph");
         if (i >= pics.length) { t.hidden = true; return; }
-        if (tph) { put(tph, pics[i], ""); aiBadge(tph, ai[pics[i]]); }
+        if (tph) put(tph, pics[i], "");
         t.addEventListener("click", function () {
           thumbs.forEach(function (x) { x.classList.toggle("is-active", x === t); });
           var im = main.querySelector("img"); if (im) im.src = pics[i];
-          aiBadge(main, ai[pics[i]]);
         });
       });
       if (wrap) {
@@ -177,16 +173,6 @@ TortaLive.ready(function () {
     if (cls) x.className = cls;
     if (text != null) x.textContent = text;
     return x;
-  }
-  // The admin's "AI" chip on a photo AI made (screen readers hear "AI-generated photo")
-  function aiBadge(ph, on) {
-    var chip = ph.querySelector(":scope > .ai-chip");
-    if (!on) { if (chip) chip.remove(); return; }
-    if (chip) return;
-    chip = el("span", "ai-chip");
-    chip.appendChild(el("span", null, "AI")).setAttribute("aria-hidden", "true");
-    chip.appendChild(el("span", "sr-only", "AI-generated photo"));
-    ph.appendChild(chip);
   }
   // Descriptive options (Flavour: Orange) under the choices: told, never picked
   function facts(p) {
