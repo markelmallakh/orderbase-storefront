@@ -1,7 +1,6 @@
 /* torta-ar.js — the store's own words in Arabic, read by torta-i18n.js.
    Keys are the English text exactly as the pages show it (spaces collapsed). */
 window.TortaAR = {
-"AI-generated photo": "صورة مولّدة بالذكاء الاصطناعي",
 "(for a birthday treat)": "(لهدية عيد الميلاد)",
 "(optional)": "(اختياري)",
 ", and free on orders over": "، ومجاني للطلبات فوق",

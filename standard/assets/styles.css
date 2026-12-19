@@ -4893,10 +4893,7 @@ html:not(#_) body .home-branches__head > div { width: 100%; }
 .search-hit--all { justify-content: space-between; color: var(--brand); }
 
 /* ---- Product content from the admin (store-media.js productPage) ---- */
-/* The "AI" chip on a photo AI made, as the admin shows it */
 [data-gallery-main] .ph, [data-gallery-thumbs] .ph { position: relative; }
-.ai-chip { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; background: linear-gradient(110deg, #6366F1, #8B5CF6, #EC4899); color: #fff; font: 800 10px/1 system-ui, sans-serif; letter-spacing: .06em; box-shadow: 0 0 8px rgb(168 85 247 / .55); pointer-events: none; }
-[data-gallery-thumbs] .ai-chip { top: 4px; left: 4px; height: 14px; padding: 0 5px; font-size: 8px; }
 /* Facts: descriptive options, not choices */
 .pfacts { display: grid; gap: 6px; margin: 14px 0 0; font-size: 14.5px; }
 .pfacts__row { display: flex; gap: 6px; }
